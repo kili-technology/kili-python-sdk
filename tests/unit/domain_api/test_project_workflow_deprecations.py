@@ -1,5 +1,6 @@
-"""The workflow methods the domain client replaces warn, and keep working."""
+"""The deprecated workflow methods and keys warn, and keep working."""
 
+import warnings
 from unittest.mock import MagicMock
 
 import pytest
@@ -16,6 +17,12 @@ from kili.presentation.client.project_workflow import (
     ProjectWorkflowClientMethods,
 )
 from kili.use_cases.project_workflow.steps import STEP_LIST_FIELDS
+from kili.use_cases.project_workflow.workflow_update import STEP_COVERAGE_DEPRECATION
+from tests.unit.domain_api.project_workflow_fakes import (
+    MULTI_GROUP_PROJECT,
+    FakeWorkflowServer,
+    gateway_of,
+)
 
 
 def test_workflow_list_warns_and_answers_the_steps():
@@ -93,6 +100,12 @@ def test_delete_last_step_warns_and_deletes_the_last_step():
             "rename_step",
             {"project_id": "project", "step_name": "Review", "new_name": "Quality"},
         ),
+        ("get_steps", "get_steps", {"project_id": "project"}),
+        (
+            "update_review_step_properties",
+            "update_review_step_properties",
+            {"project_id": "project", "step_name": "Review", "step_coverage": 50},
+        ),
     ],
 )
 def test_a_method_client_workflow_method_the_domain_client_replaces_warns_and_works(
@@ -131,3 +144,27 @@ def test_a_workflow_assignee_method_warns_and_works(
 
     assert [str(record.message) for record in records] == [ASSIGNEE_DEPRECATIONS[method]]
     assert changed == ["a@acme.com"]
+
+
+def test_workflow_update_warns_of_a_step_coverage_in_update_steps_and_sends_it():
+    server = FakeWorkflowServer(MULTI_GROUP_PROJECT, answer={"steps": []})
+
+    with pytest.warns(DeprecationWarning) as records:
+        WorkflowNamespace(MagicMock(), gateway_of(server)).update(
+            project_id="project", update_steps=[{"step": "review-2", "step_coverage": 5}]
+        )
+
+    assert [str(record.message) for record in records] == [STEP_COVERAGE_DEPRECATION]
+    assert server.mutation[1]["steps"]["updates"] == [{"id": "review-2", "stepCoverage": 5}]
+
+
+def test_workflow_update_without_step_coverage_does_not_warn():
+    server = FakeWorkflowServer(MULTI_GROUP_PROJECT, answer={"steps": []})
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        WorkflowNamespace(MagicMock(), gateway_of(server)).update(
+            project_id="project", update_steps=[{"step": "review-2", "name": "Senior review"}]
+        )
+
+    assert server.mutation[1]["steps"]["updates"] == [{"id": "review-2", "name": "Senior review"}]

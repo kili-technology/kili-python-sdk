@@ -195,7 +195,6 @@ def test_update_updates_a_step_given_as_steps_update_takes_it():
             {
                 "step": {"name": "Expert review", "group_name": "Experts"},
                 "name": "Senior review",
-                "step_coverage": 30,
                 "use_honeypot": True,
                 "send_back_to_step": {"name": "Labeling", "group_name": "Experts"},
             }
@@ -209,7 +208,6 @@ def test_update_updates_a_step_given_as_steps_update_takes_it():
             {
                 "id": "review-2",
                 "name": "Senior review",
-                "stepCoverage": 30,
                 "useHoneypot": True,
                 "sendBackStepId": "label-2",
             }
