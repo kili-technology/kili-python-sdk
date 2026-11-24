@@ -4,22 +4,44 @@ from typing import TYPE_CHECKING, Any, List, Optional
 
 from typeguard import typechecked
 
-from kili.domain.project import WorkflowStepCreate, WorkflowStepDesignation, WorkflowStepUpdate
+from kili.domain.project import (
+    ProjectId,
+    WorkflowStepCreate,
+    WorkflowStepDesignation,
+    WorkflowStepUpdate,
+)
+from kili.use_cases.project_workflow import ProjectWorkflowUseCases
+from kili.use_cases.project_workflow.helpers import required
+from kili.utils.logcontext import for_all_methods, log_call_in_namespace
 
 if TYPE_CHECKING:
+    from kili.adapters.kili_api_gateway.kili_api_gateway import KiliAPIGateway
     from kili.client import Kili as KiliLegacy
 
+# What workflow.list answers, as the method client's get_steps does by default.
+STEP_FIELDS = (
+    "steps.type",
+    "steps.name",
+    "steps.id",
+    "steps.stepGroupId",
+    "steps.assignees.email",
+    "steps.assignees.id",
+)
 
+
+@for_all_methods(log_call_in_namespace("projects.workflow"), exclude=["__init__"])
 class WorkflowNamespace:
     """Nested namespace for project workflow operations."""
 
-    def __init__(self, client: "KiliLegacy") -> None:
+    def __init__(self, client: "KiliLegacy", gateway: Optional["KiliAPIGateway"] = None) -> None:
         """Initialize workflow namespace.
 
         Args:
             client: The Kili client instance
+            gateway: The KiliAPIGateway instance for API operations, the client's by default
         """
         self._client = client
+        self._gateway = gateway if gateway is not None else client.kili_api_gateway
 
     @typechecked
     def update(
@@ -50,8 +72,8 @@ class WorkflowNamespace:
             A dict with the changed properties which indicates if the mutation was successful,
                 else an error message.
         """
-        return self._client.update_project_workflow(
-            project_id=project_id,
+        return ProjectWorkflowUseCases(self._gateway).update_project_workflow(
+            project_id=ProjectId(project_id),
             enforce_step_separation=enforce_step_separation,
             create_steps=create_steps,
             update_steps=update_steps,
@@ -68,7 +90,7 @@ class WorkflowNamespace:
         Returns:
             A list with the steps of the project workflow.
         """
-        return self._client.get_steps(project_id=project_id)
+        return ProjectWorkflowUseCases(self._gateway).get_steps(ProjectId(project_id), STEP_FIELDS)
 
     @typechecked
     def add_reviewers(
@@ -93,10 +115,10 @@ class WorkflowNamespace:
         Returns:
             A list with emails added to the step.
         """
-        return self._client.add_reviewers_to_step(
+        return ProjectWorkflowUseCases(self._gateway).add_reviewers_to_step(
             project_id=project_id,
             step_name=step_name,
-            emails=emails,
+            emails=required(emails, "emails"),
             group_name=group_name,
             step_id=step_id,
         )
@@ -124,10 +146,10 @@ class WorkflowNamespace:
         Returns:
             A list with emails removed from the step.
         """
-        return self._client.remove_reviewers_from_step(
+        return ProjectWorkflowUseCases(self._gateway).remove_reviewers_from_step(
             project_id=project_id,
             step_name=step_name,
-            emails=emails,
+            emails=required(emails, "emails"),
             group_name=group_name,
             step_id=step_id,
         )
@@ -158,10 +180,10 @@ class WorkflowNamespace:
         Returns:
             A list with emails added to the step.
         """
-        return self._client.add_labelers_to_step(
+        return ProjectWorkflowUseCases(self._gateway).add_labelers_to_step(
             project_id=project_id,
             step_name=step_name,
-            emails=emails,
+            emails=required(emails, "emails"),
             group_name=group_name,
             step_id=step_id,
         )
@@ -193,10 +215,10 @@ class WorkflowNamespace:
         Returns:
             A list with emails removed from the step.
         """
-        return self._client.remove_labelers_from_step(
+        return ProjectWorkflowUseCases(self._gateway).remove_labelers_from_step(
             project_id=project_id,
             step_name=step_name,
-            emails=emails,
+            emails=required(emails, "emails"),
             group_name=group_name,
             step_id=step_id,
         )
@@ -233,7 +255,7 @@ class WorkflowNamespace:
             ...     source_project_id="source_project_id",
             ... )
         """
-        return self._client.copy_workflow_from_project(
-            destination_project_id=destination_project_id,
-            source_project_id=source_project_id,
+        return ProjectWorkflowUseCases(self._gateway).copy_workflow_from_project(
+            source_project_id=ProjectId(source_project_id),
+            destination_project_id=ProjectId(destination_project_id),
         )
