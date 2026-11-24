@@ -2,6 +2,7 @@
 
 import warnings
 from collections.abc import Iterable, Mapping
+from contextlib import nullcontext
 from functools import cached_property
 from typing import Any, Optional, Union, cast
 
@@ -27,9 +28,20 @@ from kili.domain.project import (
     WorkflowStepGroupToUpdate,
     WorkflowStepToCreate,
     WorkflowStepToUpdate,
+    WorkflowTransitionToCreate,
+    WorkflowTransitionToUpdate,
 )
 from kili.use_cases.base import BaseUseCases
-from kili.use_cases.project_workflow.helpers import check_consensus_change, check_percentage
+from kili.use_cases.project_workflow.helpers import (
+    check_consensus_change,
+    check_percentage,
+    conditional_routing_required,
+)
+from kili.use_cases.project_workflow.transitions import (
+    TRANSITION_FIELDS,
+    NewWorkflowParts,
+    WorkflowTransitionUseCases,
+)
 
 _CREATE_STEP_KEYS = (
     "name",
@@ -86,38 +98,75 @@ class WorkflowUpdateUseCases(BaseUseCases):
         create_step_groups: Optional[list[WorkflowStepGroupToCreate]] = None,
         update_step_groups: Optional[list[WorkflowStepGroupToUpdate]] = None,
         delete_step_groups: Optional[list[str]] = None,
+        create_transitions: Optional[list[WorkflowTransitionToCreate]] = None,
+        update_transitions: Optional[list[WorkflowTransitionToUpdate]] = None,
+        delete_transitions: Optional[list[str]] = None,
     ) -> dict[str, object]:
-        """Send the changes of one call in one editProjectWorkflowSettings, given by ids."""
+        """Send the changes of one call in one editProjectWorkflowSettings, given by ids.
+
+        With any transition list, even empty, the call sends every transition of the workflow:
+        the stored ones, less those deleted or leaving or entering a step or group deleted, with
+        their updates, and the created ones. A multi-group workflow project then wires nothing
+        itself; a multi-step one wires its steps and takes only a `SAMPLE` percentage changed.
+        """
         call = _WorkflowCall(self._kili_api_gateway, project_id)
-        groups_to_create = call.groups_to_create(create_step_groups or [])
+        explicit = any(
+            transitions is not None
+            for transitions in (create_transitions, update_transitions, delete_transitions)
+        )
+        if explicit:
+            _refuse_percentages_beside_transitions(
+                create_steps or [], update_steps or [], create_step_groups or []
+            )
+        groups_to_create = call.groups_to_create(create_step_groups or [], explicit)
         steps_to_create = call.steps_to_create(create_steps or [])
         steps_to_update = [call.step_to_update(update) for update in update_steps or []]
-        call.give_ids(groups_to_create, steps_to_create)
-
-        has_group_change = bool(create_step_groups or update_step_groups or delete_step_groups)
-        return self._kili_api_gateway.update_project_workflow(
-            project_id,
-            ProjectWorkflowDataKiliAPIGatewayInput(
-                enforce_step_separation=enforce_step_separation,
-                create_steps=steps_to_create or None,
-                update_steps=steps_to_update or None,
-                # A step or a group given twice, by id and by name, is deleted once.
-                delete_steps=_once(call.existing_step_id(step) for step in delete_steps or []),
-                create_step_groups=groups_to_create or None,
-                update_step_groups=[
-                    call.group_to_update(update) for update in update_step_groups or []
-                ]
-                or None,
-                delete_step_groups=_once(
-                    call.existing_group_id(group) for group in delete_step_groups or []
-                ),
-            ),
-            fields=[
-                "enforceStepSeparation",
-                "steps{id}",
-                *(["stepGroups{id}"] if has_group_change else []),
-            ],
+        # A step or a group given twice, by id and by name, is deleted once.
+        deleted_step_ids = _once(call.existing_step_id(step) for step in delete_steps or [])
+        deleted_group_ids = _once(
+            call.existing_group_id(group) for group in delete_step_groups or []
         )
+        with conditional_routing_required("Saving the transitions") if explicit else nullcontext():
+            transitions = (
+                WorkflowTransitionUseCases(self._kili_api_gateway).transitions_to_save(
+                    project_id,
+                    call.new_parts(deleted_step_ids or [], deleted_group_ids or []),
+                    create_transitions or [],
+                    update_transitions or [],
+                    delete_transitions or [],
+                )
+                if explicit
+                else None
+            )
+            call.give_ids(groups_to_create, steps_to_create)
+
+            has_group_change = bool(create_step_groups or update_step_groups or delete_step_groups)
+            return self._kili_api_gateway.update_project_workflow(
+                project_id,
+                ProjectWorkflowDataKiliAPIGatewayInput(
+                    enforce_step_separation=enforce_step_separation,
+                    create_steps=steps_to_create or None,
+                    update_steps=steps_to_update or None,
+                    delete_steps=deleted_step_ids,
+                    create_step_groups=groups_to_create or None,
+                    update_step_groups=[
+                        call.group_to_update(update) for update in update_step_groups or []
+                    ]
+                    or None,
+                    delete_step_groups=deleted_group_ids,
+                    transitions=transitions,
+                ),
+                fields=[
+                    "enforceStepSeparation",
+                    "steps{id}",
+                    *(["stepGroups{id}"] if has_group_change else []),
+                    *(
+                        [*(f"transitions.{field}" for field in TRANSITION_FIELDS), "warnings"]
+                        if explicit
+                        else []
+                    ),
+                ],
+            )
 
 
 class _WorkflowCall:
@@ -175,8 +224,14 @@ class _WorkflowCall:
             return entity_id
         return self._chosen_ids[entity_id]
 
-    def groups_to_create(self, groups: list[WorkflowStepGroupToCreate]) -> list[StepGroupToCreate]:
-        """Record each new group and its steps, before their steps' references are resolved."""
+    def groups_to_create(
+        self, groups: list[WorkflowStepGroupToCreate], explicit: bool
+    ) -> list[StepGroupToCreate]:
+        """Record each new group and its steps, before their steps' references are resolved.
+
+        Without transitions in the call, a new review needs its percentage, or no asset goes to
+        it; with them, the `SAMPLE` transition the call leads into it gives that percentage.
+        """
         recorded: list[tuple[WorkflowStepGroupToCreate, str, list[str]]] = []
         for group in groups:
             _check_keys(group, _CREATE_GROUP_KEYS, (), "a group of create_step_groups")
@@ -189,7 +244,8 @@ class _WorkflowCall:
                         " take no group"
                     )
                 if (
-                    step.get("type") == "REVIEW"
+                    not explicit
+                    and step.get("type") == "REVIEW"
                     and step.get("sample_percentage") is None
                     and step.get("step_coverage") is None
                 ):
@@ -376,6 +432,24 @@ class _WorkflowCall:
             )
         return list(dict.fromkeys(user_ids))
 
+    def new_parts(
+        self, deleted_step_ids: list[str], deleted_group_ids: list[str]
+    ) -> NewWorkflowParts:
+        """What the call creates and deletes, for its transitions: each new one gets its id."""
+        return NewWorkflowParts(
+            steps=[
+                {
+                    **step,
+                    "id": self._named(step["id"]),
+                    "stepGroupId": step["stepGroupId"] and self._named(step["stepGroupId"]),
+                }
+                for step in self._new_steps
+            ],
+            step_groups=[{**group, "id": self._named(group["id"])} for group in self._new_groups],
+            deleted_step_ids=deleted_step_ids,
+            deleted_group_ids=deleted_group_ids,
+        )
+
     def give_ids(self, groups: list[StepGroupToCreate], steps: list[StepToCreate]) -> None:
         """Set the id of each group and step created: the one chosen, or none if never named."""
         for created in [*groups, *steps, *(step for group in groups for step in group["steps"])]:
@@ -384,6 +458,40 @@ class _WorkflowCall:
                 created.pop("id", None)
             else:
                 created["id"] = created_id
+
+
+def _refuse_percentages_beside_transitions(
+    create_steps: Iterable[Mapping],
+    update_steps: Iterable[Mapping],
+    create_step_groups: Iterable[Mapping],
+) -> None:
+    """Refuse a step's percentage in a call with transitions, before any request.
+
+    A review's percentage is then the `SAMPLE` transition into it, and the server refuses one
+    given beside the transitions, in words naming its own field.
+    """
+    new_steps = [
+        *create_steps,
+        *(step for group in create_step_groups for step in group.get("steps") or []),
+    ]
+    named_steps = [
+        *((step, step.get("name")) for step in new_steps),
+        # An update names its step by `step`, or the deprecated way, by `id` or by `name`.
+        *(
+            (update, update.get("step") or update.get("id") or update.get("name"))
+            for update in update_steps
+        ),
+    ]
+    for step, designation in named_steps:
+        for key in ("sample_percentage", "step_coverage"):
+            if step.get(key) is None:
+                continue
+            name = designation["name"] if isinstance(designation, Mapping) else designation
+            noun = "review" if step.get("type") == "REVIEW" else "step"
+            raise ValueError(
+                f"The {noun} '{name}' takes its percentage from the SAMPLE transition into it in a"
+                f" call with transitions: give it there, not as {key}"
+            )
 
 
 def _check_keys(
