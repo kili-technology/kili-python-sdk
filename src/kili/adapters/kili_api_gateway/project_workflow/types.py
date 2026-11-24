@@ -17,14 +17,16 @@ class StepToCreate(WorkflowStepCreate, total=False):
     """
 
     id: Optional[str]
+    send_back_to_previous_step: Optional[bool]
 
 
 class StepToUpdate(WorkflowStepUpdate, total=False):
-    """A step to update, given by ids, honeypot included."""
+    """A step to update, given by ids, honeypot and send back to the previous step included."""
 
     use_honeypot: Optional[bool]
     # True sends the consensus coverage and number of expected labels as null, turning it off.
     disable_consensus: Optional[bool]
+    send_back_to_previous_step: Optional[bool]
 
 
 class StepGroupToCreate(TypedDict, total=False):
@@ -75,6 +77,7 @@ class AddReviewStepInput:
     # The group to add the step to, by name; resolved to its id before the request is built.
     group_name: str | None = None
     step_group_id: str | None = None
+    send_back_to_previous_step: bool | None = None
 
 
 @dataclass
