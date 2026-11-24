@@ -2,7 +2,7 @@
 
 import warnings
 from collections.abc import Iterable, Mapping
-from contextlib import nullcontext
+from contextlib import AbstractContextManager, nullcontext
 from functools import cached_property
 from typing import Any, Optional, Union, cast
 
@@ -50,6 +50,7 @@ _CREATE_STEP_KEYS = (
     "group",
     "sample_percentage",
     "send_back_to_step",
+    "send_back_to_previous_step",
     "consensus_coverage",
     "number_of_expected_labels_for_consensus",
     "id",
@@ -64,6 +65,7 @@ _UPDATE_STEP_KEYS = (
     "disable_consensus",
     "use_honeypot",
     "send_back_to_step",
+    "send_back_to_previous_step",
     "type",
 )
 _CREATE_GROUP_KEYS = ("name", "steps", "allowed_job_names", "id")
@@ -126,7 +128,9 @@ class WorkflowUpdateUseCases(BaseUseCases):
         deleted_group_ids = _once(
             call.existing_group_id(group) for group in delete_step_groups or []
         )
-        with conditional_routing_required("Saving the transitions") if explicit else nullcontext():
+        with _conditional_routing_if_needed(
+            explicit, [*steps_to_create, *steps_to_update, *call.steps_of(groups_to_create)]
+        ):
             transitions = (
                 WorkflowTransitionUseCases(self._kili_api_gateway).transitions_to_save(
                     project_id,
@@ -315,6 +319,7 @@ class _WorkflowCall:
             send_back_step_id = self._named(find_step(self._with_new(), send_back_to_step)["id"])
         else:
             send_back_step_id = _deprecated(step, "send_back_step_id", "send_back_to_step", where)
+        _check_send_back(step, send_back_step_id, where)
         return {
             "id": step_id,
             "type": step["type"],
@@ -323,6 +328,7 @@ class _WorkflowCall:
             "step_group_id": group_id,
             "step_coverage": sample_percentage,
             "send_back_step_id": send_back_step_id,
+            "send_back_to_previous_step": step.get("send_back_to_previous_step"),
             "consensus_coverage": step.get("consensus_coverage"),
             "number_of_expected_labels_for_consensus": step.get(
                 "number_of_expected_labels_for_consensus"
@@ -349,6 +355,7 @@ class _WorkflowCall:
             send_back_step_id = find_step(self._context, send_back_to_step)["id"]
         else:
             send_back_step_id = _deprecated(update, "send_back_step_id", "send_back_to_step", where)
+        _check_send_back(update, send_back_step_id, where)
 
         check_consensus_change(
             update.get("disable_consensus"),
@@ -373,6 +380,7 @@ class _WorkflowCall:
             "use_honeypot": update.get("use_honeypot"),
             "disable_consensus": update.get("disable_consensus"),
             "send_back_step_id": send_back_step_id,
+            "send_back_to_previous_step": update.get("send_back_to_previous_step"),
             "type": update.get("type"),
         }
 
@@ -431,6 +439,11 @@ class _WorkflowCall:
                 + (", who is not a labeler" if step_type == "REVIEW" else "")
             )
         return list(dict.fromkeys(user_ids))
+
+    @staticmethod
+    def steps_of(groups: list[StepGroupToCreate]) -> list[StepToCreate]:
+        """The steps of the groups the call creates."""
+        return [step for group in groups for step in group["steps"]]
 
     def new_parts(
         self, deleted_step_ids: list[str], deleted_group_ids: list[str]
@@ -507,6 +520,14 @@ def _check_keys(
         )
 
 
+def _check_send_back(change: Mapping, send_back_step_id: Optional[str], where: str) -> None:
+    if change.get("send_back_to_previous_step") and send_back_step_id is not None:
+        raise ValueError(
+            f"{where} sends back to the step given in send_back_to_step, or to the step the asset"
+            " came from with send_back_to_previous_step: not both"
+        )
+
+
 def _refuse_both(change: Mapping, key: str, deprecated_key: str, where: str) -> None:
     if change.get(deprecated_key) is not None:
         raise ValueError(f"{where} gives both {key} and {deprecated_key}: give {key} only")
@@ -527,6 +548,15 @@ def _warn_deprecated(deprecated_key: str, key: str, where: str) -> None:
         DeprecationWarning,
         stacklevel=2,
     )
+
+
+def _conditional_routing_if_needed(explicit: bool, steps: list) -> AbstractContextManager[None]:
+    """Explain an older server's refusal of transitions, or of send_back_to_previous_step."""
+    if explicit:
+        return conditional_routing_required("Saving the transitions")
+    if any(step.get("send_back_to_previous_step") is not None for step in steps):
+        return conditional_routing_required("send_back_to_previous_step")
+    return nullcontext()
 
 
 def _once(ids: Iterable[str]) -> Optional[list[str]]:

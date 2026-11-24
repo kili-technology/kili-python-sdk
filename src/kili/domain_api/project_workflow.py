@@ -260,6 +260,7 @@ class WorkflowStepsNamespace:
         group: Optional[str] = None,
         send_back_to_step: Optional[Union[str, WorkflowStepDesignation]] = None,
         use_honeypot: Optional[bool] = None,
+        send_back_to_previous_step: Optional[bool] = None,
     ) -> dict[str, Any]:
         """Create a review at the end of its group.
 
@@ -278,6 +279,9 @@ class WorkflowStepsNamespace:
             send_back_to_step: The step to send the review's rejected assets back to, by id, by
                 name, or as `{"name": ..., "group_name": ...}`.
             use_honeypot: Whether the review uses honeypot. One step of the project at most does.
+            send_back_to_previous_step: Whether the review sends its rejected assets back to the
+                step each came from, which differs per asset where several steps lead to it. Not
+                with `send_back_to_step`.
 
         Returns:
             The created review: its `id`, `name`, `type`, `stepGroupId` and `assignees`, each
@@ -300,6 +304,7 @@ class WorkflowStepsNamespace:
             group=group,
             send_back_to_step=send_back_to_step,
             use_honeypot=use_honeypot,
+            send_back_to_previous_step=send_back_to_previous_step,
         )
 
     @typechecked
@@ -313,6 +318,7 @@ class WorkflowStepsNamespace:
         use_honeypot: Optional[bool] = None,
         send_back_to_step: Optional[Union[str, WorkflowStepDesignation]] = None,
         disable_consensus: bool = False,
+        send_back_to_previous_step: Optional[bool] = None,
     ) -> dict[str, Any]:
         """Update the properties of a step, in one call.
 
@@ -338,6 +344,10 @@ class WorkflowStepsNamespace:
                 coverage and number of expected labels; set both again to turn it back on. Not
                 with `consensus_coverage` or `number_of_expected_labels_for_consensus`. The
                 assets already in consensus stay in it.
+            send_back_to_previous_step: For a review: whether it sends its rejected assets back
+                to the step each came from, which differs per asset where several steps lead to
+                it. Naming a step in `send_back_to_step` turns it off. Not `True` with
+                `send_back_to_step`.
 
         Returns:
             The updated step: its `id`, `name`, `type`, `stepGroupId` and `assignees`, each with
@@ -360,6 +370,7 @@ class WorkflowStepsNamespace:
             use_honeypot=use_honeypot,
             send_back_to_step=send_back_to_step,
             disable_consensus=disable_consensus,
+            send_back_to_previous_step=send_back_to_previous_step,
         )
 
     @typechecked
@@ -748,8 +759,9 @@ class WorkflowNamespace:
                 multiple steps in the workflow for a same asset,
                 ensuring independent review and labeling processes
             create_steps: Steps to create, each with its `name`, `type` (`DEFAULT` or `REVIEW`),
-                `assignees` (emails), and its `group`, `sample_percentage`, `send_back_to_step`
-                or consensus. A `group` or a `send_back_to_step` can name one the call creates.
+                `assignees` (emails), and its `group`, `sample_percentage`, `send_back_to_step`,
+                `send_back_to_previous_step` or consensus. A `group` or a `send_back_to_step` can
+                name one the call creates.
             update_steps: Steps to update, each given by its `step` (id, name, or
                 `{"name": ..., "group_name": ...}`), with the properties to change: `name` is its
                 new name, `step_coverage` changes a review's percentage, and
