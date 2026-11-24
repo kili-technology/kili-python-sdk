@@ -36,3 +36,25 @@ query countAssetAnnotations($where: AssetWhere!) {
     data: countAssetAnnotations(where: $where)
 }
 """
+
+# The move to a chosen step, which a server predating the conditional routing workflow does not
+# serve.
+GQL_MOVE_ASSETS_TO_STEP = """
+mutation($where: AssetWhere!, $stepId: ID!) {
+  data: moveAssetsToStep(where: $where, stepId: $stepId) {
+    succeeded {
+      assetId
+      externalId
+    }
+    declined {
+      assetId
+      externalId
+    }
+    failed {
+      assetId
+      externalId
+      details
+    }
+  }
+}
+"""
