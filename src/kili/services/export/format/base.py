@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, Optional, Union
 
 from kili_formats.layout import (
-    ONTOLOGY_MANIFEST_FILE,
     README_FILE,
     RECORDED_ONTOLOGY_VERSION_FIELD,
     REMOTE_ASSETS_FILE,
@@ -17,9 +16,7 @@ from kili_formats.layout import (
     VIDEO_METADATA_FILE,
     OntologyVersions,
     keep_labels_of_version,
-    ontology_file,
-    ontology_manifest,
-    ontology_snapshot,
+    ontology_files,
     readme,
     write_ontology_versions,
 )
@@ -234,16 +231,8 @@ class AbstractExporter(ABC):  # pylint: disable=too-many-instance-attributes
             if numbers
             else {}
         )
-        missing = [number for number in numbers if number not in snapshots]
-        if missing:
-            raise ValueError(
-                f"No ontology found for the versions {missing} of project {self.project_id}"
-            )
-        contents = {
-            ontology_file(number): ontology_snapshot(snapshots[number]) for number in numbers
-        }
-        contents[ONTOLOGY_MANIFEST_FILE] = ontology_manifest(
-            self.ontology_versions, self.current_ontology_version, self.ontology_version
+        contents = ontology_files(
+            self.ontology_versions, snapshots, self.current_ontology_version, self.ontology_version
         )
         for name, content in contents.items():
             file = path_folder / name

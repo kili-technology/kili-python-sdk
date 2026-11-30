@@ -288,6 +288,38 @@ def test_a_sent_back_label_left_out_is_not_counted_and_its_version_has_no_file(k
     assert [version["version"] for version in manifest["versions"]] == [2]
 
 
+@pytest.mark.parametrize(
+    "export_type, written, counted",
+    [
+        ("latest_from_last_step", ["before.geojson", "on-1.geojson", "on-2.geojson"], [1, 2]),
+        # The GeoJson format writes the latest labels only: a "normal" export fetches the others
+        ("normal", [], []),
+    ],
+)
+def test_a_geojson_export_counts_the_labels_it_writes_only(
+    kili, tmp_path, mocker: pytest_mock.MockerFixture, export_type, written, counted
+):
+    # Given
+    _on_version(kili, 2)
+    mocker.patch(
+        "kili.services.export.format.geojson.is_geotiff_asset_with_lat_lon_coords",
+        return_value=True,
+    )
+
+    # When
+    extracted = _export(
+        kili, tmp_path, label_format="geojson", export_type=export_type, single_file=False
+    )
+
+    # Then
+    assert sorted(path.name for path in extracted.rglob("labels/*.geojson")) == written
+    manifest = json.loads((extracted / "ontologies/manifest.json").read_text())
+    assert [version["version"] for version in manifest["versions"]] == counted
+    assert manifest["preVersioningLabels"] == (1 if written else 0)
+    ontologies = sorted(path.name for path in (extracted / "ontologies").iterdir())
+    assert ontologies == ["manifest.json", *(f"ontology_v{number}.json" for number in counted)]
+
+
 def test_a_version_whose_ontology_is_not_found_fails_the_export_saying_which(kili, tmp_path):
     # Given
     _on_version(kili, 2)
