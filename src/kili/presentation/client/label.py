@@ -1519,14 +1519,11 @@ class LabelClientMethods(BaseClientMethods):
                 - `"obb"`: their four corners, for the OBB task: a rotated box keeps its angle.
                 - `"polygon"`: their four corners, in the Segment task, beside the polygons and
                     semantic segmentations.
-            ontology_version: With ontology versioning activated for the organization, the labels
-                exported by the ontology version they were made with: `"all"`, the labels of every
-                version, or `"current"`, only those made with the project's current version. The
-                export then holds, in `ontologies/`, the ontology of each version its labels use
-                and a manifest. The manifest counts the labels of this export: with
-                `export_type="normal"` on a multi-step project it holds, as the export does, the
-                latest labels of each step, where an export from the app also holds the labels
-                replaced on their step.
+            ontology_version: With ontology versioning on for the organization, `"all"` exports the
+                labels of every ontology version and `"current"` those of the project's current
+                one, with, in `ontologies/`, the ontology of each version used and a manifest of
+                the labels written: for `"normal"` on a multi-step project, each step's latest
+                labels, where an export from the app also holds those replaced on their step.
 
         Raises:
             ValueError: `step_id_in` and `step_name_in` both given in `asset_filter_kwargs`.

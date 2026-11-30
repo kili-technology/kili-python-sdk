@@ -202,14 +202,11 @@ class ExportNamespace(DomainNamespace):
                 - `"latest"`: exports the latest label for each asset
                   (deprecated, use `"latest_from_last_step"` instead).
                 - `"normal"`: exports all labels for each asset.
-            ontology_version: With ontology versioning activated for the organization, the labels
-                exported by the ontology version they were made with: `"all"`, the labels of every
-                version, or `"current"`, only those made with the project's current version. The
-                export then holds, in `ontologies/`, the ontology of each version its labels use
-                and a manifest. The manifest counts the labels of this export: with
-                `export_type="normal"` on a multi-step project it holds, as the export does, the
-                latest labels of each step, where an export from the app also holds the labels
-                replaced on their step.
+            ontology_version: With ontology versioning on for the organization, `"all"` exports the
+                labels of every ontology version and `"current"` those of the project's current
+                one, with, in `ontologies/`, the ontology of each version used and a manifest of
+                the labels written: for `"normal"` on a multi-step project, each step's latest
+                labels, where an export from the app also holds those replaced on their step.
 
         Returns:
             Export information or None if export failed.
@@ -277,14 +274,11 @@ class ExportNamespace(DomainNamespace):
                 - `"latest"`: exports the latest label for each asset
                   (deprecated, use `"latest_from_last_step"` instead).
                 - `"normal"`: exports all labels for each asset.
-            ontology_version: With ontology versioning activated for the organization, the labels
-                exported by the ontology version they were made with: `"all"`, the labels of every
-                version, or `"current"`, only those made with the project's current version. The
-                export then holds, in `ontologies/`, the ontology of each version its labels use
-                and a manifest. The manifest counts the labels of this export: with
-                `export_type="normal"` on a multi-step project it holds, as the export does, the
-                latest labels of each step, where an export from the app also holds the labels
-                replaced on their step.
+            ontology_version: With ontology versioning on for the organization, `"all"` exports the
+                labels of every ontology version and `"current"` those of the project's current
+                one, with, in `ontologies/`, the ontology of each version used and a manifest of
+                the labels written: for `"normal"` on a multi-step project, each step's latest
+                labels, where an export from the app also holds those replaced on their step.
 
         Returns:
             Export information or None if export failed.
@@ -366,14 +360,11 @@ class ExportNamespace(DomainNamespace):
                 - `"latest"`: exports the latest label for each asset
                   (deprecated, use `"latest_from_last_step"` instead).
                 - `"normal"`: exports all labels for each asset.
-            ontology_version: With ontology versioning activated for the organization, the labels
-                exported by the ontology version they were made with: `"all"`, the labels of every
-                version, or `"current"`, only those made with the project's current version. The
-                export then holds, in `ontologies/`, the ontology of each version its labels use
-                and a manifest. The manifest counts the labels of this export: with
-                `export_type="normal"` on a multi-step project it holds, as the export does, the
-                latest labels of each step, where an export from the app also holds the labels
-                replaced on their step.
+            ontology_version: With ontology versioning on for the organization, `"all"` exports the
+                labels of every ontology version and `"current"` those of the project's current
+                one, with, in `ontologies/`, the ontology of each version used and a manifest of
+                the labels written: for `"normal"` on a multi-step project, each step's latest
+                labels, where an export from the app also holds those replaced on their step.
 
         Returns:
             Export information or None if export failed.
@@ -769,14 +760,11 @@ class ExportNamespace(DomainNamespace):
                 - `"latest"`: exports the latest label for each asset
                   (deprecated, use `"latest_from_last_step"` instead).
                 - `"normal"`: exports all labels for each asset.
-            ontology_version: With ontology versioning activated for the organization, the labels
-                exported by the ontology version they were made with: `"all"`, the labels of every
-                version, or `"current"`, only those made with the project's current version. The
-                export then holds, in `ontologies/`, the ontology of each version its labels use
-                and a manifest. The manifest counts the labels of this export: with
-                `export_type="normal"` on a multi-step project it holds, as the export does, the
-                latest labels of each step, where an export from the app also holds the labels
-                replaced on their step.
+            ontology_version: With ontology versioning on for the organization, `"all"` exports the
+                labels of every ontology version and `"current"` those of the project's current
+                one, with, in `ontologies/`, the ontology of each version used and a manifest of
+                the labels written: for `"normal"` on a multi-step project, each step's latest
+                labels, where an export from the app also holds those replaced on their step.
 
         Returns:
             Export information or None if export failed.
@@ -838,14 +826,11 @@ class ExportNamespace(DomainNamespace):
                 - `"latest"`: exports the latest label for each asset
                   (deprecated, use `"latest_from_last_step"` instead).
                 - `"normal"`: exports all labels for each asset.
-            ontology_version: With ontology versioning activated for the organization, the labels
-                exported by the ontology version they were made with: `"all"`, the labels of every
-                version, or `"current"`, only those made with the project's current version. The
-                export then holds, in `ontologies/`, the ontology of each version its labels use
-                and a manifest. The manifest counts the labels of this export: with
-                `export_type="normal"` on a multi-step project it holds, as the export does, the
-                latest labels of each step, where an export from the app also holds the labels
-                replaced on their step.
+            ontology_version: With ontology versioning on for the organization, `"all"` exports the
+                labels of every ontology version and `"current"` those of the project's current
+                one, with, in `ontologies/`, the ontology of each version used and a manifest of
+                the labels written: for `"normal"` on a multi-step project, each step's latest
+                labels, where an export from the app also holds those replaced on their step.
 
         Returns:
             Export information or None if export failed.
@@ -965,14 +950,11 @@ class ExportNamespace(DomainNamespace):
             include_sent_back_labels: If True, the export will include the labels that have been sent back.
             bbox_as: (For YOLO only) how the bounding boxes are written: `"box"`, for Detect;
                 `"obb"`, for OBB; `"polygon"`, in Segment.
-            ontology_version: With ontology versioning activated for the organization, the labels
-                exported by the ontology version they were made with: `"all"`, the labels of every
-                version, or `"current"`, only those made with the project's current version. The
-                export then holds, in `ontologies/`, the ontology of each version its labels use
-                and a manifest. The manifest counts the labels of this export: with
-                `export_type="normal"` on a multi-step project it holds, as the export does, the
-                latest labels of each step, where an export from the app also holds the labels
-                replaced on their step.
+            ontology_version: With ontology versioning on for the organization, `"all"` exports the
+                labels of every ontology version and `"current"` those of the project's current
+                one, with, in `ontologies/`, the ontology of each version used and a manifest of
+                the labels written: for `"normal"` on a multi-step project, each step's latest
+                labels, where an export from the app also holds those replaced on their step.
 
         Returns:
             Export information or None if export failed.
