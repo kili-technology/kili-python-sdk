@@ -3,9 +3,8 @@
 from uuid import uuid4
 
 LLM_LABEL_LEVELS = {"completion", "round", "conversation"}
-# A job with no level is a round job, as kili_formats reads it
-DEFAULT_LEVEL = "round"
-ANSWER_KEYS = {"CLASSIFICATION": "categories", "TRANSCRIPTION": "text"}
+# The key of a job's answer, and the type of its value
+ANSWER_KEYS = {"CLASSIFICATION": ("categories", list), "TRANSCRIPTION": ("text", str)}
 SINGLE_CHOICE_INPUTS = {"radio", "singleDropdown"}
 # The chat items the labeling interface shows a completion job's answer on
 COMPLETION_ROLES = {"ASSISTANT", "TOOL"}
@@ -45,21 +44,17 @@ def to_llm_annotations(label: dict, chat_items: list[dict], jobs: dict) -> list[
 
     def answer_of(job_name: str, value) -> dict:
         job = jobs[job_name]
-        key = ANSWER_KEYS.get(job["mlTask"])
-        if (
-            key is None
-            or not isinstance(value, dict)
-            or key not in value
-            or (key == "categories" and not isinstance(value["categories"], list))
-        ):
+        key, value_type = ANSWER_KEYS.get(job["mlTask"], (None, None))
+        if key is None or not isinstance(value, dict) or not isinstance(value.get(key), value_type):
             raise ValueError(
                 f"Job '{job_name}' ({job['mlTask']}): expected an answer"
-                f" {{'categories': [...]}} for a classification or {{'text': ...}} for a"
+                f" {{'categories': [...]}} for a classification or {{'text': '...'}} for a"
                 f" transcription, got {value!r}."
             )
         if key == "text":
             return {"value": value["text"]}
         # The labeling interface shows only its job's categories, and one on a single-choice job
+        # or a round or conversation one, which it renders as radios
         content = job.get("content", {})
         known = content.get("categories", {})
         for category in value["categories"]:
@@ -68,18 +63,22 @@ def to_llm_annotations(label: dict, chat_items: list[dict], jobs: dict) -> list[
                     f"Job '{job_name}' has no category {category!r}: its categories are"
                     f" {sorted(known)}."
                 )
-        if content.get("input") in SINGLE_CHOICE_INPUTS and len(value["categories"]) > 1:
+        single_choice = content.get("input") in SINGLE_CHOICE_INPUTS or job["level"] != "completion"
+        if single_choice and len(value["categories"]) > 1:
             raise ValueError(f"Job '{job_name}' takes one category, got {value['categories']!r}.")
         return {"categories": value["categories"]}
 
     annotations = []
     for level, answers in label.items():
-        for job_name, answer in answers.items():
+        for job_name, answer in (answers or {}).items():
             if job_name not in jobs:
                 raise ValueError(f"The project has no job '{job_name}'.")
-            job_level = jobs[job_name].get("level", DEFAULT_LEVEL)
+            # The labeling interface shows no job without a level
+            job_level = jobs[job_name].get("level")
             if job_level != level:
-                raise ValueError(f"Job '{job_name}' is a {job_level} job, not a {level} one.")
+                raise ValueError(
+                    f"Job '{job_name}' is a {job_level or 'level-less'} job, not a {level} one."
+                )
             placed = (
                 [(None, answer)]
                 if level == "conversation"

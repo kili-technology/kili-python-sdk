@@ -1109,8 +1109,8 @@ class LabelClientMethods(BaseClientMethods):
                 On an LLM static project, a label takes the shape `kili.llm.export` returns:
                 `{"completion": {job: {chat item externalId: answer}}, "round": {job: {round
                 index: answer}}, "conversation": {job: answer}}`, each answer a classification's
-                `{"categories": [...]}` or a transcription's `{"text": ...}`. A label in any other
-                shape creates an empty label there.
+                `{"categories": [...]}` or a transcription's `{"text": "..."}`; a comparison
+                answer is not taken. A label in any other shape creates an empty label there.
             author_id_array: list of the author id of the labels.
             seconds_to_label_array: list of times taken to produce the label, in seconds.
             model_name: Name of the model that generated the labels.

@@ -20,7 +20,10 @@ JOBS = {
     "WHY": {"mlTask": "TRANSCRIPTION", "level": "conversation"},
     "STEP": classification("completion", ["OK", "WRONG"]),
     "ROUND": classification("round", ["YES", "NO"]),
-    "ERRORS": classification("conversation", ["MADE_UP", "RUDE"], "checkbox"),
+    "ERRORS": classification("completion", ["MADE_UP", "RUDE"], "checkbox"),
+    "TAGS": classification("conversation", ["P", "R"], "checkbox"),
+    "ROUND_TAGS": classification("round", ["P", "R"], "checkbox"),
+    "NO_LEVEL": {"mlTask": "CLASSIFICATION", "content": {"categories": {"X": {}}}},
 }
 CHAT_ITEMS = [
     {"id": "id-s", "externalId": "s", "role": "SYSTEM"},
@@ -34,14 +37,14 @@ LABEL = {
     "conversation": {
         "VERDICT": {"categories": ["BAD"]},
         "WHY": {"text": "Wrong rate"},
-        "ERRORS": {"categories": ["MADE_UP", "RUDE"]},
     },
     "completion": {
         "STEP": {
             "a1": {"categories": ["OK"]},
             "t2": {"categories": ["WRONG"]},
             "id-a2": {"categories": ["WRONG"]},
-        }
+        },
+        "ERRORS": {"a1": {"categories": ["MADE_UP", "RUDE"]}},
     },
     "round": {"ROUND": {"1": {"categories": ["NO"]}}},
 }
@@ -68,7 +71,7 @@ def test_each_answer_lands_on_its_chat_item():
             ("WHY", None, "TRANSCRIPTION", {"value": "Wrong rate", "isPrediction": False}),
             (
                 "ERRORS",
-                None,
+                "id-a1",
                 "CLASSIFICATION",
                 {"categories": ["MADE_UP", "RUDE"], "isPrediction": False},
             ),
@@ -98,11 +101,26 @@ def test_each_answer_lands_on_its_chat_item():
         ({"conversation": {"VERDICT": {"categories": ["bad"]}}}, "no category 'bad'"),
         ({"conversation": {"VERDICT": {"categories": "BAD"}}}, "expected an answer"),
         ({"conversation": {"VERDICT": {"categories": ["GOOD", "BAD"]}}}, "takes one category"),
+        ({"conversation": {"TAGS": {"categories": ["P", "R"]}}}, "takes one category"),
+        ({"round": {"ROUND_TAGS": {"0": {"categories": ["P", "R"]}}}}, "takes one category"),
+        ({"round": {"NO_LEVEL": {"0": {"categories": ["X"]}}}}, "is a level-less job"),
+        ({"conversation": {"WHY": {"text": 0.8}}}, "expected an answer"),
+        ({"conversation": {"WHY": {"text": None}}}, "expected an answer"),
     ],
 )
 def test_an_answer_with_no_place_is_refused(label, message):
     with pytest.raises(ValueError, match=message):
         to_llm_annotations(label, CHAT_ITEMS, JOBS)
+
+
+def test_a_level_without_answers_may_be_none():
+    label = {
+        "completion": None,
+        "round": None,
+        "conversation": {"VERDICT": {"categories": ["BAD"]}},
+    }
+
+    assert len(to_llm_annotations(label, CHAT_ITEMS, JOBS)) == 1
 
 
 def append(gateway, *json_responses, project_id="project", asset_external_id=None):
