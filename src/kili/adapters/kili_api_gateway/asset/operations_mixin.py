@@ -218,6 +218,12 @@ class AssetOperationMixin(BaseOperationMixin):
                 json_interface=project_info["jsonInterface"],
                 project_input_type=project_info["inputType"],
             )
+            # The annotations fetched to rebuild it are dropped, unless the caller asked for them
+            keeps_annotations = any(
+                field.split(".")[1:2] == ["annotations"]
+                for field in fields
+                if field.split(".")[0] in static_fragments
+            )
             for asset in assets_gen:
                 labels_to_patch = []
                 if requested_latest_label_json_response and asset.get("latestLabel"):
@@ -229,7 +235,8 @@ class AssetOperationMixin(BaseOperationMixin):
 
                 for label in filter(None, labels_to_patch):
                     converter.patch_label_json_response(asset, label, label["annotations"])
-                    label.pop("annotations", None)
+                    if not keeps_annotations:
+                        label.pop("annotations", None)
                 yield asset
         else:
             yield from assets_gen
