@@ -193,24 +193,13 @@ class ModelConfigurationOperationMixin(BaseOperationMixin):
     def list_chat_items(
         self,
         asset_id: str,
-        options: Optional[QueryOptions] = None,
+        fields: Optional[ListOrTuple[str]] = None,
     ) -> list[ChatItem]:
         """Send a GraphQL request to retrieve chat items of an asset (conversation)."""
-        fragment = fragment_builder(DEFAULT_CHAT_ITEMS_FIELDS)
-        where = {"assetId": asset_id}
-        query = get_chat_items_query(fragment)
-        return [
-            cast(ChatItem, item)
-            for item in PaginatedGraphQLQuery(
-                self.graphql_client
-            ).execute_query_from_paginated_call(
-                query,
-                where,
-                options if options else QueryOptions(disable_tqdm=False),
-                "Retrieving chat items",
-                None,
-            )
-        ]
+        # One call: chatItems takes no skip or first, and returns every chat item of the asset
+        query = get_chat_items_query(fragment_builder(fields or DEFAULT_CHAT_ITEMS_FIELDS))
+        result = self.graphql_client.execute(query, {"where": {"assetId": asset_id}})
+        return [cast(ChatItem, item) for item in result["data"]]
 
     def create_llm_asset(
         self,
