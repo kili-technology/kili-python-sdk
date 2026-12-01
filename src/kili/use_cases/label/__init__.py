@@ -284,9 +284,14 @@ class LabelUseCases(BaseUseCases):
                             asset_id, fields=("id", "externalId", "role")
                         ),
                     )
-                annotations = to_llm_annotations(
-                    label.json_response, chat_items[asset_id], llm_jobs
-                )
+                try:
+                    annotations = to_llm_annotations(
+                        label.json_response, chat_items[asset_id], llm_jobs
+                    )
+                except ValueError as error:
+                    raise ValueError(
+                        f"Label of asset '{label.asset_external_id or asset_id}': {error}"
+                    ) from error
             labels_to_add.append(
                 AppendLabelData(
                     author_id=label.author_id,

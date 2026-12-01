@@ -56,8 +56,8 @@ class LlmClientMethods:
                     - `modelName`: Name of the model that generated the chat item. Required only for ASSISTANT chat items.
                     - `role`: (required) Role of the chat item, one of `SYSTEM`, `USER`, `ASSISTANT` or `TOOL`.
                         A `TOOL` chat item is an agent's tool call, a step of its round like an `ASSISTANT` one:
-                        its `content` is a JSON object holding the tool's `name`, its `arguments`, and its `result`
-                        or its `error`. A project with a comparison job refuses it.
+                        its `content` is a string, the JSON of an object holding the tool's `name`, its `arguments`,
+                        and its `result` or its `error`. A project with a comparison job refuses it.
                 - `externalId`: (required) Identifier of the conversation (must be unique).
                 - `label`: (optional) Label associated with the conversation. Should be a dictionary with the following keys
                     - `conversation`

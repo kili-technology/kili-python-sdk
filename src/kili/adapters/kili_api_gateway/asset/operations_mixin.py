@@ -219,23 +219,27 @@ class AssetOperationMixin(BaseOperationMixin):
                 project_input_type=project_info["inputType"],
             )
             # The annotations fetched to rebuild it are dropped, unless the caller asked for them
-            keeps_annotations = any(
-                field.split(".")[1:2] == ["annotations"]
-                for field in fields
-                if field.split(".")[0] in static_fragments
-            )
+            roots_keeping_annotations = {
+                field.split(".")[0] for field in fields if field.split(".")[1:2] == ["annotations"]
+            }
             for asset in assets_gen:
                 labels_to_patch = []
                 if requested_latest_label_json_response and asset.get("latestLabel"):
-                    labels_to_patch.append(asset["latestLabel"])
+                    labels_to_patch.append(("latestLabel", asset["latestLabel"]))
                 if requested_latest_labels_json_response:
-                    labels_to_patch.extend(asset.get("latestLabels") or [])
+                    labels_to_patch.extend(
+                        ("latestLabels", label)
+                        for label in asset.get("latestLabels") or []
+                        if label
+                    )
                 if requested_labels_json_response:
-                    labels_to_patch.extend(asset.get("labels", []))
+                    labels_to_patch.extend(
+                        ("labels", label) for label in asset.get("labels", []) if label
+                    )
 
-                for label in filter(None, labels_to_patch):
+                for root, label in labels_to_patch:
                     converter.patch_label_json_response(asset, label, label["annotations"])
-                    if not keeps_annotations:
+                    if root not in roots_keeping_annotations:
                         label.pop("annotations", None)
                 yield asset
         else:

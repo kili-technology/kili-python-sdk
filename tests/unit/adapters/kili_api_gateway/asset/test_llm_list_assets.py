@@ -6,14 +6,20 @@ from kili.domain.project import ProjectId
 PROJECT_INFO = {"inputType": "LLM_STATIC", "jsonInterface": {"jobs": {}}}
 
 
-def list_llm_assets(mocker, fields):
-    gateway = KiliAPIGateway(graphql_client=mocker.MagicMock(), http_client=mocker.MagicMock())
+def list_llm_assets(mocker, graphql_client, http_client, fields):
+    gateway = KiliAPIGateway(graphql_client=graphql_client, http_client=http_client)
     mocker.patch.object(gateway, "count_assets_annotations", return_value=0)
     query = mocker.patch(
         "kili.adapters.kili_api_gateway.asset.operations_mixin.PaginatedGraphQLQuery"
     )
     query.return_value.execute_query_from_paginated_call.return_value = iter(
-        [{"id": "asset", "labels": [{"id": "label", "jsonResponse": "{}", "annotations": []}]}]
+        [
+            {
+                "id": "asset",
+                "labels": [{"id": "label", "jsonResponse": "{}", "annotations": []}],
+                "latestLabel": {"id": "label", "jsonResponse": "{}", "annotations": []},
+            }
+        ]
     )
     return list(
         gateway.llm_list_assets_without_json_response_from_bucket(
@@ -26,10 +32,12 @@ def list_llm_assets(mocker, fields):
 
 
 def test_given_llm_labels_when_listing_their_json_response_and_annotations_then_both_are_returned(
-    mocker,
+    mocker, graphql_client, http_client
 ):
     # When
-    [asset] = list_llm_assets(mocker, ["labels.jsonResponse", "labels.annotations.id"])
+    [asset] = list_llm_assets(
+        mocker, graphql_client, http_client, ["labels.jsonResponse", "labels.annotations.id"]
+    )
 
     # Then
     assert asset["labels"][0]["annotations"] == []
@@ -37,11 +45,28 @@ def test_given_llm_labels_when_listing_their_json_response_and_annotations_then_
 
 
 def test_given_llm_labels_when_listing_their_json_response_only_then_annotations_are_dropped(
-    mocker,
+    mocker, graphql_client, http_client
 ):
     # When
-    [asset] = list_llm_assets(mocker, ["labels.jsonResponse"])
+    [asset] = list_llm_assets(mocker, graphql_client, http_client, ["labels.jsonResponse"])
 
     # Then
     assert "annotations" not in asset["labels"][0]
     assert asset["labels"][0]["jsonResponse"] == {}
+
+
+def test_given_annotations_asked_on_labels_only_when_listing_then_the_latest_label_drops_them(
+    mocker, graphql_client, http_client
+):
+    # When
+    [asset] = list_llm_assets(
+        mocker,
+        graphql_client,
+        http_client,
+        ["labels.jsonResponse", "labels.annotations.id", "latestLabel.jsonResponse"],
+    )
+
+    # Then
+    assert asset["labels"][0]["annotations"] == []
+    assert "annotations" not in asset["latestLabel"]
+    assert asset["latestLabel"]["jsonResponse"] == {}

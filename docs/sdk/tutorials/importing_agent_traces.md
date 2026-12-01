@@ -464,7 +464,7 @@ for trace_id, step, fix in fixes:
 
 Comparing the judge's `outcome` with your experts' `OUTCOME` tells you how often the judge is right, and on which traces it is not.
 
-> **Tip:** Kili can compute this agreement for you, job by job and step by step, and show it in the Queue and Analytics pages: send the judge's scores as an inference label with `kili.append_labels(..., label_type="INFERENCE")`. See [How to use an LLM as a judge, and measure how far to trust it](llm_as_a_judge.md).
+> **Tip:** Kili can compute this agreement for you, job by job and step by step, and show it in the Queue and Analytics pages: send the judge's scores as an inference label with `kili.append_labels(..., label_type="INFERENCE")`. See [How to use an LLM as a judge, and measure how far to trust it](https://python-sdk-docs.kili-technology.com/latest/sdk/tutorials/llm_as_a_judge/).
 
 
 ```python

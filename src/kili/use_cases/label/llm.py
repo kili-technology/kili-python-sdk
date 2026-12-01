@@ -6,6 +6,9 @@ LLM_LABEL_LEVELS = {"completion", "round", "conversation"}
 # A job with no level is a round job, as kili_formats reads it
 DEFAULT_LEVEL = "round"
 ANSWER_KEYS = {"CLASSIFICATION": "categories", "TRANSCRIPTION": "text"}
+SINGLE_CHOICE_INPUTS = {"radio", "singleDropdown"}
+# The chat items the labeling interface shows a completion job's answer on
+COMPLETION_ROLES = {"ASSISTANT", "TOOL"}
 
 
 def is_llm_label(json_response: dict) -> bool:
@@ -19,33 +22,55 @@ def to_llm_annotations(label: dict, chat_items: list[dict], jobs: dict) -> list[
     `completion[job][chat item externalId]` answers on that chat item, `round[job][index]` on the
     round's user chat item, and `conversation[job]` on the conversation as a whole.
     """
-    chat_item_ids = {item["id"]: item["id"] for item in chat_items}
-    chat_item_ids.update(
-        {item["externalId"]: item["id"] for item in chat_items if item.get("externalId")}
+    chat_items_by_key = {item["id"]: item for item in chat_items}
+    chat_items_by_key.update(
+        {item["externalId"]: item for item in chat_items if item.get("externalId")}
     )
     user_chat_item_ids = [item["id"] for item in chat_items if item["role"] == "USER"]
 
     def place(level: str, key: str) -> str:
         if level == "completion":
-            if key not in chat_item_ids:
+            if key not in chat_items_by_key:
                 raise ValueError(f"The conversation has no chat item '{key}'.")
-            return chat_item_ids[key]
-        index = int(key)
+            if chat_items_by_key[key]["role"] not in COMPLETION_ROLES:
+                raise ValueError(
+                    f"Chat item '{key}' is a {chat_items_by_key[key]['role']} one: a completion"
+                    " job answers an ASSISTANT or TOOL chat item."
+                )
+            return chat_items_by_key[key]["id"]
+        index = int(key) if str(key).isdigit() else -1
         if not 0 <= index < len(user_chat_item_ids):
             raise ValueError(f"The conversation has no round {key}.")
         return user_chat_item_ids[index]
 
     def answer_of(job_name: str, value) -> dict:
-        key = ANSWER_KEYS.get(jobs[job_name]["mlTask"])
-        if key is None or not isinstance(value, dict) or key not in value:
+        job = jobs[job_name]
+        key = ANSWER_KEYS.get(job["mlTask"])
+        if (
+            key is None
+            or not isinstance(value, dict)
+            or key not in value
+            or (key == "categories" and not isinstance(value["categories"], list))
+        ):
             raise ValueError(
-                f"Job '{job_name}' ({jobs[job_name]['mlTask']}): expected an answer"
+                f"Job '{job_name}' ({job['mlTask']}): expected an answer"
                 f" {{'categories': [...]}} for a classification or {{'text': ...}} for a"
                 f" transcription, got {value!r}."
             )
-        return (
-            {"categories": value["categories"]} if key == "categories" else {"value": value["text"]}
-        )
+        if key == "text":
+            return {"value": value["text"]}
+        # The labeling interface shows only its job's categories, and one on a single-choice job
+        content = job.get("content", {})
+        known = content.get("categories", {})
+        for category in value["categories"]:
+            if category not in known:
+                raise ValueError(
+                    f"Job '{job_name}' has no category {category!r}: its categories are"
+                    f" {sorted(known)}."
+                )
+        if content.get("input") in SINGLE_CHOICE_INPUTS and len(value["categories"]) > 1:
+            raise ValueError(f"Job '{job_name}' takes one category, got {value['categories']!r}.")
+        return {"categories": value["categories"]}
 
     annotations = []
     for level, answers in label.items():
