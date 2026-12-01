@@ -44,12 +44,14 @@ nav:
           - Rich Text Assets: sdk/tutorials/import_text_assets.md
           - Multi-Layer Geospatial Assets: sdk/tutorials/importing_multilayer_geospatial_assets.md
           - LLM Static Assets : sdk/tutorials/llm_static.md
+          - LLM Agent Traces: sdk/tutorials/importing_agent_traces.md
       - Importing Labels:
           - Importing Labels: sdk/tutorials/importing_labels.md
           - OpenAI NER Pre-annotations: sdk/tutorials/ner_pre_annotations_openai.md
           - OCR Pre-annotations: sdk/tutorials/ocr_pre_annotations.md
           - Segmentation Pre-annotations: sdk/tutorials/pixel_level_masks.md
           - Inference Labels: sdk/tutorials/inference_labels.md
+          - LLM as a Judge: sdk/tutorials/llm_as_a_judge.md
           - DINOv2 Classification Pre-annotations: sdk/tutorials/finetuning_dinov2.md
           - Import labels from shapefiles (GIS): sdk/tutorials/import_labels_from_shapefiles.md
           - Import labels from GeoJSON (GIS): sdk/tutorials/import_labels_from_geojson.md
