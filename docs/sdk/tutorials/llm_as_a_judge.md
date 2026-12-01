@@ -26,7 +26,7 @@ In this tutorial, you will:
 6. Analyze the disagreements in Python, to decide where to trust the judge
 7. Improve the judge's prompt, and score the new judge against the same expert grades
 
-> **Tip:** Your conversations are AI agent traces, exported from OpenTelemetry, Langfuse, LangSmith or Braintrust with your judge's scores? See [How to import and evaluate AI agent traces](https://python-sdk-docs.kili-technology.com/latest/sdk/tutorials/importing_agent_traces/): the trace import turns the judge's scores into an inference label for you.
+> **Tip:** Your conversations are AI agent traces, exported from OpenTelemetry, Langfuse, LangSmith or Braintrust with your judge's scores? See [How to import and evaluate AI agent traces](importing_agent_traces.md): the trace import turns the judge's scores into an inference label for you.
 
 ## Installing and instantiating Kili
 
@@ -932,4 +932,4 @@ In this tutorial, you:
 - found where the judge fails, with a confusion matrix and per-error precision and recall;
 - scored an improved judge against the same expert grades, with no new grading.
 
-To evaluate AI agents step by step, see [How to import and evaluate AI agent traces](https://python-sdk-docs.kili-technology.com/latest/sdk/tutorials/importing_agent_traces/).
+To evaluate AI agents step by step, see [How to import and evaluate AI agent traces](importing_agent_traces.md).
