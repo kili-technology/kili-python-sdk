@@ -21,6 +21,7 @@ Because videos and Rich Text assets may be more complex to import, we’ve creat
 - For PDF assets, see [here](https://python-sdk-docs.kili-technology.com/latest/sdk/tutorials/importing_pdf_assets).
 - For Geospatial multi-layer assets, see [here](https://python-sdk-docs.kili-technology.com/latest/sdk/tutorials/importing_multilayer_geospatial_assets).
 - For LLM Static, see [here](https://python-sdk-docs.kili-technology.com/latest/sdk/tutorials/llm_static/).
+- For the traces of an AI agent (its tool calls and LLM replies, step by step), see [this tutorial](sdk/tutorials/importing_agent_traces.md).
 - For audio assets, see the [audio projects tutorial](https://python-sdk-docs.kili-technology.com/latest/sdk/tutorials/audio_projects/), which covers importing recordings along with the rest of the audio workflow.
 
 ## Importing labels
@@ -81,6 +82,10 @@ Webhooks are really similar to plugins, except they are self-hosted, and require
 
 [This tutorial](https://python-sdk-docs.kili-technology.com/latest/sdk/tutorials/llm_dynamic/) guides you through setting up a Kili project with an integrated LLM. You'll learn how to create and link the LLM model to the project and initiate a conversation using the Kili SDK.
 
+
+## LLM as a judge
+
+[This tutorial](sdk/tutorials/llm_as_a_judge.md) shows how to send an LLM judge's grades to Kili as inference labels, have your experts grade the same conversations, and measure how far to trust the judge: its agreement with your experts per conversation and in the Analytics page, a confusion matrix of its verdicts, and its precision and recall per error type.
 
 ## Integrations
 

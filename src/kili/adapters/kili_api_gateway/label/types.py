@@ -29,6 +29,7 @@ class AppendLabelData:
     model_name: Optional[str]
     referenced_label_id: Optional[str]
     seconds_to_label: Optional[float]
+    annotations: Optional[list[dict]] = None
 
 
 @dataclass
