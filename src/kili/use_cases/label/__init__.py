@@ -25,6 +25,7 @@ from kili.use_cases.asset.utils import AssetUseCasesUtils
 from kili.use_cases.base import BaseUseCases
 from kili.utils.labels.parsing import parse_labels
 
+from .llm import is_llm_label, to_llm_annotations
 from .types import LabelToCreateUseCaseInput
 from .validator import check_input_labels
 
@@ -270,18 +271,39 @@ class LabelUseCases(BaseUseCases):
             # All asset_ids are non-None, safe to cast
             resolved_asset_ids = cast(list[AssetId], asset_id_array_maybe_none)
 
-        labels_to_add = [
-            AppendLabelData(
-                author_id=label.author_id,
-                asset_id=asset_id,
-                seconds_to_label=label.seconds_to_label,
-                json_response=self._resolve_file_jobs(label.json_response, project_id, asset_id),
-                model_name=label.model_name,
-                client_version=None,
-                referenced_label_id=label.referenced_label_id,
+        llm_jobs = self._llm_jobs(labels, project_id, resolved_asset_ids)
+        chat_items: dict[AssetId, list[dict]] = {}
+        labels_to_add = []
+        for label, asset_id in zip(labels, resolved_asset_ids, strict=False):
+            annotations = None
+            if llm_jobs is not None and is_llm_label(label.json_response):
+                if asset_id not in chat_items:
+                    chat_items[asset_id] = cast(
+                        list[dict],
+                        self._kili_api_gateway.list_chat_items(
+                            asset_id, fields=("id", "externalId", "role")
+                        ),
+                    )
+                annotations = to_llm_annotations(
+                    label.json_response, chat_items[asset_id], llm_jobs
+                )
+            labels_to_add.append(
+                AppendLabelData(
+                    author_id=label.author_id,
+                    asset_id=asset_id,
+                    seconds_to_label=label.seconds_to_label,
+                    # An LLM label is its annotations
+                    json_response=(
+                        {}
+                        if annotations is not None
+                        else self._resolve_file_jobs(label.json_response, project_id, asset_id)
+                    ),
+                    model_name=label.model_name,
+                    client_version=None,
+                    referenced_label_id=label.referenced_label_id,
+                    annotations=annotations,
+                )
             )
-            for label, asset_id in zip(labels, resolved_asset_ids, strict=False)
-        ]
 
         if step_id is not None or step_name is not None or group_name is not None:
             # A step is sent by id: one given by name, and group when several groups use that
@@ -313,6 +335,21 @@ class LabelUseCases(BaseUseCases):
                     raise ValueError(LOCK_ERRORS[reason]) from e
 
             raise e
+
+    def _llm_jobs(
+        self,
+        labels: list[LabelToCreateUseCaseInput],
+        project_id: Optional[ProjectId],
+        asset_ids: ListOrTuple[AssetId],
+    ) -> Optional[dict]:
+        """The project's jobs, when a label takes `kili.llm.export`'s shape on an LLM static one."""
+        if not any(is_llm_label(label.json_response) for label in labels):
+            return None
+        project = self._kili_api_gateway.get_project(
+            project_id or self._kili_api_gateway.get_asset_project_id(asset_ids[0]),
+            ("inputType", "jsonInterface"),
+        )
+        return project["jsonInterface"]["jobs"] if project["inputType"] == "LLM_STATIC" else None
 
     def append_to_labels(
         self,
