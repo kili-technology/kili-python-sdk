@@ -18,6 +18,7 @@ def list_llm_assets(mocker, graphql_client, http_client, fields):
                 "id": "asset",
                 "labels": [{"id": "label", "jsonResponse": "{}", "annotations": []}],
                 "latestLabel": {"id": "label", "jsonResponse": "{}", "annotations": []},
+                "latestLabels": [{"id": "label", "jsonResponse": "{}", "annotations": []}],
             }
         ]
     )
@@ -63,10 +64,17 @@ def test_given_annotations_asked_on_labels_only_when_listing_then_the_latest_lab
         mocker,
         graphql_client,
         http_client,
-        ["labels.jsonResponse", "labels.annotations.id", "latestLabel.jsonResponse"],
+        [
+            "labels.jsonResponse",
+            "labels.annotations.id",
+            "latestLabel.jsonResponse",
+            "latestLabels.jsonResponse",
+        ],
     )
 
     # Then
     assert asset["labels"][0]["annotations"] == []
     assert "annotations" not in asset["latestLabel"]
     assert asset["latestLabel"]["jsonResponse"] == {}
+    assert "annotations" not in asset["latestLabels"][0]
+    assert asset["latestLabels"][0]["jsonResponse"] == {}
