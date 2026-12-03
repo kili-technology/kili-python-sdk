@@ -15,7 +15,9 @@ from kili_formats.layout import (
     REMOTE_ASSETS_HEADER,
     VIDEO_METADATA_FILE,
     OntologyVersions,
+    asset_label_files,
     keep_labels_of_version,
+    one_asset_per_label,
     ontology_files,
     readme,
     write_ontology_versions,
@@ -178,7 +180,7 @@ class AbstractExporter(ABC):  # pylint: disable=too-many-instance-attributes
 
     def _fetch_current_ontology_version(self) -> Optional[int]:
         # The project's current ontology version, with which the export writes its ontology
-        # versions. None when ontology versioning is off for the organization, or on a Kili
+        # versions. None when ontology versioning is off for the project, or on a Kili
         # version that does not export them: the export is then written without them.
         gateway = self.kili.kili_api_gateway
         try:
@@ -207,14 +209,28 @@ class AbstractExporter(ABC):  # pylint: disable=too-many-instance-attributes
             if keep_labels_of_version(asset, self.current_ontology_version)  # type: ignore
         ]
 
-    def _count_ontology_versions(self, assets: list[dict]) -> list[dict]:
+    def _count_ontology_versions(
+        self, assets: list[dict], job_ids: Optional[Sequence[str]] = None
+    ) -> list[dict]:
         # Counts the versions of the labels the export is about to write, and names each label's
-        # as the Kili format writes it.
+        # as the Kili format writes it. `job_ids` are those of a format of label files, YOLO or
+        # Pascal VOC: a video's label holding no shape of them writes no file, and is not counted.
         if self.current_ontology_version is not None:
             for asset in assets:
-                self.ontology_versions.add(asset)
+                self.ontology_versions.add(
+                    asset if job_ids is None else self._labels_with_a_file(asset, job_ids)
+                )
                 write_ontology_versions(asset)
         return assets
+
+    def _labels_with_a_file(self, asset: dict, job_ids: Sequence[str]) -> dict:
+        return {
+            "labels": [
+                copy["latestLabel"]
+                for copy in one_asset_per_label(asset)
+                if asset_label_files(copy, self.project["inputType"], job_ids)
+            ]
+        }
 
     def _write_ontology_versions_files(self, path_folder: Path) -> None:
         # The ontology of each version the exported labels were made with, and their manifest.

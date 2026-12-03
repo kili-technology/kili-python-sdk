@@ -1519,7 +1519,7 @@ class LabelClientMethods(BaseClientMethods):
                 - `"obb"`: their four corners, for the OBB task: a rotated box keeps its angle.
                 - `"polygon"`: their four corners, in the Segment task, beside the polygons and
                     semantic segmentations.
-            ontology_version: With ontology versioning on for the organization, `"all"` exports the
+            ontology_version: With ontology versioning on for the project, `"all"` exports the
                 labels of every ontology version and `"current"` those of the project's current
                 one, with, in `ontologies/`, the ontology of each version used and a manifest of
                 the labels written: for `"normal"` on a multi-step project, each step's latest

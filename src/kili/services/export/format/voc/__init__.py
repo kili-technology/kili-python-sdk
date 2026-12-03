@@ -66,7 +66,9 @@ class VocExporter(AbstractExporter):
 
         images: set[Path] = set()
         frames_by_asset: dict[str, list[str]] = {}
-        clean_assets = self._count_ontology_versions(self.preprocess_assets(assets))
+        clean_assets = self._count_ontology_versions(
+            self.preprocess_assets(assets), self.compatible_jobs
+        )
         for asset in tqdm(clean_assets, disable=self.disable_tqdm):
             asset_images, frame_names = _process_asset(
                 asset,

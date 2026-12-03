@@ -320,6 +320,64 @@ def test_a_geojson_export_counts_the_labels_it_writes_only(
     assert ontologies == ["manifest.json", *(f"ontology_v{number}.json" for number in counted)]
 
 
+@pytest.mark.parametrize("label_format", ["yolo", "pascal_voc"])
+def test_a_video_export_does_not_count_a_label_it_writes_no_file_for(
+    kili, tmp_path, mocker: pytest_mock.MockerFixture, label_format
+):
+    # Given: a video project on version 2, an asset with a box on version 1 and one on version 2
+    # whose label holds a classification only
+    _on_version(kili, 2)
+    get_project = kili.kili_api_gateway.get_project.side_effect
+    kili.kili_api_gateway.get_project.side_effect = lambda project_id, fields: {
+        **get_project(project_id, fields),
+        **({"inputType": "VIDEO"} if "inputType" in fields else {}),
+    }
+    frame = tmp_path / "frame.jpg"
+    frame.touch()
+    mocker.patch("kili.services.export.format.voc.get_frame_dimensions", return_value=(1920, 1080))
+    corners = [
+        {"x": 0.1, "y": 0.4},
+        {"x": 0.1, "y": 0.1},
+        {"x": 0.3, "y": 0.1},
+        {"x": 0.3, "y": 0.4},
+    ]
+    box = {
+        "boundingPoly": [{"normalizedVertices": corners}],
+        "categories": [{"name": "OBJECT_A"}],
+        "isKeyFrame": True,
+        "mid": "box",
+        "type": "rectangle",
+    }
+    responses = {
+        "with-box": (1, {"0": {"JOB_0": {"annotations": [box]}}}),
+        "classified": (2, {"0": {"WEATHER": {"categories": [{"name": "SUNNY"}]}}}),
+    }
+    kili.kili_api_gateway.list_assets.side_effect = lambda *_: [
+        {
+            "content": "",
+            "externalId": external_id,
+            "id": external_id,
+            "jsonContent": [str(frame)],
+            "jsonMetadata": {},
+            "latestLabels": [{**_label(version), "jsonResponse": response}],
+        }
+        for external_id, (version, response) in responses.items()
+    ]
+
+    # When
+    extracted = _export(kili, tmp_path, label_format=label_format, single_file=False)
+
+    # Then: no label file comes from the classified asset, and version 2 is not in the export
+    label_files = sorted(path.stem for path in extracted.rglob("labels/*") if path.is_file())
+    assert label_files == ["with-box_1"]
+    manifest = json.loads((extracted / "ontologies/manifest.json").read_text())
+    assert manifest["versions"] == [
+        {"version": 1, "labels": 1, "ontology": "ontologies/ontology_v1.json"}
+    ]
+    ontologies = sorted(path.name for path in (extracted / "ontologies").iterdir())
+    assert ontologies == ["manifest.json", "ontology_v1.json"]
+
+
 def test_a_version_whose_ontology_is_not_found_fails_the_export_saying_which(kili, tmp_path):
     # Given
     _on_version(kili, 2)
