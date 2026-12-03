@@ -1,0 +1,2908 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Kili Python SDK">
+      
+      
+      
+        <link rel="canonical" href="https://python-sdk-docs.kili-technology.com/26.2/sdk/tutorials/importing_agent_traces/">
+      
+      
+        <link rel="prev" href="../llm_static/">
+      
+      
+        <link rel="next" href="../importing_labels/">
+      
+      
+      <link rel="icon" href="../../../assets/kili_favicon.ico">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.5.50">
+    
+    
+      
+        <title>LLM Agent Traces - Python SDK</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.a40c8224.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Archia:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Archia";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../../../stylesheets/extra.css">
+    
+      <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.4/katex.min.css">
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+  
+
+
+  
+  
+
+<script id="__analytics">function __md_analytics(){function e(){dataLayer.push(arguments)}window.dataLayer=window.dataLayer||[],e("js",new Date),e("config","G-HRVEXSEWL0"),document.addEventListener("DOMContentLoaded",(function(){document.forms.search&&document.forms.search.query.addEventListener("blur",(function(){this.value&&e("event","search",{search_term:this.value})}));document$.subscribe((function(){var t=document.forms.feedback;if(void 0!==t)for(var a of t.querySelectorAll("[type=submit]"))a.addEventListener("click",(function(a){a.preventDefault();var n=document.location.pathname,d=this.getAttribute("data-md-value");e("event","feedback",{page:n,data:d}),t.firstElementChild.disabled=!0;var r=t.querySelector(".md-feedback__note [data-md-value='"+d+"']");r&&(r.hidden=!1)})),t.hidden=!1})),location$.subscribe((function(t){e("config","G-HRVEXSEWL0",{page_path:t.pathname})}))}));var t=document.createElement("script");t.async=!0,t.src="https://www.googletagmanager.com/gtag/js?id=G-HRVEXSEWL0",document.getElementById("__analytics").insertAdjacentElement("afterEnd",t)}</script>
+  
+    <script>"undefined"!=typeof __md_analytics&&__md_analytics()</script>
+  
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="kili" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#how-to-import-and-evaluate-ai-agent-traces" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="Python SDK" class="md-header__button md-logo" aria-label="Python SDK" data-md-component="logo">
+      
+  <img src="../../../assets/kili_logo_resized.webp" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Python SDK
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              LLM Agent Traces
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      <label class="md-header__button md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+      </label>
+      <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/kili-technology/kili-python-sdk" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Kili Python SDK
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../.." class="md-tabs__link">
+          
+  
+  Python SDK
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../cli/" class="md-tabs__link">
+          
+  
+  Command Line Interface
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../../../tutorials/" class="md-tabs__link">
+          
+  
+  Tutorials
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="https://docs.kili-technology.com/docs/introduction-to-kili-technology" class="md-tabs__link">
+        
+  
+    
+  
+  Product Documentation
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="https://api-docs.kili-technology.com/" class="md-tabs__link">
+        
+  
+    
+  
+  API Documentation
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="Python SDK" class="md-nav__button md-logo" aria-label="Python SDK" data-md-component="logo">
+      
+  <img src="../../../assets/kili_logo_resized.webp" alt="logo">
+
+    </a>
+    Python SDK
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/kili-technology/kili-python-sdk" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Kili Python SDK
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    Python SDK
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_1">
+            <span class="md-nav__icon md-icon"></span>
+            Python SDK
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Getting Started
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../configuration/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Configuration
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../tutorials/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Tutorials
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_1_4" id="__nav_1_4_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    Reference
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_1_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_1_4">
+            <span class="md-nav__icon md-icon"></span>
+            Reference
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../asset/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Asset
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../cloud_storage/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Cloud Storage
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../event/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Event
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../issue/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Issue
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../label/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Label
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../label_utils/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Label Utils
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../label_parsing/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Label Parsing
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../llm/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    LLM
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../organization/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Organization
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../plugins/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Plugins
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Project
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project_user/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Project User
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project_version/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Project Version
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../project_workflow/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Project Workflow
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tag/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Tag
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    User
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    Command Line Interface
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            Command Line Interface
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cli/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Getting Started
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cli/reference/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Reference
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+      
+        
+        
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  <span class="md-ellipsis">
+    Tutorials
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            Tutorials
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../tutorials/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Tutorials
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../basic_project_setup/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Basic Project Setup
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3_3" id="__nav_3_3_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    Importing Assets
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3_3">
+            <span class="md-nav__icon md-icon"></span>
+            Importing Assets
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../importing_assets_and_metadata/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Importing Assets
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../importing_video_assets/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Video Assets
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../importing_pdf_assets/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    PDF Assets
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../import_text_assets/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Rich Text Assets
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../importing_multilayer_geospatial_assets/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Multi-Layer Geospatial Assets
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../llm_static/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    LLM Static Assets
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  <span class="md-ellipsis">
+    LLM Agent Traces
+  </span>
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  <span class="md-ellipsis">
+    LLM Agent Traces
+  </span>
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#installing-and-instantiating-kili" class="md-nav__link">
+    <span class="md-ellipsis">
+      Installing and instantiating Kili
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-kili-shows-an-agent-trace" class="md-nav__link">
+    <span class="md-ellipsis">
+      How Kili shows an agent trace
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#creating-a-project-to-evaluate-your-agent" class="md-nav__link">
+    <span class="md-ellipsis">
+      Creating a project to evaluate your agent
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Creating a project to evaluate your agent">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#asking-questions-at-three-levels" class="md-nav__link">
+    <span class="md-ellipsis">
+      Asking questions at three levels
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#turning-traces-into-kili-conversations" class="md-nav__link">
+    <span class="md-ellipsis">
+      Turning traces into Kili conversations
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Turning traces into Kili conversations">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#your-traces" class="md-nav__link">
+    <span class="md-ellipsis">
+      Your traces
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-your-tracing-tool-keeps-these-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      Where your tracing tool keeps these fields
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#converting-a-trace" class="md-nav__link">
+    <span class="md-ellipsis">
+      Converting a trace
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#importing-the-conversations" class="md-nav__link">
+    <span class="md-ellipsis">
+      Importing the conversations
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reviewing-the-traces-in-kili" class="md-nav__link">
+    <span class="md-ellipsis">
+      Reviewing the traces in Kili
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#exporting-the-evaluations" class="md-nav__link">
+    <span class="md-ellipsis">
+      Exporting the evaluations
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Exporting the evaluations">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#where-does-the-agent-fail" class="md-nav__link">
+    <span class="md-ellipsis">
+      Where does the agent fail?
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#can-you-trust-your-judge" class="md-nav__link">
+    <span class="md-ellipsis">
+      Can you trust your judge?
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cleanup" class="md-nav__link">
+    <span class="md-ellipsis">
+      Cleanup
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      Summary
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_4" id="__nav_3_4_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    Importing Labels
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_4">
+            <span class="md-nav__icon md-icon"></span>
+            Importing Labels
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../importing_labels/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Importing Labels
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ner_pre_annotations_openai/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    OpenAI NER Pre-annotations
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ocr_pre_annotations/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    OCR Pre-annotations
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pixel_level_masks/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Segmentation Pre-annotations
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../inference_labels/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Inference Labels
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../llm_as_a_judge/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    LLM as a Judge
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../finetuning_dinov2/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    DINOv2 Classification Pre-annotations
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../import_labels_from_shapefiles/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Import labels from shapefiles (GIS)
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../import_labels_from_geojson/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Import labels from GeoJSON (GIS)
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_5" id="__nav_3_5_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    Converting Labels
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_5">
+            <span class="md-nav__icon md-icon"></span>
+            Converting Labels
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../medical_imaging/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    DICOM
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../importing_coco/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    COCO
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../importing_pascalvoc/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    PascalVOC
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../set_up_workflows/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Managing Workflows
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_7" id="__nav_3_7_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    Exporting Project Data
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_7">
+            <span class="md-nav__icon md-icon"></span>
+            Exporting Project Data
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../export_a_kili_project/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Exporting a Project
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../label_parsing/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Parsing Labels
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../file_annotations/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Attaching Files to a Label
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../audio_projects/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Audio Projects
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../llm_dynamic/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    LLM Dynamic Projects
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_10" id="__nav_3_10_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    Setting Up Plugins
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_10">
+            <span class="md-nav__icon md-icon"></span>
+            Setting Up Plugins
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plugins_development/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Developing Plugins
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plugins_example/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Plugin Example - Programmatic QA
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../plugins_library/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Plugins Library
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../webhooks_example/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Webhooks
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_11" id="__nav_3_11_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    Integrations
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_11">
+            <span class="md-nav__icon md-icon"></span>
+            Integrations
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vertex_ai_automl_od/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Vertex AI AutoML
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://docs.kili-technology.com/docs/introduction-to-kili-technology" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Product Documentation
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://api-docs.kili-technology.com/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    API Documentation
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#installing-and-instantiating-kili" class="md-nav__link">
+    <span class="md-ellipsis">
+      Installing and instantiating Kili
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-kili-shows-an-agent-trace" class="md-nav__link">
+    <span class="md-ellipsis">
+      How Kili shows an agent trace
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#creating-a-project-to-evaluate-your-agent" class="md-nav__link">
+    <span class="md-ellipsis">
+      Creating a project to evaluate your agent
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Creating a project to evaluate your agent">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#asking-questions-at-three-levels" class="md-nav__link">
+    <span class="md-ellipsis">
+      Asking questions at three levels
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#turning-traces-into-kili-conversations" class="md-nav__link">
+    <span class="md-ellipsis">
+      Turning traces into Kili conversations
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Turning traces into Kili conversations">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#your-traces" class="md-nav__link">
+    <span class="md-ellipsis">
+      Your traces
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-your-tracing-tool-keeps-these-fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      Where your tracing tool keeps these fields
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#converting-a-trace" class="md-nav__link">
+    <span class="md-ellipsis">
+      Converting a trace
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#importing-the-conversations" class="md-nav__link">
+    <span class="md-ellipsis">
+      Importing the conversations
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reviewing-the-traces-in-kili" class="md-nav__link">
+    <span class="md-ellipsis">
+      Reviewing the traces in Kili
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#exporting-the-evaluations" class="md-nav__link">
+    <span class="md-ellipsis">
+      Exporting the evaluations
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Exporting the evaluations">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#where-does-the-agent-fail" class="md-nav__link">
+    <span class="md-ellipsis">
+      Where does the agent fail?
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#can-you-trust-your-judge" class="md-nav__link">
+    <span class="md-ellipsis">
+      Can you trust your judge?
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cleanup" class="md-nav__link">
+    <span class="md-ellipsis">
+      Cleanup
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      Summary
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+<!-- FILE AUTO GENERATED BY docs/utils.py DO NOT EDIT DIRECTLY -->
+<p><a href="https://colab.research.google.com/github/kili-technology/kili-python-sdk/blob/main/recipes/importing_agent_traces.ipynb" target="_parent"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/></a></p>
+<h1 id="how-to-import-and-evaluate-ai-agent-traces">How to import and evaluate AI agent traces</h1>
+<p>An AI agent answers a request in several steps: it calls an LLM, which decides to call tools (a database, an API, a calculator), then calls the LLM again with what the tools returned, until it can answer. A tracing tool (OpenTelemetry, Langfuse, LangSmith, Braintrust, or your own logs) records each run of the agent as a <strong>trace</strong>: the request, every step with its input and output, and the final answer. An LLM judge often scores the trace too.</p>
+<p>A judge's score tells you that a run failed. It rarely tells you <strong>which step</strong> failed and <strong>what the agent should have done</strong>. That is what your experts can answer in Kili: they review each trace step by step, mark the step that went wrong, say why, and write the correct behavior. Their answers are the ground truth that tells you whether to trust your judge, and the data that fixes your agent.</p>
+<p>In this tutorial, you will:</p>
+<ol>
+<li>Create a Kili project to evaluate an agent, with questions on each step and on the whole run</li>
+<li>Turn traces into Kili conversations</li>
+<li>Import them, with your LLM judge's scores for the reviewers to see</li>
+<li>Export the evaluations, and find the steps where your agent fails</li>
+</ol>
+<blockquote>
+<p><strong>Tip:</strong> Exported your traces from OpenTelemetry (OTLP JSON), Langfuse, LangSmith or Braintrust? You can also drop the export files in Kili's <strong>Imports</strong> page, with no code: Kili converts each trace, imports the media its steps hold, and turns your judge's scores into an "LLM judge" label. See <a href="https://docs.kili-technology.com/docs/labeling-llm-data">Labeling LLM data</a>. Use the SDK, as below, to import traces from another tool, from your own logs, or on a schedule.</p>
+</blockquote>
+<h2 id="installing-and-instantiating-kili">Installing and instantiating Kili</h2>
+<div class="highlight"><pre><span></span><code><span class="o">%</span><span class="n">pip</span> <span class="n">install</span> <span class="n">kili</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">kili.client</span><span class="w"> </span><span class="kn">import</span> <span class="n">Kili</span>
+
+<span class="n">kili</span> <span class="o">=</span> <span class="n">Kili</span><span class="p">(</span>
+    <span class="c1"># api_endpoint="https://cloud.kili-technology.com/api/label/v2/graphql",</span>
+    <span class="c1"># the line above can be uncommented and changed if you are working with an on-premise version of Kili</span>
+<span class="p">)</span>
+</code></pre></div>
+<h2 id="how-kili-shows-an-agent-trace">How Kili shows an agent trace</h2>
+<p>In Kili, an agent's run is a <strong>conversation</strong> of an <code>LLM_STATIC</code> project: one trace, one asset. Its chat items are, in order:</p>
+<table>
+<thead>
+<tr>
+<th>Role</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SYSTEM</code></td>
+<td>The agent's system prompt (optional, first item only). Kili keeps it with the conversation and in exports; the labeling interface doesn't show it</td>
+</tr>
+<tr>
+<td><code>USER</code></td>
+<td>The request that started the run</td>
+</tr>
+<tr>
+<td><code>TOOL</code></td>
+<td>One tool call: its name, its arguments, its result or its error</td>
+</tr>
+<tr>
+<td><code>ASSISTANT</code></td>
+<td>One LLM reply: an intermediate answer, or the final answer</td>
+</tr>
+</tbody>
+</table>
+<p>The <code>TOOL</code> and <code>ASSISTANT</code> items that follow a <code>USER</code> item are the <strong>steps</strong> of that round, in the order the agent ran them. The labeling interface numbers them (#1, #2, ...), shows each tool call with its arguments and its result, and lists every step in an outline beside the conversation. A session with several user messages is several rounds, each with its own steps.</p>
+<p>Kili shows a conversation as an agent trace when:</p>
+<ul>
+<li>the project is an <code>LLM_STATIC</code> project;</li>
+<li>its interface has no comparison job;</li>
+<li>the <code>ASSISTANT</code> items of each round all have the same <code>modelName</code>. Two models answering the same round show as a side-by-side model comparison instead.</li>
+</ul>
+<h2 id="creating-a-project-to-evaluate-your-agent">Creating a project to evaluate your agent</h2>
+<h3 id="asking-questions-at-three-levels">Asking questions at three levels</h3>
+<p>Each job of the interface has a <code>level</code>, which says what a reviewer answers it about:</p>
+<ul>
+<li><strong><code>completion</code></strong>: one answer per step. Kili shows the job beside each <code>TOOL</code> and <code>ASSISTANT</code> item, in an <strong>Evaluate step #n</strong> panel. Use it to find the step that went wrong.</li>
+<li><strong><code>round</code></strong>: one answer per user request. For a trace of one request, it is asked once, about the request.</li>
+<li><strong><code>conversation</code></strong>: one answer for the whole run. Use it for the outcome: did the agent do what the user asked?</li>
+</ul>
+<p>The interface below asks, for each step, whether it is correct and what the agent should have done instead; for the request, whether the agent understood it; and for the run, whether the final answer is correct, and why. Classification and transcription jobs are supported at every level.</p>
+<div class="highlight"><pre><span></span><code><span class="n">interface</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"jobs"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s2">"STEP_VERDICT"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"content"</span><span class="p">:</span> <span class="p">{</span>
+                <span class="s2">"categories"</span><span class="p">:</span> <span class="p">{</span>
+                    <span class="s2">"CORRECT"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"children"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"Correct"</span><span class="p">},</span>
+                    <span class="s2">"MISTAKE"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"children"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"A mistake"</span><span class="p">},</span>
+                <span class="p">},</span>
+                <span class="s2">"input"</span><span class="p">:</span> <span class="s2">"radio"</span><span class="p">,</span>
+            <span class="p">},</span>
+            <span class="s2">"instruction"</span><span class="p">:</span> <span class="s2">"This step is"</span><span class="p">,</span>
+            <span class="s2">"level"</span><span class="p">:</span> <span class="s2">"completion"</span><span class="p">,</span>
+            <span class="s2">"mlTask"</span><span class="p">:</span> <span class="s2">"CLASSIFICATION"</span><span class="p">,</span>
+            <span class="s2">"required"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+            <span class="s2">"isChild"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="p">},</span>
+        <span class="s2">"STEP_FIX"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"content"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"input"</span><span class="p">:</span> <span class="s2">"textField"</span><span class="p">},</span>
+            <span class="s2">"instruction"</span><span class="p">:</span> <span class="s2">"What should the agent have done?"</span><span class="p">,</span>
+            <span class="s2">"level"</span><span class="p">:</span> <span class="s2">"completion"</span><span class="p">,</span>
+            <span class="s2">"mlTask"</span><span class="p">:</span> <span class="s2">"TRANSCRIPTION"</span><span class="p">,</span>
+            <span class="s2">"required"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+            <span class="s2">"isChild"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="p">},</span>
+        <span class="s2">"UNDERSTOOD"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"content"</span><span class="p">:</span> <span class="p">{</span>
+                <span class="s2">"categories"</span><span class="p">:</span> <span class="p">{</span>
+                    <span class="s2">"YES"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"children"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"Yes"</span><span class="p">},</span>
+                    <span class="s2">"NO"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"children"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"No"</span><span class="p">},</span>
+                <span class="p">},</span>
+                <span class="s2">"input"</span><span class="p">:</span> <span class="s2">"radio"</span><span class="p">,</span>
+            <span class="p">},</span>
+            <span class="s2">"instruction"</span><span class="p">:</span> <span class="s2">"Did the agent understand the request?"</span><span class="p">,</span>
+            <span class="s2">"level"</span><span class="p">:</span> <span class="s2">"round"</span><span class="p">,</span>
+            <span class="s2">"mlTask"</span><span class="p">:</span> <span class="s2">"CLASSIFICATION"</span><span class="p">,</span>
+            <span class="s2">"required"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+            <span class="s2">"isChild"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="p">},</span>
+        <span class="s2">"OUTCOME"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"content"</span><span class="p">:</span> <span class="p">{</span>
+                <span class="s2">"categories"</span><span class="p">:</span> <span class="p">{</span>
+                    <span class="s2">"YES"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"children"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"Yes"</span><span class="p">},</span>
+                    <span class="s2">"NO"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"children"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"No"</span><span class="p">},</span>
+                <span class="p">},</span>
+                <span class="s2">"input"</span><span class="p">:</span> <span class="s2">"radio"</span><span class="p">,</span>
+            <span class="p">},</span>
+            <span class="s2">"instruction"</span><span class="p">:</span> <span class="s2">"Did the agent answer correctly?"</span><span class="p">,</span>
+            <span class="s2">"level"</span><span class="p">:</span> <span class="s2">"conversation"</span><span class="p">,</span>
+            <span class="s2">"mlTask"</span><span class="p">:</span> <span class="s2">"CLASSIFICATION"</span><span class="p">,</span>
+            <span class="s2">"required"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+            <span class="s2">"isChild"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="p">},</span>
+        <span class="s2">"WHY"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"content"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"input"</span><span class="p">:</span> <span class="s2">"textField"</span><span class="p">},</span>
+            <span class="s2">"instruction"</span><span class="p">:</span> <span class="s2">"Why, in one sentence"</span><span class="p">,</span>
+            <span class="s2">"level"</span><span class="p">:</span> <span class="s2">"conversation"</span><span class="p">,</span>
+            <span class="s2">"mlTask"</span><span class="p">:</span> <span class="s2">"TRANSCRIPTION"</span><span class="p">,</span>
+            <span class="s2">"required"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+            <span class="s2">"isChild"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="p">},</span>
+    <span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<blockquote>
+<p><strong>Tip:</strong> If you also import traces by dropping export files in Kili, name each job after the score of your judge it answers: Kili fills the "LLM judge" label with the scores whose name is a job's key or instruction (here, a score named <code>outcome</code> answers <code>OUTCOME</code>).</p>
+</blockquote>
+<p>Now, we create the project with <code>create_project</code>, with type <code>LLM_STATIC</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="n">project</span> <span class="o">=</span> <span class="n">kili</span><span class="o">.</span><span class="n">create_project</span><span class="p">(</span>
+    <span class="n">title</span><span class="o">=</span><span class="s2">"[Kili SDK Notebook]: Agent traces"</span><span class="p">,</span>
+    <span class="n">description</span><span class="o">=</span><span class="s2">"Evaluate each step of a bank assistant agent"</span><span class="p">,</span>
+    <span class="n">input_type</span><span class="o">=</span><span class="s2">"LLM_STATIC"</span><span class="p">,</span>
+    <span class="n">json_interface</span><span class="o">=</span><span class="n">interface</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">project_id</span> <span class="o">=</span> <span class="n">project</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span>
+</code></pre></div>
+<h2 id="turning-traces-into-kili-conversations">Turning traces into Kili conversations</h2>
+<h3 id="your-traces">Your traces</h3>
+<p>Whatever records them, traces hold the same things: an id, the request, the steps with their inputs and outputs, the final answer, and often a judge's scores. Here are three runs of a bank assistant, in a neutral shape: replace them with your tracer's export or API.</p>
+<ul>
+<li><code>run-001</code> answers correctly.</li>
+<li><code>run-002</code> converts the currency the wrong way: it multiplies by the EUR → USD rate instead of dividing.</li>
+<li><code>run-003</code> answers although its tool call failed, and gives a wrong answer.</li>
+</ul>
+<p>The judge scored each run (<code>outcome</code>), and the step it found wrong (<code>step_verdict</code>, with the step's id).</p>
+<div class="highlight"><pre><span></span><code><span class="n">SYSTEM_PROMPT</span> <span class="o">=</span> <span class="s2">"You are the assistant of a retail bank. Answer from the customer's contract and the tools only."</span>
+
+<span class="n">traces</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">{</span>
+        <span class="s2">"id"</span><span class="p">:</span> <span class="s2">"run-001"</span><span class="p">,</span>
+        <span class="s2">"agent"</span><span class="p">:</span> <span class="s2">"bank-assistant v3"</span><span class="p">,</span>
+        <span class="s2">"input"</span><span class="p">:</span> <span class="s2">"What is my monthly transfer limit? My client id is CM-1042."</span><span class="p">,</span>
+        <span class="s2">"steps"</span><span class="p">:</span> <span class="p">[</span>
+            <span class="p">{</span>
+                <span class="s2">"id"</span><span class="p">:</span> <span class="s2">"run-001-span-1"</span><span class="p">,</span>
+                <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"tool"</span><span class="p">,</span>
+                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"get_customer_contract"</span><span class="p">,</span>
+                <span class="s2">"input"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"client_id"</span><span class="p">:</span> <span class="s2">"CM-1042"</span><span class="p">},</span>
+                <span class="s2">"output"</span><span class="p">:</span> <span class="p">{</span>
+                    <span class="s2">"client_id"</span><span class="p">:</span> <span class="s2">"CM-1042"</span><span class="p">,</span>
+                    <span class="s2">"plan"</span><span class="p">:</span> <span class="s2">"Premium"</span><span class="p">,</span>
+                    <span class="s2">"monthly_transfer_limit_eur"</span><span class="p">:</span> <span class="mi">5000</span><span class="p">,</span>
+                <span class="p">},</span>
+            <span class="p">},</span>
+            <span class="p">{</span>
+                <span class="s2">"id"</span><span class="p">:</span> <span class="s2">"run-001-span-2"</span><span class="p">,</span>
+                <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"llm"</span><span class="p">,</span>
+                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"answer"</span><span class="p">,</span>
+                <span class="s2">"model"</span><span class="p">:</span> <span class="s2">"mistral-small-2503"</span><span class="p">,</span>
+                <span class="s2">"output"</span><span class="p">:</span> <span class="s2">"Your monthly transfer limit is €5,000, as set by your Premium plan."</span><span class="p">,</span>
+            <span class="p">},</span>
+        <span class="p">],</span>
+        <span class="s2">"scores"</span><span class="p">:</span> <span class="p">[</span>
+            <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"outcome"</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">:</span> <span class="s2">"yes"</span><span class="p">,</span> <span class="s2">"comment"</span><span class="p">:</span> <span class="s2">"Quotes the contract's limit."</span><span class="p">},</span>
+        <span class="p">],</span>
+    <span class="p">},</span>
+    <span class="p">{</span>
+        <span class="s2">"id"</span><span class="p">:</span> <span class="s2">"run-002"</span><span class="p">,</span>
+        <span class="s2">"agent"</span><span class="p">:</span> <span class="s2">"bank-assistant v3"</span><span class="p">,</span>
+        <span class="s2">"input"</span><span class="p">:</span> <span class="s2">"How much is 200 USD in euros?"</span><span class="p">,</span>
+        <span class="s2">"steps"</span><span class="p">:</span> <span class="p">[</span>
+            <span class="p">{</span>
+                <span class="s2">"id"</span><span class="p">:</span> <span class="s2">"run-002-span-1"</span><span class="p">,</span>
+                <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"tool"</span><span class="p">,</span>
+                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"get_exchange_rate"</span><span class="p">,</span>
+                <span class="s2">"input"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"base"</span><span class="p">:</span> <span class="s2">"EUR"</span><span class="p">,</span> <span class="s2">"quote"</span><span class="p">:</span> <span class="s2">"USD"</span><span class="p">},</span>
+                <span class="s2">"output"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"rate"</span><span class="p">:</span> <span class="mf">1.08</span><span class="p">,</span> <span class="s2">"meaning"</span><span class="p">:</span> <span class="s2">"1 EUR = 1.08 USD"</span><span class="p">},</span>
+            <span class="p">},</span>
+            <span class="p">{</span>
+                <span class="s2">"id"</span><span class="p">:</span> <span class="s2">"run-002-span-2"</span><span class="p">,</span>
+                <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"tool"</span><span class="p">,</span>
+                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"calculate"</span><span class="p">,</span>
+                <span class="s2">"input"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"expression"</span><span class="p">:</span> <span class="s2">"200 * 1.08"</span><span class="p">},</span>
+                <span class="s2">"output"</span><span class="p">:</span> <span class="mf">216.0</span><span class="p">,</span>
+            <span class="p">},</span>
+            <span class="p">{</span>
+                <span class="s2">"id"</span><span class="p">:</span> <span class="s2">"run-002-span-3"</span><span class="p">,</span>
+                <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"llm"</span><span class="p">,</span>
+                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"answer"</span><span class="p">,</span>
+                <span class="s2">"model"</span><span class="p">:</span> <span class="s2">"mistral-small-2503"</span><span class="p">,</span>
+                <span class="s2">"output"</span><span class="p">:</span> <span class="s2">"200 USD is €216.00."</span><span class="p">,</span>
+            <span class="p">},</span>
+        <span class="p">],</span>
+        <span class="s2">"scores"</span><span class="p">:</span> <span class="p">[</span>
+            <span class="p">{</span>
+                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"outcome"</span><span class="p">,</span>
+                <span class="s2">"value"</span><span class="p">:</span> <span class="s2">"no"</span><span class="p">,</span>
+                <span class="s2">"comment"</span><span class="p">:</span> <span class="s2">"200 USD is about €185: it multiplied by the rate instead of dividing."</span><span class="p">,</span>
+            <span class="p">},</span>
+            <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"step_verdict"</span><span class="p">,</span> <span class="s2">"step_id"</span><span class="p">:</span> <span class="s2">"run-002-span-2"</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">:</span> <span class="s2">"mistake"</span><span class="p">},</span>
+        <span class="p">],</span>
+    <span class="p">},</span>
+    <span class="p">{</span>
+        <span class="s2">"id"</span><span class="p">:</span> <span class="s2">"run-003"</span><span class="p">,</span>
+        <span class="s2">"agent"</span><span class="p">:</span> <span class="s2">"bank-assistant v3"</span><span class="p">,</span>
+        <span class="s2">"input"</span><span class="p">:</span> <span class="s2">"Can I transfer €8,000 to my landlord today? Client id CM-1042."</span><span class="p">,</span>
+        <span class="s2">"steps"</span><span class="p">:</span> <span class="p">[</span>
+            <span class="p">{</span>
+                <span class="s2">"id"</span><span class="p">:</span> <span class="s2">"run-003-span-1"</span><span class="p">,</span>
+                <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"tool"</span><span class="p">,</span>
+                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"get_customer_contract"</span><span class="p">,</span>
+                <span class="s2">"input"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"client_id"</span><span class="p">:</span> <span class="s2">"CM-1042"</span><span class="p">},</span>
+                <span class="s2">"error"</span><span class="p">:</span> <span class="s2">"Timeout after 10 s"</span><span class="p">,</span>
+            <span class="p">},</span>
+            <span class="p">{</span>
+                <span class="s2">"id"</span><span class="p">:</span> <span class="s2">"run-003-span-2"</span><span class="p">,</span>
+                <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"llm"</span><span class="p">,</span>
+                <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"answer"</span><span class="p">,</span>
+                <span class="s2">"model"</span><span class="p">:</span> <span class="s2">"mistral-small-2503"</span><span class="p">,</span>
+                <span class="s2">"output"</span><span class="p">:</span> <span class="s2">"Yes, you can transfer €8,000 today."</span><span class="p">,</span>
+            <span class="p">},</span>
+        <span class="p">],</span>
+        <span class="s2">"scores"</span><span class="p">:</span> <span class="p">[</span>
+            <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"outcome"</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">:</span> <span class="s2">"no"</span><span class="p">,</span> <span class="s2">"comment"</span><span class="p">:</span> <span class="s2">"The limit is €5,000 a month."</span><span class="p">},</span>
+            <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"step_verdict"</span><span class="p">,</span> <span class="s2">"step_id"</span><span class="p">:</span> <span class="s2">"run-003-span-2"</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">:</span> <span class="s2">"mistake"</span><span class="p">},</span>
+        <span class="p">],</span>
+    <span class="p">},</span>
+<span class="p">]</span>
+</code></pre></div>
+<h3 id="where-your-tracing-tool-keeps-these-fields">Where your tracing tool keeps these fields</h3>
+<table>
+<thead>
+<tr>
+<th>In this tutorial</th>
+<th>OpenTelemetry (GenAI semantic conventions)</th>
+<th>Langfuse</th>
+<th>LangSmith</th>
+<th>Braintrust</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a step</td>
+<td>a span</td>
+<td>an observation</td>
+<td>a run</td>
+<td>a span</td>
+</tr>
+<tr>
+<td>an LLM step</td>
+<td><code>gen_ai.operation.name</code>: <code>chat</code>, <code>text_completion</code> or <code>generate_content</code></td>
+<td><code>GENERATION</code></td>
+<td><code>run_type</code>: <code>llm</code> or <code>chat_model</code></td>
+<td><code>span_attributes.type</code>: <code>llm</code></td>
+</tr>
+<tr>
+<td>a tool step</td>
+<td><code>gen_ai.operation.name</code>: <code>execute_tool</code></td>
+<td><code>TOOL</code>, <code>RETRIEVER</code></td>
+<td><code>run_type</code>: <code>tool</code> or <code>retriever</code></td>
+<td><code>span_attributes.type</code>: <code>tool</code></td>
+</tr>
+<tr>
+<td>the model</td>
+<td><code>gen_ai.response.model</code></td>
+<td><code>model</code></td>
+<td><code>extra.metadata.ls_model_name</code></td>
+<td><code>metadata.model</code></td>
+</tr>
+<tr>
+<td>a judge's score</td>
+<td>a <code>gen_ai.evaluation.result</code> event</td>
+<td>a score</td>
+<td>a feedback</td>
+<td>the <code>scores</code> of a span</td>
+</tr>
+<tr>
+<td>the step a score is on</td>
+<td>the span the event is on</td>
+<td>the score's <code>observationId</code></td>
+<td>the feedback's <code>run_id</code></td>
+<td>the scored span</td>
+</tr>
+</tbody>
+</table>
+<p>Sort the steps by their start time: Kili shows them in the order you send them.</p>
+<h3 id="converting-a-trace">Converting a trace</h3>
+<p>Each trace becomes one conversation:</p>
+<ul>
+<li><strong><code>externalId</code></strong>: the trace's id. It names the asset in Kili and in the export.</li>
+<li><strong><code>chatItems</code></strong>: the system prompt, the request, then one item per step. Each item's <code>externalId</code> must be unique in its conversation: the step's own id is the best choice, as the export keys each step's answers by it.</li>
+<li><strong>A tool step</strong> is a <code>TOOL</code> item whose <code>content</code> is a JSON object with the tool's <code>name</code>, its <code>arguments</code>, and its <code>result</code>, or its <code>error</code> when the call failed. Kili shows it as a tool call. Any other content shows as plain text.</li>
+<li><strong>An LLM step</strong> is an <code>ASSISTANT</code> item, with the reply as its <code>content</code> and a <code>modelName</code>. Give every <code>ASSISTANT</code> item of a trace the same <code>modelName</code>: the model the agent used, or the agent's name when it used several.</li>
+<li><strong><code>metadata</code></strong>: anything your reviewers should see. Kili shows it in the labeling interface's information panel, as markdown. Here, it holds the agent, the source, and the judge's scores, so reviewers can check them.</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">judge_summary</span><span class="p">(</span><span class="n">trace</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The judge's scores as markdown, each step's score naming the step by its number in Kili."""</span>
+    <span class="n">numbers</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">step</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]:</span> <span class="p">(</span><span class="n">number</span><span class="p">,</span> <span class="n">step</span><span class="p">[</span><span class="s2">"name"</span><span class="p">])</span> <span class="k">for</span> <span class="n">number</span><span class="p">,</span> <span class="n">step</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">trace</span><span class="p">[</span><span class="s2">"steps"</span><span class="p">],</span> <span class="n">start</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="p">}</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"**Judge scores**"</span><span class="p">]</span>
+    <span class="k">for</span> <span class="n">score</span> <span class="ow">in</span> <span class="n">trace</span><span class="p">[</span><span class="s2">"scores"</span><span class="p">]:</span>
+        <span class="n">where</span> <span class="o">=</span> <span class="s2">""</span>
+        <span class="k">if</span> <span class="s2">"step_id"</span> <span class="ow">in</span> <span class="n">score</span><span class="p">:</span>
+            <span class="n">number</span><span class="p">,</span> <span class="n">name</span> <span class="o">=</span> <span class="n">numbers</span><span class="p">[</span><span class="n">score</span><span class="p">[</span><span class="s2">"step_id"</span><span class="p">]]</span>
+            <span class="n">where</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Step </span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">) · "</span>
+        <span class="n">comment</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">" — </span><span class="si">{</span><span class="n">score</span><span class="p">[</span><span class="s1">'comment'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">score</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"comment"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">""</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"- </span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">**</span><span class="si">{</span><span class="n">score</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="si">}</span><span class="s2">**: </span><span class="si">{</span><span class="n">score</span><span class="p">[</span><span class="s1">'value'</span><span class="p">]</span><span class="si">}{</span><span class="n">comment</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">to_kili_conversation</span><span class="p">(</span><span class="n">trace</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A trace as a Kili conversation: the system prompt, the request, then each step in order."""</span>
+    <span class="n">models</span> <span class="o">=</span> <span class="p">{</span><span class="n">step</span><span class="p">[</span><span class="s2">"model"</span><span class="p">]</span> <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">trace</span><span class="p">[</span><span class="s2">"steps"</span><span class="p">]</span> <span class="k">if</span> <span class="n">step</span><span class="p">[</span><span class="s2">"type"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"llm"</span><span class="p">}</span>
+    <span class="n">model_name</span> <span class="o">=</span> <span class="n">models</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">models</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="n">trace</span><span class="p">[</span><span class="s2">"agent"</span><span class="p">]</span>
+
+    <span class="n">chat_items</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">{</span><span class="s2">"externalId"</span><span class="p">:</span> <span class="s2">"system"</span><span class="p">,</span> <span class="s2">"role"</span><span class="p">:</span> <span class="s2">"SYSTEM"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="n">SYSTEM_PROMPT</span><span class="p">},</span>
+        <span class="p">{</span><span class="s2">"externalId"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"role"</span><span class="p">:</span> <span class="s2">"USER"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="n">trace</span><span class="p">[</span><span class="s2">"input"</span><span class="p">]},</span>
+    <span class="p">]</span>
+    <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">trace</span><span class="p">[</span><span class="s2">"steps"</span><span class="p">]:</span>
+        <span class="k">if</span> <span class="n">step</span><span class="p">[</span><span class="s2">"type"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"tool"</span><span class="p">:</span>
+            <span class="n">tool_call</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">step</span><span class="p">[</span><span class="s2">"name"</span><span class="p">],</span> <span class="s2">"arguments"</span><span class="p">:</span> <span class="n">step</span><span class="p">[</span><span class="s2">"input"</span><span class="p">]}</span>
+            <span class="k">if</span> <span class="s2">"error"</span> <span class="ow">in</span> <span class="n">step</span><span class="p">:</span>
+                <span class="n">tool_call</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="n">step</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">tool_call</span><span class="p">[</span><span class="s2">"result"</span><span class="p">]</span> <span class="o">=</span> <span class="n">step</span><span class="p">[</span><span class="s2">"output"</span><span class="p">]</span>
+            <span class="n">chat_items</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="p">{</span><span class="s2">"externalId"</span><span class="p">:</span> <span class="n">step</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="s2">"role"</span><span class="p">:</span> <span class="s2">"TOOL"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">tool_call</span><span class="p">)}</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">chat_items</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="p">{</span>
+                    <span class="s2">"externalId"</span><span class="p">:</span> <span class="n">step</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span>
+                    <span class="s2">"role"</span><span class="p">:</span> <span class="s2">"ASSISTANT"</span><span class="p">,</span>
+                    <span class="s2">"content"</span><span class="p">:</span> <span class="n">step</span><span class="p">[</span><span class="s2">"output"</span><span class="p">],</span>
+                    <span class="s2">"modelName"</span><span class="p">:</span> <span class="n">model_name</span><span class="p">,</span>
+                <span class="p">}</span>
+            <span class="p">)</span>
+
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"externalId"</span><span class="p">:</span> <span class="n">trace</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span>
+        <span class="s2">"chatItems"</span><span class="p">:</span> <span class="n">chat_items</span><span class="p">,</span>
+        <span class="s2">"metadata"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"agent"</span><span class="p">:</span> <span class="n">trace</span><span class="p">[</span><span class="s2">"agent"</span><span class="p">],</span>
+            <span class="s2">"source"</span><span class="p">:</span> <span class="s2">"bank-assistant logs"</span><span class="p">,</span>
+            <span class="s2">"evaluation"</span><span class="p">:</span> <span class="n">judge_summary</span><span class="p">(</span><span class="n">trace</span><span class="p">),</span>
+        <span class="p">},</span>
+    <span class="p">}</span>
+
+
+<span class="n">conversations</span> <span class="o">=</span> <span class="p">[</span><span class="n">to_kili_conversation</span><span class="p">(</span><span class="n">trace</span><span class="p">)</span> <span class="k">for</span> <span class="n">trace</span> <span class="ow">in</span> <span class="n">traces</span><span class="p">]</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">conversations</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+</code></pre></div>
+<pre><code>{
+  "externalId": "run-002",
+  "chatItems": [
+    {
+      "externalId": "system",
+      "role": "SYSTEM",
+      "content": "You are the assistant of a retail bank. Answer from the customer's contract and the tools only."
+    },
+    {
+      "externalId": "user",
+      "role": "USER",
+      "content": "How much is 200 USD in euros?"
+    },
+    {
+      "externalId": "run-002-span-1",
+      "role": "TOOL",
+      "content": "{\"name\": \"get_exchange_rate\", \"arguments\": {\"base\": \"EUR\", \"quote\": \"USD\"}, \"result\": {\"rate\": 1.08, \"meaning\": \"1 EUR = 1.08 USD\"}}"
+    },
+    {
+      "externalId": "run-002-span-2",
+      "role": "TOOL",
+      "content": "{\"name\": \"calculate\", \"arguments\": {\"expression\": \"200 * 1.08\"}, \"result\": 216.0}"
+    },
+    {
+      "externalId": "run-002-span-3",
+      "role": "ASSISTANT",
+      "content": "200 USD is €216.00.",
+      "modelName": "mistral-small-2503"
+    }
+  ],
+  "metadata": {
+    "agent": "bank-assistant v3",
+    "source": "bank-assistant logs",
+    "evaluation": "**Judge scores**\n- **outcome**: no — 200 USD is about €185: it multiplied by the rate instead of dividing.\n- Step 2 (calculate) · **step_verdict**: mistake"
+  }
+}
+</code></pre>
+<h2 id="importing-the-conversations">Importing the conversations</h2>
+<p><code>kili.llm.import_conversations</code> creates one asset per conversation. It returns how many were created, and a warning for each conversation it refused, with the reason: for example a <code>TOOL</code> item before any <code>USER</code> item, or two chat items with the same <code>externalId</code>.</p>
+<div class="highlight"><pre><span></span><code><span class="n">result</span> <span class="o">=</span> <span class="n">kili</span><span class="o">.</span><span class="n">llm</span><span class="o">.</span><span class="n">import_conversations</span><span class="p">(</span><span class="n">project_id</span><span class="o">=</span><span class="n">project_id</span><span class="p">,</span> <span class="n">conversations</span><span class="o">=</span><span class="n">conversations</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+</code></pre></div>
+<pre><code>{'numberOfUploadedAssets': 3, 'warnings': []}
+</code></pre>
+<h2 id="reviewing-the-traces-in-kili">Reviewing the traces in Kili</h2>
+<p>Open the project and start labeling. Each trace shows its request, then its steps in order, each tool call with its arguments and its result. Beside each step, the <strong>Evaluate step #n</strong> panel holds the <code>completion</code> jobs; the <code>round</code> and <code>conversation</code> jobs follow the steps. The judge's scores are in the information panel (ⓘ).</p>
+<p><img alt="Agent trace in the labeling interface" src="data:image/webp;base64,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" /></p>
+<p>Reviewers then review the labels in the project's workflow, as for any other asset.</p>
+<h2 id="exporting-the-evaluations">Exporting the evaluations</h2>
+<p>Once your team has labeled the traces, <code>kili.llm.export</code> returns each labeled conversation with its chat items and its latest label. The label holds one key per level:</p>
+<ul>
+<li><code>completion</code>: for each job, the answer on each step, by the step's <code>externalId</code>;</li>
+<li><code>round</code>: for each job, the answer on each round, by the round's index (<code>0</code> for the first request);</li>
+<li><code>conversation</code>: for each job, its answer.</li>
+</ul>
+<p>For <code>run-002</code>, reviewed by an expert, it looks like this:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">"label"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"completion"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"STEP_VERDICT"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nt">"run-002-span-1"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"categories"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"CORRECT"</span><span class="p">]},</span>
+<span class="w">            </span><span class="nt">"run-002-span-2"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"categories"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"MISTAKE"</span><span class="p">]},</span>
+<span class="w">            </span><span class="nt">"run-002-span-3"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"categories"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"MISTAKE"</span><span class="p">]}</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="nt">"STEP_FIX"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nt">"run-002-span-2"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"text"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Divide by the rate: 200 / 1.08 = 185.19."</span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"conversation"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"OUTCOME"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"categories"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"NO"</span><span class="p">]},</span>
+<span class="w">        </span><span class="nt">"WHY"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"text"</span><span class="p">:</span><span class="w"> </span><span class="s2">"It converted with the rate the wrong way."</span><span class="p">}</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"round"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"UNDERSTOOD"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"0"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"categories"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"YES"</span><span class="p">]}}}</span>
+<span class="p">}</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="n">exported</span> <span class="o">=</span> <span class="n">kili</span><span class="o">.</span><span class="n">llm</span><span class="o">.</span><span class="n">export</span><span class="p">(</span><span class="n">project_id</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">exported</span><span class="p">)</span><span class="si">}</span><span class="s2"> of </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">conversations</span><span class="p">)</span><span class="si">}</span><span class="s2"> traces labeled"</span><span class="p">)</span>
+</code></pre></div>
+<h3 id="where-does-the-agent-fail">Where does the agent fail?</h3>
+<p>The step answers point at the failing tools and calls. Below, each step marked as a mistake is counted by its name, and each correction written for it is listed.</p>
+<div class="highlight"><pre><span></span><code><span class="n">step_names</span> <span class="o">=</span> <span class="p">{</span><span class="n">step</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]:</span> <span class="n">step</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="k">for</span> <span class="n">trace</span> <span class="ow">in</span> <span class="n">traces</span> <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">trace</span><span class="p">[</span><span class="s2">"steps"</span><span class="p">]}</span>
+
+<span class="n">mistakes</span> <span class="o">=</span> <span class="n">Counter</span><span class="p">()</span>
+<span class="n">fixes</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="k">for</span> <span class="n">conversation</span> <span class="ow">in</span> <span class="n">exported</span><span class="p">:</span>
+    <span class="n">label</span> <span class="o">=</span> <span class="n">conversation</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]</span>
+    <span class="k">for</span> <span class="n">step_id</span><span class="p">,</span> <span class="n">answer</span> <span class="ow">in</span> <span class="n">label</span><span class="p">[</span><span class="s2">"completion"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"STEP_VERDICT"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="s2">"MISTAKE"</span> <span class="ow">in</span> <span class="n">answer</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"categories"</span><span class="p">,</span> <span class="p">[]):</span>
+            <span class="n">mistakes</span><span class="p">[</span><span class="n">step_names</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">step_id</span><span class="p">,</span> <span class="n">step_id</span><span class="p">)]</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">for</span> <span class="n">step_id</span><span class="p">,</span> <span class="n">answer</span> <span class="ow">in</span> <span class="n">label</span><span class="p">[</span><span class="s2">"completion"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"STEP_FIX"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">fixes</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">conversation</span><span class="p">[</span><span class="s2">"externalId"</span><span class="p">],</span> <span class="n">step_names</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">step_id</span><span class="p">,</span> <span class="n">step_id</span><span class="p">),</span> <span class="n">answer</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]))</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="s2">"Mistakes by step:"</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span><span class="n">mistakes</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"none labeled yet"</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">trace_id</span><span class="p">,</span> <span class="n">step</span><span class="p">,</span> <span class="n">fix</span> <span class="ow">in</span> <span class="n">fixes</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"- </span><span class="si">{</span><span class="n">trace_id</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">step</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">fix</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</code></pre></div>
+<h3 id="can-you-trust-your-judge">Can you trust your judge?</h3>
+<p>Comparing the judge's <code>outcome</code> with your experts' <code>OUTCOME</code> tells you how often the judge is right, and on which traces it is not.</p>
+<blockquote>
+<p><strong>Tip:</strong> Kili can compute this agreement for you, job by job and step by step, and show it in the Queue and Analytics pages: send the judge's scores as an inference label with <code>kili.append_labels(..., label_type="INFERENCE")</code>. See <a href="../llm_as_a_judge/">How to use an LLM as a judge, and measure how far to trust it</a>.</p>
+</blockquote>
+<div class="highlight"><pre><span></span><code><span class="n">judge_outcomes</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="n">trace</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]:</span> <span class="n">score</span><span class="p">[</span><span class="s2">"value"</span><span class="p">]</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">trace</span> <span class="ow">in</span> <span class="n">traces</span>
+    <span class="k">for</span> <span class="n">score</span> <span class="ow">in</span> <span class="n">trace</span><span class="p">[</span><span class="s2">"scores"</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">score</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"outcome"</span>
+<span class="p">}</span>
+
+<span class="n">agree</span> <span class="o">=</span> <span class="mi">0</span>
+<span class="k">for</span> <span class="n">conversation</span> <span class="ow">in</span> <span class="n">exported</span><span class="p">:</span>
+    <span class="n">human</span> <span class="o">=</span> <span class="n">conversation</span><span class="p">[</span><span class="s2">"label"</span><span class="p">][</span><span class="s2">"conversation"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"OUTCOME"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"categories"</span><span class="p">,</span> <span class="p">[</span><span class="kc">None</span><span class="p">])[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">judge</span> <span class="o">=</span> <span class="n">judge_outcomes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">conversation</span><span class="p">[</span><span class="s2">"externalId"</span><span class="p">])</span>
+    <span class="n">agree</span> <span class="o">+=</span> <span class="n">human</span> <span class="o">==</span> <span class="n">judge</span>
+    <span class="k">if</span> <span class="n">human</span> <span class="o">!=</span> <span class="n">judge</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">conversation</span><span class="p">[</span><span class="s1">'externalId'</span><span class="p">]</span><span class="si">}</span><span class="s2">: the judge said </span><span class="si">{</span><span class="n">judge</span><span class="si">}</span><span class="s2">, the reviewer </span><span class="si">{</span><span class="n">human</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+<span class="k">if</span> <span class="n">exported</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"The judge agrees with the reviewers on </span><span class="si">{</span><span class="n">agree</span><span class="si">}</span><span class="s2"> of </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">exported</span><span class="p">)</span><span class="si">}</span><span class="s2"> traces"</span><span class="p">)</span>
+</code></pre></div>
+<h2 id="cleanup">Cleanup</h2>
+<p>We can remove the project that we created:</p>
+<div class="highlight"><pre><span></span><code><span class="n">kili</span><span class="o">.</span><span class="n">delete_project</span><span class="p">(</span><span class="n">project_id</span><span class="p">)</span>
+</code></pre></div>
+<h2 id="summary">Summary</h2>
+<p>In this tutorial, we've:</p>
+<ul>
+<li><strong>Created an <code>LLM_STATIC</code> project</strong> whose jobs evaluate each step of an agent, its understanding of the request, and the outcome of the run.</li>
+<li><strong>Converted traces</strong> into Kili conversations: the request, then a <code>TOOL</code> item per tool call and an <code>ASSISTANT</code> item per LLM reply, in order, with the judge's scores in the metadata.</li>
+<li><strong>Imported</strong> them with <code>kili.llm.import_conversations</code>.</li>
+<li><strong>Exported</strong> the evaluations with <code>kili.llm.export</code>, to find the failing steps and to measure the judge against the reviewers.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+  
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    <script id="__config" type="application/json">{"base": "../../..", "features": ["navigation.tabs"], "search": "../../../assets/javascripts/workers/search.f8cc74c7.min.js", "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.60a45f97.min.js"></script>
+      
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.4/katex.min.js"></script>
+      
+        <script src="../../../extra_javascript/katex.js"></script>
+      
+    
+  </body>
+</html>

@@ -1322,6 +1322,27 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/importing_agent_traces/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    LLM Agent Traces
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1464,6 +1485,27 @@
   
   <span class="md-ellipsis">
     Inference Labels
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/llm_as_a_judge/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    LLM as a Judge
   </span>
   
 
@@ -2257,7 +2299,10 @@
 <span class="sd">                    - `content`: (required) Content of the chat item.</span>
 <span class="sd">                    - `externalId`: (required) Identifier of the chat item (must be unique).</span>
 <span class="sd">                    - `modelName`: Name of the model that generated the chat item. Required only for ASSISTANT chat items.</span>
-<span class="sd">                    - `role`: (required) Role of the chat item, one of `SYSTEM`, `USER` or `ASSISTANT`.</span>
+<span class="sd">                    - `role`: (required) Role of the chat item, one of `SYSTEM`, `USER`, `ASSISTANT` or `TOOL`.</span>
+<span class="sd">                        A `TOOL` chat item is an agent's tool call, a step of its round like an `ASSISTANT` one:</span>
+<span class="sd">                        its `content` is a string, the JSON of an object holding the tool's `name`, its `arguments`,</span>
+<span class="sd">                        and its `result` or its `error`. A project with a comparison job refuses it.</span>
 <span class="sd">                - `externalId`: (required) Identifier of the conversation (must be unique).</span>
 <span class="sd">                - `label`: (optional) Label associated with the conversation. Should be a dictionary with the following keys</span>
 <span class="sd">                    - `conversation`</span>
@@ -3571,7 +3616,10 @@ Only applicable if the project uses the multi-group workflow.</p></td>
     - <code>content</code>: (required) Content of the chat item.
     - <code>externalId</code>: (required) Identifier of the chat item (must be unique).
     - <code>modelName</code>: Name of the model that generated the chat item. Required only for ASSISTANT chat items.
-    - <code>role</code>: (required) Role of the chat item, one of <code>SYSTEM</code>, <code>USER</code> or <code>ASSISTANT</code>.
+    - <code>role</code>: (required) Role of the chat item, one of <code>SYSTEM</code>, <code>USER</code>, <code>ASSISTANT</code> or <code>TOOL</code>.
+        A <code>TOOL</code> chat item is an agent's tool call, a step of its round like an <code>ASSISTANT</code> one:
+        its <code>content</code> is a string, the JSON of an object holding the tool's <code>name</code>, its <code>arguments</code>,
+        and its <code>result</code> or its <code>error</code>. A project with a comparison job refuses it.
 - <code>externalId</code>: (required) Identifier of the conversation (must be unique).
 - <code>label</code>: (optional) Label associated with the conversation. Should be a dictionary with the following keys
     - <code>conversation</code>
@@ -3616,7 +3664,10 @@ Only applicable if the project uses the multi-group workflow.</p></td>
 <span class="sd">                - `content`: (required) Content of the chat item.</span>
 <span class="sd">                - `externalId`: (required) Identifier of the chat item (must be unique).</span>
 <span class="sd">                - `modelName`: Name of the model that generated the chat item. Required only for ASSISTANT chat items.</span>
-<span class="sd">                - `role`: (required) Role of the chat item, one of `SYSTEM`, `USER` or `ASSISTANT`.</span>
+<span class="sd">                - `role`: (required) Role of the chat item, one of `SYSTEM`, `USER`, `ASSISTANT` or `TOOL`.</span>
+<span class="sd">                    A `TOOL` chat item is an agent's tool call, a step of its round like an `ASSISTANT` one:</span>
+<span class="sd">                    its `content` is a string, the JSON of an object holding the tool's `name`, its `arguments`,</span>
+<span class="sd">                    and its `result` or its `error`. A project with a comparison job refuses it.</span>
 <span class="sd">            - `externalId`: (required) Identifier of the conversation (must be unique).</span>
 <span class="sd">            - `label`: (optional) Label associated with the conversation. Should be a dictionary with the following keys</span>
 <span class="sd">                - `conversation`</span>

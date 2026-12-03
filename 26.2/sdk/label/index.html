@@ -1331,6 +1331,27 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/importing_agent_traces/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    LLM Agent Traces
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1473,6 +1494,27 @@
   
   <span class="md-ellipsis">
     Inference Labels
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/llm_as_a_judge/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    LLM as a Judge
   </span>
   
 
@@ -3294,6 +3336,11 @@
 <span class="sd">        Args:</span>
 <span class="sd">            asset_id_array: list of asset internal ids to append labels on.</span>
 <span class="sd">            json_response_array: list of labels to append.</span>
+<span class="sd">                On an LLM static project, a label takes the shape `kili.llm.export` returns:</span>
+<span class="sd">                `{"completion": {job: {chat item externalId: answer}}, "round": {job: {round</span>
+<span class="sd">                index: answer}}, "conversation": {job: answer}}`, each answer a classification's</span>
+<span class="sd">                `{"categories": [...]}` or a transcription's `{"text": "..."}`; a comparison</span>
+<span class="sd">                answer is not taken. A label in any other shape creates an empty label there.</span>
 <span class="sd">            author_id_array: list of the author id of the labels.</span>
 <span class="sd">            seconds_to_label_array: list of times taken to produce the label, in seconds.</span>
 <span class="sd">            model_name: Name of the model that generated the labels.</span>
@@ -4117,7 +4164,12 @@ labeling app only: labels created through the SDK are not checked against them.<
       <tr>
         <td><code>json_response_array</code></td>
         <td><code>Union[list[dict], tuple[dict, ...]]</code></td>
-        <td><p>list of labels to append.</p></td>
+        <td><p>list of labels to append.
+On an LLM static project, a label takes the shape <code>kili.llm.export</code> returns:
+<code>{"completion": {job: {chat item externalId: answer}}, "round": {job: {round
+index: answer}}, "conversation": {job: answer}}</code>, each answer a classification's
+<code>{"categories": [...]}</code> or a transcription's <code>{"text": "..."}</code>; a comparison
+answer is not taken. A label in any other shape creates an empty label there.</p></td>
         <td><code>()</code></td>
       </tr>
       <tr>
@@ -4252,6 +4304,11 @@ Required when several groups have a step with the same name.</p></td>
 <span class="sd">    Args:</span>
 <span class="sd">        asset_id_array: list of asset internal ids to append labels on.</span>
 <span class="sd">        json_response_array: list of labels to append.</span>
+<span class="sd">            On an LLM static project, a label takes the shape `kili.llm.export` returns:</span>
+<span class="sd">            `{"completion": {job: {chat item externalId: answer}}, "round": {job: {round</span>
+<span class="sd">            index: answer}}, "conversation": {job: answer}}`, each answer a classification's</span>
+<span class="sd">            `{"categories": [...]}` or a transcription's `{"text": "..."}`; a comparison</span>
+<span class="sd">            answer is not taken. A label in any other shape creates an empty label there.</span>
 <span class="sd">        author_id_array: list of the author id of the labels.</span>
 <span class="sd">        seconds_to_label_array: list of times taken to produce the label, in seconds.</span>
 <span class="sd">        model_name: Name of the model that generated the labels.</span>
