@@ -1,10 +1,12 @@
 import gzip
+from datetime import datetime
 
 import pytest
 import pytest_mock
+from gql import GraphQLRequest, gql
 from requests import PreparedRequest, Request, Response
 from requests.adapters import HTTPAdapter
-from requests.exceptions import ReadTimeout
+from requests.exceptions import ConnectTimeout, ReadTimeout
 
 from kili.core.graphql.transport import (
     COMPRESSION_THRESHOLD_BYTES,
@@ -184,6 +186,48 @@ def test_the_mounted_adapter_never_retries_by_itself():
     # a urllib3 retry would resend mutations behind the client's back
     assert adapter.max_retries.total == 0
     assert adapter.max_retries.read is False
+
+
+@pytest.mark.parametrize("error", [ConnectTimeout(), ReadTimeout()])
+def test_execute_raises_the_error_of_requests_that_gql_wraps(
+    mocker: pytest_mock.MockerFixture, error: Exception
+):
+    # the retry policy resends a connect timeout but not a read timeout: it needs their type
+    mocker.patch.object(HTTPAdapter, "send", side_effect=error)
+    transport = KiliRequestsHTTPTransport(url="https://kili/graphql")
+    transport.connect()
+
+    with pytest.raises(type(error)) as raised:
+        transport.execute(gql("query { projects { id } }"))
+
+    assert raised.value is error
+
+
+def test_execute_raises_a_wrapped_error_that_is_not_one_of_requests_unwrapped_too(
+    mocker: pytest_mock.MockerFixture,
+):
+    error = RuntimeError("boom")
+    mocker.patch.object(HTTPAdapter, "send", side_effect=error)
+    transport = KiliRequestsHTTPTransport(url="https://kili/graphql")
+    transport.connect()
+
+    with pytest.raises(RuntimeError) as raised:
+        transport.execute(gql("query { projects { id } }"))
+
+    assert raised.value is error
+
+
+def test_execute_raises_the_type_error_of_a_variable_json_cannot_encode():
+    # requests lets this TypeError out of session.request, where gql 4 wraps it
+    transport = KiliRequestsHTTPTransport(url="https://kili/graphql")
+    transport.connect()
+    request = GraphQLRequest(
+        "query ($where: ProjectWhere!) { projects(where: $where) { id } }",
+        variable_values={"where": {"createdAt": datetime(2026, 12, 4)}},
+    )
+
+    with pytest.raises(TypeError, match="datetime is not JSON serializable"):
+        transport.execute(request)
 
 
 @pytest.mark.parametrize(

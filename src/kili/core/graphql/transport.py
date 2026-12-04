@@ -5,7 +5,9 @@ import time
 from dataclasses import dataclass
 from typing import Any, Optional, Union
 
+from gql.transport.exceptions import TransportConnectionFailed
 from gql.transport.requests import RequestsHTTPTransport
+from graphql import ExecutionResult
 from requests import PreparedRequest, Response
 from requests.adapters import HTTPAdapter
 
@@ -187,3 +189,20 @@ class KiliRequestsHTTPTransport(RequestsHTTPTransport):
         assert self.session is not None
         for prefix in ("http://", "https://"):
             self.session.mount(prefix, self.adapter)
+
+    def execute(self, *args: Any, **kwargs: Any) -> ExecutionResult:
+        """Send the request, raising the error it fails with as gql 3 raised it.
+
+        gql 4 wraps every error raised while sending in TransportConnectionFailed: those of
+        requests, and the TypeError of a variable json cannot encode. The retry policy tells a
+        refused connection, which is safe to resend, from a read timeout, which is not, by the
+        type of that error, and callers catch the errors gql 3 raised: both get it unwrapped.
+        """
+        error = None  # bound before the try: pylint cannot tell what err.__cause__ is otherwise
+        try:
+            return super().execute(*args, **kwargs)
+        except TransportConnectionFailed as err:
+            if err.__cause__ is None:
+                raise
+            error = err.__cause__
+        raise error  # out of the except block: the error keeps its own context
