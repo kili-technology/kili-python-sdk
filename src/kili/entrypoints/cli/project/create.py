@@ -1,11 +1,11 @@
 """CLI's project create subcommand."""
 
 import json
-from typing import Optional
+from typing import Optional, get_args
 
 import click
 
-from kili.domain.project import InputTypeEnum, ProjectId
+from kili.domain.project import InputType, ProjectId
 from kili.entrypoints.cli.common_args import Options
 from kili.entrypoints.cli.helpers import get_kili_client
 from kili.entrypoints.queries.project.helpers import get_project_url
@@ -19,7 +19,7 @@ from kili.entrypoints.queries.project.helpers import get_project_url
 @click.option("--title", type=str, required=True, help="Project Title.")
 @click.option(
     "--input-type",
-    type=click.Choice([input_type.value for input_type in InputTypeEnum]),
+    type=click.Choice(get_args(InputType)),
     required=True,
     help="Project input data type. Please check your license to see which ones you have access to.",
 )
@@ -29,7 +29,6 @@ from kili.entrypoints.queries.project.helpers import get_project_url
 def create_project(
     api_key: Optional[str],
     endpoint: Optional[str],
-    project_id: Optional[ProjectId],
     interface: str,
     project_id_src: str,
     input_type,
@@ -88,7 +87,6 @@ def create_project(
         json_interface=json_interface,
         title=title,
         description=description,
-        project_id=project_id,
     )
     new_project_id = result["id"]
 

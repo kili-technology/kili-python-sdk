@@ -42,7 +42,9 @@ def map_create_model_input(data: ModelToCreateInput) -> dict:
             "deploymentId": data.credentials.deployment_id,
             "endpoint": data.credentials.endpoint,
         }
-    elif data.type == ModelType.OPEN_AI_SDK and isinstance(data.credentials, OpenAISDKCredentials):
+    elif data.type in (ModelType.OPEN_AI_SDK, ModelType.COHERE) and isinstance(
+        data.credentials, OpenAISDKCredentials
+    ):
         credentials = {"apiKey": data.credentials.api_key, "endpoint": data.credentials.endpoint}
     else:
         raise ValueError(

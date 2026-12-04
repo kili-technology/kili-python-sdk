@@ -35,12 +35,6 @@ class PluginQuery(GraphQLQuery):
         _ = fragment
         return NotImplemented
 
-    COUNT_QUERY = """
-    query countPlugins($where: PluginWhere!) {
-        data: countPlugins(where: $where)
-    }
-    """
-
     GQL_GET_PLUGIN_BUILD_ERRORS = """
     query getPluginBuildErrors(
         $pluginName: String!

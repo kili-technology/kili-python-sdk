@@ -19,10 +19,12 @@ class ModelType(str, Enum):
 
     - `AZURE_OPEN_AI`: Models hosted on Microsoft Azure's OpenAI service.
     - `OPEN_AI_SDK`: Models provided via OpenAI's SDK.
+    - `COHERE`: Models hosted by Cohere, with the credentials of `OPEN_AI_SDK`.
     """
 
     AZURE_OPEN_AI = "AZURE_OPEN_AI"
     OPEN_AI_SDK = "OPEN_AI_SDK"
+    COHERE = "COHERE"
 
 
 @dataclass

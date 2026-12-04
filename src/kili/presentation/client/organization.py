@@ -68,7 +68,6 @@ class InternalOrganizationClientMethods(BaseClientMethods):
         self,
         organization_id: str,
         name: Optional[str] = None,
-        license: Optional[dict] = None,  # noqa: A002
     ) -> dict:
         """Modify an organization.
 
@@ -77,7 +76,6 @@ class InternalOrganizationClientMethods(BaseClientMethods):
         Args:
             organization_id: Identifier of the organization
             name: New name of the organization
-            license: New license of the organization
 
         Returns:
             A result object which indicates if the mutation was successful,
@@ -86,7 +84,7 @@ class InternalOrganizationClientMethods(BaseClientMethods):
         use_cases = OrganizationUseCases(self.kili_api_gateway)
         return use_cases.update_organization(
             OrganizationId(organization_id),
-            OrganizationToUpdateInput(name=name, license=license),
+            OrganizationToUpdateInput(name=name),
         )
 
 

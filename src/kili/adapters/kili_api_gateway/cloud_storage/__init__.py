@@ -79,7 +79,7 @@ class CloudStorageOperationMixin(BaseOperationMixin):
         query = get_list_data_connections_query(fragment)
         where = data_connection_where_mapper(filters=data_connection_filters)
         return PaginatedGraphQLQuery(self.graphql_client).execute_query_from_paginated_call(
-            query, where, options, "Retrieving data connections", GQL_COUNT_DATA_INTEGRATIONS
+            query, where, options, "Retrieving data connections", None
         )
 
     def get_data_connection(

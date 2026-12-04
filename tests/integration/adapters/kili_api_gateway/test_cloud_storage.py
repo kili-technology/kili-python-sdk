@@ -9,9 +9,10 @@ from kili.adapters.kili_api_gateway.cloud_storage.operations import (
     get_compute_data_connection_differences_mutation,
 )
 from kili.adapters.kili_api_gateway.cloud_storage.types import AddDataConnectionKiliAPIGatewayInput
+from kili.adapters.kili_api_gateway.helpers.queries import QueryOptions
 from kili.adapters.kili_api_gateway.kili_api_gateway import KiliAPIGateway
 from kili.core.graphql.graphql_client import GraphQLClient
-from kili.domain.cloud_storage import DataConnectionId, DataIntegrationId
+from kili.domain.cloud_storage import DataConnectionFilters, DataConnectionId, DataIntegrationId
 
 
 def test_given_gateway_when_calling_compute_diff_then_it_works(
@@ -80,7 +81,6 @@ def test_given_gateway_when_calling_count_data_integrations_then_it_works(
                 "status": None,
                 "id": "fake_id",
                 "name": None,
-                "organizationId": None,
                 "platform": None,
             }
         },
@@ -123,3 +123,27 @@ def test_add_data_connection_mapper_excludes_json_processing_when_none():
 
     # Then
     assert "isJsonProcessingEnabled" not in result
+
+
+def test_given_gateway_when_listing_data_connections_then_no_integration_count_bounds_them(
+    graphql_client: GraphQLClient, http_client: HttpClient
+):
+    # Given
+    gateway = KiliAPIGateway(graphql_client, http_client)
+    graphql_client.execute.side_effect = lambda query, _: (
+        {"data": 0}
+        if query == GQL_COUNT_DATA_INTEGRATIONS
+        else {"data": [{"id": "fake_data_con_id"}]}
+    )
+
+    # When
+    connections = list(
+        gateway.list_data_connections(
+            DataConnectionFilters(project_id=None, integration_id=DataIntegrationId("int_id")),
+            ("id",),
+            QueryOptions(disable_tqdm=True),
+        )
+    )
+
+    # Then
+    assert connections == [{"id": "fake_data_con_id"}]

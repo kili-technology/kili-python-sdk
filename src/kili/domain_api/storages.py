@@ -22,7 +22,7 @@ class IntegrationFilter(TypedDict, total=False):
         name: Filter by integration name.
         platform: Filter by platform type (AWS, Azure, GCP, CustomS3).
         status: Filter by connection status (CONNECTED, DISCONNECTED, CHECKING).
-        organization_id: Filter by organization ID.
+        organization_id: Deprecated and ignored: the API lists your organization's integrations only.
     """
 
     integration_id: Optional[str]
@@ -1092,7 +1092,7 @@ class ConnectionsNamespace:
         self,
         fields: ListOrTuple[str] = (
             "id",
-            "lastChecked",
+            "lastCheck",
             "numberOfAssets",
             "selectedFolders",
             "projectId",
@@ -1112,7 +1112,7 @@ class ConnectionsNamespace:
             fields: All the fields to request among the possible fields for the connections.
                 Available fields include:
                 - id: Connection identifier
-                - lastChecked: Timestamp of last synchronization check
+                - lastCheck: Timestamp of last synchronization check
                 - numberOfAssets: Number of assets in the connection
                 - selectedFolders: List of folders selected for synchronization
                 - projectId: Associated project identifier
@@ -1145,7 +1145,7 @@ class ConnectionsNamespace:
             >>> # List with custom fields
             >>> connections = kili.storages.connections.list(
             ...     filter={"project_id": "project_123"},
-            ...     fields=["id", "numberOfAssets", "lastChecked"]
+            ...     fields=["id", "numberOfAssets", "lastCheck"]
             ... )
         """
         filter_dict = filter or {}
@@ -1166,7 +1166,7 @@ class ConnectionsNamespace:
         self,
         fields: ListOrTuple[str] = (
             "id",
-            "lastChecked",
+            "lastCheck",
             "numberOfAssets",
             "selectedFolders",
             "projectId",
@@ -1186,7 +1186,7 @@ class ConnectionsNamespace:
             fields: All the fields to request among the possible fields for the connections.
                 Available fields include:
                 - id: Connection identifier
-                - lastChecked: Timestamp of last synchronization check
+                - lastCheck: Timestamp of last synchronization check
                 - numberOfAssets: Number of assets in the connection
                 - selectedFolders: List of folders selected for synchronization
                 - projectId: Associated project identifier

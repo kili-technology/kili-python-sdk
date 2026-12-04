@@ -254,6 +254,25 @@ def test_create_model_azure_openai(mocker):
     assert result == mock_create_model
 
 
+def test_create_model_cohere(mocker):
+    kili_api_gateway = mocker.MagicMock()
+    kili_api_gateway.create_model.return_value = mock_create_model
+
+    kili_llm = LlmClientMethods(kili_api_gateway)
+    kili_llm.create_model(
+        organization_id="organization_id",
+        model={
+            "name": "Cohere Model",
+            "type": "COHERE",
+            "credentials": {"api_key": "***", "endpoint": "https://api.cohere.com"},
+        },
+    )
+
+    sent = map_create_model_input(kili_api_gateway.create_model.call_args.kwargs["model"])
+    assert sent["type"] == "COHERE"
+    assert sent["credentials"] == {"apiKey": "***", "endpoint": "https://api.cohere.com"}
+
+
 def test_create_invalid_model(mocker):
     kili_api_gateway = mocker.MagicMock()
     kili_llm = LlmClientMethods(kili_api_gateway)

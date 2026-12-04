@@ -16,6 +16,7 @@ from kili.entrypoints.cli.project.describe import describe_project
 from kili.entrypoints.cli.project.export import export_labels
 from kili.entrypoints.cli.project.import_ import import_assets
 from kili.entrypoints.cli.project.list_ import list_projects
+from kili.presentation.client.project import ProjectClientMethods
 from tests.integration.entrypoints.cli.helpers import debug_subprocess_pytest
 
 from .mocks.assets import mocked__project_assets
@@ -34,21 +35,29 @@ def test_list(mocker: pytest_mock.MockerFixture):
     assert result.output.count("nan") == 1
 
 
-def test_create_project(*_):
-    runner = CliRunner()
-    runner.invoke(
+def test_create_project(mocker: pytest_mock.MockerFixture):
+    mocker.patch.dict("os.environ", {"KILI_API_KEY": "toto", "KILI_SDK_SKIP_CHECKS": "True"})
+    create = mocker.patch.object(
+        ProjectClientMethods, "create_project", return_value={"id": "new_id"}
+    )
+
+    result = CliRunner().invoke(
         create_project,
         [
-            "--interface",
             "tests/integration/entrypoints/cli/project/fixtures/image_interface.json",
             "--title",
             "Test project",
             "--description",
             "description",
             "--input-type",
-            "IMAGE",
+            "AUDIO",
         ],
     )
+
+    debug_subprocess_pytest(result)
+    assert result.exit_code == 0
+    assert create.call_args.kwargs["input_type"] == "AUDIO"
+    assert "new_id" in result.output
 
 
 def test_describe_project(mocker: pytest_mock.MockerFixture):

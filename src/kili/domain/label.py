@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 LabelId = NewType("LabelId", str)
 
 
-LabelType = Literal["AUTOSAVE", "DEFAULT", "INFERENCE", "PREDICTION", "REVIEW"]
+LabelType = Literal["AUTOSAVE", "DEFAULT", "HONEYPOT", "INFERENCE", "PREDICTION", "REVIEW"]
 
 
 @dataclass

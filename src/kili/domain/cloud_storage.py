@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Literal, NewType, Optional
 
-from .organization import OrganizationId
 from .project import ProjectId
 
 DataIntegrationId = NewType("DataIntegrationId", str)
@@ -29,7 +28,6 @@ class DataIntegrationFilters:
     id: Optional[DataIntegrationId]
     status: Optional[DataIntegrationStatus] = None
     name: Optional[str] = None
-    organization_id: Optional[OrganizationId] = None
     platform: Optional[DataIntegrationPlatform] = None
 
 

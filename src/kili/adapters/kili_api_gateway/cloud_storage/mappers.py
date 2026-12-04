@@ -16,7 +16,6 @@ def data_integration_where_mapper(filters: DataIntegrationFilters) -> dict:
         "status": filters.status,
         "id": filters.id,
         "name": filters.name,
-        "organizationId": filters.organization_id,
         "platform": filters.platform,
     }
 

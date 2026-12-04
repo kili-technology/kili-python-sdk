@@ -5,13 +5,6 @@ From https://docs.kili-technology.com/reference/graphql-api#enums.
 
 from typing import Literal
 
-LicenseType = Literal[
-    "DISCOVERY",
-    "FREEMIUM",
-    "PAID",
-]
-
-
 LockType = Literal[
     "REVIEW",
     "DEFAULT",
@@ -20,6 +13,7 @@ LockType = Literal[
 
 OrganizationRole = Literal[
     "ADMIN",
+    "PROJECT_CREATOR",
     "USER",
 ]
 
@@ -50,4 +44,9 @@ DemoProjectType = Literal[
     "DEMO_LLM",
     "DEMO_LLM_INSTR_FOLLOWING",
     "DEMO_SEGMENTATION",
+    "DEMO_GEOSPATIAL",
+    "DEMO_AUDIO",
+    "DEMO_AGENT_BANK_ASSISTANT",
+    "DEMO_AGENT_COMPUTER_USE",
+    "DEMO_AGENT_INSURANCE_CLAIMS",
 ]

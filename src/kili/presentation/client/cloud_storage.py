@@ -1,6 +1,7 @@
 """Client presentation methods for cloud storage."""
 
 import logging
+import warnings
 from collections.abc import Generator, Iterable
 from typing import Literal, Optional, overload
 
@@ -14,7 +15,6 @@ from kili.domain.cloud_storage import (
     DataIntegrationId,
     DataIntegrationPlatform,
     DataIntegrationStatus,
-    OrganizationId,
     ProjectId,
 )
 from kili.domain.types import ListOrTuple
@@ -30,6 +30,16 @@ from .base import BaseClientMethods
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 logger.addHandler(logging.StreamHandler())
+
+
+def _warn_ignored_organization_id(organization_id: Optional[str]) -> None:
+    if organization_id is not None:
+        warnings.warn(
+            "organization_id is deprecated and ignored: the API lists your organization's"
+            " cloud storage integrations only.",
+            DeprecationWarning,
+            stacklevel=4,
+        )
 
 
 @for_all_methods(log_call, exclude=["__init__"])
@@ -220,7 +230,7 @@ class CloudStorageClientMethods(BaseClientMethods):
             name: Name of the cloud storage integration.
             platform: Platform of the cloud storage integration.
             status: Status of the cloud storage integration.
-            organization_id: ID of the organization.
+            organization_id: Deprecated and ignored: the API lists your organization's integrations only.
             fields: All the fields to request among the possible fields for the cloud storage integrations.
                 See [the documentation](https://api-docs.kili-technology.com/types/objects/data-integration) for all possible fields.
             first: Maximum number of cloud storage integrations to return.
@@ -235,6 +245,7 @@ class CloudStorageClientMethods(BaseClientMethods):
             >>> kili.cloud_storage_integrations()
             [{'name': 'My bucket', 'id': '123456789', 'platform': 'AWS', 'status': 'CONNECTED'}]
         """
+        _warn_ignored_organization_id(organization_id)
         disable_tqdm = resolve_disable_tqdm(disable_tqdm, getattr(self, "disable_tqdm", None))
         disable_tqdm = disable_tqdm_if_as_generator(as_generator, disable_tqdm)
         options = QueryOptions(disable_tqdm, first, skip)
@@ -248,9 +259,6 @@ class CloudStorageClientMethods(BaseClientMethods):
                 ),
                 name=name,
                 platform=platform,
-                organization_id=(
-                    OrganizationId(organization_id) if organization_id is not None else None
-                ),
             ),
             fields=fields,
             options=options,
@@ -276,11 +284,12 @@ class CloudStorageClientMethods(BaseClientMethods):
             name: Name of the cloud storage integration.
             platform: Platform of the cloud storage integration.
             status: Status of the cloud storage integration.
-            organization_id: ID of the organization.
+            organization_id: Deprecated and ignored: the API lists your organization's integrations only.
 
         Returns:
             The number of cloud storage integrations that match the criteria.
         """
+        _warn_ignored_organization_id(organization_id)
         return CloudStorageUseCases(self.kili_api_gateway).count_data_integrations(
             DataIntegrationFilters(
                 status=status,
@@ -291,9 +300,6 @@ class CloudStorageClientMethods(BaseClientMethods):
                 ),
                 name=name,
                 platform=platform,
-                organization_id=(
-                    OrganizationId(organization_id) if organization_id is not None else None
-                ),
             )
         )
 

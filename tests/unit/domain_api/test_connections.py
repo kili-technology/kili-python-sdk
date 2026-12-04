@@ -40,7 +40,7 @@ class TestConnectionsNamespace:
             cloud_storage_connection_id=None,
             cloud_storage_integration_id=None,
             project_id="proj_456",
-            fields=("id", "lastChecked", "numberOfAssets", "selectedFolders", "projectId"),
+            fields=("id", "lastCheck", "numberOfAssets", "selectedFolders", "projectId"),
             first=None,
             skip=0,
             disable_tqdm=None,

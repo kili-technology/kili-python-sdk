@@ -236,7 +236,7 @@ class UsersNamespace(DomainNamespace):
         Args:
             email: Email of the new user, used as user's unique identifier.
             password: On the first sign in, they will use this password and be able to change it.
-            organization_role: One of "ADMIN", "USER".
+            organization_role: One of "ADMIN", "PROJECT_CREATOR", "USER".
             firstname: First name of the new user.
             lastname: Last name of the new user.
 
