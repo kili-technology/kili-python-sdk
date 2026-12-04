@@ -902,8 +902,10 @@ class ExportNamespace(DomainNamespace):
                 See `ExportAssetFilter` for available filter options.
             normalized_coordinates: This parameter is only effective on the Kili (a.k.a raw) format.
                 If True, the coordinates of the `(x, y)` vertices are normalized between 0 and 1.
-                If False, the json response will contain additional fields with coordinates in
-                absolute values, that is, in pixels.
+                If False or None, the json response will contain additional fields with coordinates
+                in absolute values, that is, in pixels. These need the asset's size: on an `IMAGE`,
+                `VIDEO` or `PDF` project, an asset without its resolution or page sizes is left
+                out, with a warning, and listed in the archive's README.
                 On a `GEOSPATIAL` project labeled in image pixel coordinates the absolute values
                 are the default, since they are what that mode exists for: `None` and `False` both
                 add them, and only `True` leaves the fractions alone.
