@@ -38,7 +38,7 @@ def _warn_ignored_organization_id(organization_id: Optional[str]) -> None:
             "organization_id is deprecated and ignored: the API lists your organization's"
             " cloud storage integrations only.",
             DeprecationWarning,
-            stacklevel=4,
+            stacklevel=1,
         )
 
 

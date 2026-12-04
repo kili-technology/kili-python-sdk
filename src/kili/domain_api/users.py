@@ -299,7 +299,7 @@ class UsersNamespace(DomainNamespace):
             lastname: Change the last name of the user.
             organization_id: Change the organization the user is related to.
             organization_role: Change the role of the user.
-                One of "ADMIN", "TEAM_MANAGER", "REVIEWER", "LABELER".
+                One of "ADMIN", "PROJECT_CREATOR", "USER".
             activated: In case we want to deactivate a user, but keep it.
 
         Returns:

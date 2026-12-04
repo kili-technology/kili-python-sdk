@@ -147,3 +147,26 @@ def test_given_gateway_when_listing_data_connections_then_no_integration_count_b
 
     # Then
     assert connections == [{"id": "fake_data_con_id"}]
+
+
+def test_given_an_api_ignoring_first_and_skip_when_listing_data_connections_then_sdk_applies_them(
+    graphql_client: GraphQLClient, http_client: HttpClient
+):
+    # Given
+    gateway = KiliAPIGateway(graphql_client, http_client)
+    graphql_client.execute.return_value = {
+        "data": [{"id": "con_1"}, {"id": "con_2"}, {"id": "con_3"}]
+    }
+
+    # When
+    connections = list(
+        gateway.list_data_connections(
+            DataConnectionFilters(project_id=None, integration_id=DataIntegrationId("int_id")),
+            ("id",),
+            QueryOptions(disable_tqdm=True, first=1, skip=1),
+        )
+    )
+
+    # Then
+    assert connections == [{"id": "con_2"}]
+    graphql_client.execute.assert_called_once()

@@ -38,7 +38,7 @@ def test_list(mocker: pytest_mock.MockerFixture):
 def test_create_project(mocker: pytest_mock.MockerFixture):
     mocker.patch.dict("os.environ", {"KILI_API_KEY": "toto", "KILI_SDK_SKIP_CHECKS": "True"})
     create = mocker.patch.object(
-        ProjectClientMethods, "create_project", return_value={"id": "new_id"}
+        ProjectClientMethods, "create_project", autospec=True, return_value={"id": "new_id"}
     )
 
     result = CliRunner().invoke(

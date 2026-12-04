@@ -84,6 +84,11 @@ class ProjectClientMethods(BaseClientMethods):
                 - `DEMO_LLM`
                 - `DEMO_LLM_INSTR_FOLLOWING`
                 - `DEMO_SEGMENTATION`
+                - `DEMO_GEOSPATIAL`
+                - `DEMO_AUDIO`
+                - `DEMO_AGENT_BANK_ASSISTANT`
+                - `DEMO_AGENT_COMPUTER_USE`
+                - `DEMO_AGENT_INSURANCE_CLAIMS`
 
         Returns:
             A dict with the id of the created project.

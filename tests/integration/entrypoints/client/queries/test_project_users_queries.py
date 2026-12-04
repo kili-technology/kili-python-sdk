@@ -1,5 +1,7 @@
 import pytest_mock
 
+from kili.adapters.http_client import HttpClient
+from kili.core.graphql.graphql_client import GraphQLClient
 from kili.entrypoints.queries.project_user import QueriesProjectUser
 
 
@@ -29,8 +31,8 @@ def test_project_users_query(mocker: pytest_mock.MockFixture):
 
 def test_count_project_users_never_sends_org_suspended(mocker: pytest_mock.MockFixture):
     kili = QueriesProjectUser()
-    kili.graphql_client = mocked_graphql = mocker.MagicMock()
-    kili.http_client = mocker.MagicMock()
+    kili.graphql_client = mocked_graphql = mocker.MagicMock(spec=GraphQLClient)
+    kili.http_client = mocker.MagicMock(spec=HttpClient)
     mocked_graphql.execute.return_value = {"data": 2}
 
     count = kili.count_project_users(project_id="fake_project_id")

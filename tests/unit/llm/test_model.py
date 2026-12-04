@@ -1,5 +1,6 @@
 import pytest
 
+from kili.adapters.kili_api_gateway.kili_api_gateway import KiliAPIGateway
 from kili.adapters.kili_api_gateway.llm.mappers import (
     map_create_model_input,
     map_update_model_input,
@@ -255,7 +256,7 @@ def test_create_model_azure_openai(mocker):
 
 
 def test_create_model_cohere(mocker):
-    kili_api_gateway = mocker.MagicMock()
+    kili_api_gateway = mocker.MagicMock(spec=KiliAPIGateway)
     kili_api_gateway.create_model.return_value = mock_create_model
 
     kili_llm = LlmClientMethods(kili_api_gateway)
@@ -327,6 +328,21 @@ def test_update_model_azure_open_ai(mocker):
     )
 
     assert result == mock_update_model
+
+
+def test_update_model_cohere(mocker):
+    kili_api_gateway = mocker.MagicMock(spec=KiliAPIGateway)
+    kili_api_gateway.get_model.return_value = {"id": "model_id", "type": "COHERE"}
+
+    LlmClientMethods(kili_api_gateway).update_properties_in_model(
+        model_id="model_id",
+        model={"credentials": {"api_key": "***", "endpoint": "https://api.cohere.com"}},
+    )
+
+    sent = map_update_model_input(
+        kili_api_gateway.update_properties_in_model.call_args.kwargs["model"]
+    )
+    assert sent["credentials"] == {"apiKey": "***", "endpoint": "https://api.cohere.com"}
 
 
 def test_update_invalid_model(mocker):

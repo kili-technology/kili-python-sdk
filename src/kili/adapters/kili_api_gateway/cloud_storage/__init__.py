@@ -43,6 +43,8 @@ from .types import (
     DataConnectionComputeDifferencesKiliAPIGatewayInput,
 )
 
+API_MAX_PAGE_SIZE = 10_000
+
 
 class CloudStorageOperationMixin(BaseOperationMixin):
     """GraphQL Mixin extending GraphQL Gateway class with Cloud Storage related operations."""
@@ -74,13 +76,19 @@ class CloudStorageOperationMixin(BaseOperationMixin):
         fields: ListOrTuple[str],
         options: QueryOptions,
     ) -> Generator[dict, None, None]:
-        """List data connections."""
+        """List data connections.
+
+        The API returns every connection matching the filter whatever first and skip say:
+        one request, sliced here.
+        """
         fragment = fragment_builder(fields)
         query = get_list_data_connections_query(fragment)
         where = data_connection_where_mapper(filters=data_connection_filters)
-        return PaginatedGraphQLQuery(self.graphql_client).execute_query_from_paginated_call(
-            query, where, options, "Retrieving data connections", None
-        )
+        connections = self.graphql_client.execute(
+            query, {"where": where, "skip": 0, "first": API_MAX_PAGE_SIZE}
+        )["data"]
+        end = None if options.first is None else options.skip + options.first
+        yield from connections[options.skip : end]
 
     def get_data_connection(
         self, data_connection_id: DataConnectionId, fields: ListOrTuple[str]
