@@ -284,6 +284,7 @@ asset_video_content_no_json_content = {
         "author": {"firstname": "Jean-Pierre", "lastname": "Dupont"},
     },
     "externalId": "short_video",
+    "resolution": {"height": 360, "width": 640},
     "content": "https://storage.googleapis.com/label-public-staging/asset-test-sample/video/short_video.mp4",  # 28 frames
     "jsonContent": "",
 }
@@ -299,6 +300,7 @@ asset_video_no_content_and_json_content = {
         "author": {"firstname": "Jean-Pierre", "lastname": "Dupont"},
     },
     "externalId": "video2",
+    "resolution": {"height": 360, "width": 640},
     "content": "",
     "jsonContent": "https://storage.googleapis.com/label-public-staging/Frame/vid2_frame/video2_video2-json-content.json",  # 130 frames
 }

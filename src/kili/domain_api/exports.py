@@ -168,6 +168,7 @@ class ExportNamespace(DomainNamespace):
         label_type_in: Optional[list[LabelType]] = None,
         single_file: Optional[bool] = False,
         export_type: Optional[ExportType] = None,
+        normalized_coordinates: Optional[bool] = None,
     ):
         """Export project labels in Kili native format.
 
@@ -200,6 +201,15 @@ class ExportNamespace(DomainNamespace):
                 - `"latest"`: exports the latest label for each asset
                   (deprecated, use `"latest_from_last_step"` instead).
                 - `"normal"`: exports all labels for each asset.
+            normalized_coordinates: If True, the coordinates of the `(x, y)` vertices are
+                normalized between 0 and 1.
+                If False or None, the json response will contain additional fields with coordinates
+                in absolute values, that is, in pixels. These need the asset's size: on an `IMAGE`,
+                `VIDEO` or `PDF` project, an asset without its resolution or page sizes is left
+                out, with a warning, and listed in the archive's README.
+                On a `GEOSPATIAL` project labeled in image pixel coordinates the absolute values
+                are the default, since they are what that mode exists for: `None` and `False` both
+                add them, and only `True` leaves the fractions alone.
 
         Returns:
             Export information or None if export failed.
@@ -212,7 +222,7 @@ class ExportNamespace(DomainNamespace):
             filter=filter,
             include_sent_back_labels=include_sent_back_labels,
             label_type_in=label_type_in,
-            normalized_coordinates=True,
+            normalized_coordinates=normalized_coordinates,
             fmt="kili",
             single_file=bool(single_file),
             export_type=export_type,
@@ -902,8 +912,10 @@ class ExportNamespace(DomainNamespace):
                 See `ExportAssetFilter` for available filter options.
             normalized_coordinates: This parameter is only effective on the Kili (a.k.a raw) format.
                 If True, the coordinates of the `(x, y)` vertices are normalized between 0 and 1.
-                If False, the json response will contain additional fields with coordinates in
-                absolute values, that is, in pixels.
+                If False or None, the json response will contain additional fields with coordinates
+                in absolute values, that is, in pixels. These need the asset's size: on an `IMAGE`,
+                `VIDEO` or `PDF` project, an asset without its resolution or page sizes is left
+                out, with a warning, and listed in the archive's README.
                 On a `GEOSPATIAL` project labeled in image pixel coordinates the absolute values
                 are the default, since they are what that mode exists for: `None` and `False` both
                 add them, and only `True` leaves the fractions alone.

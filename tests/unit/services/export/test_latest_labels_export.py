@@ -98,6 +98,7 @@ def mocked_AssetQuery_with_latestLabels(filters, fields, options: dict):
         "externalId": "consensus_asset_1",
         "content": "https://example.com/consensus.jpg",
         "jsonMetadata": {},
+        "resolution": {"width": 1000, "height": 500},
         "status": "DONE",
     }
 
