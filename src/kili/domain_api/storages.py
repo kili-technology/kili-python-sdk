@@ -1121,7 +1121,7 @@ class ConnectionsNamespace:
             skip: Number of connections to skip (ordered by creation date).
             disable_tqdm: If True, the progress bar will be disabled.
             filter: Optional filters for connections. See ConnectionFilter for available fields:
-                connection_id, cloud_storage_integration_id, project_id.
+                connection_id, integration_id, project_id.
 
         Returns:
             A list of cloud storage connections matching the criteria.
@@ -1139,7 +1139,7 @@ class ConnectionsNamespace:
 
             >>> # List connections for a cloud storage integration
             >>> connections = kili.storages.connections.list(
-            ...     filter={"cloud_storage_integration_id": "integration_456"}
+            ...     filter={"integration_id": "integration_456"}
             ... )
 
             >>> # List with custom fields
@@ -1195,7 +1195,7 @@ class ConnectionsNamespace:
             skip: Number of connections to skip (ordered by creation date).
             disable_tqdm: If True, the progress bar will be disabled.
             filter: Optional filters for connections. See ConnectionFilter for available fields:
-                connection_id, cloud_storage_integration_id, project_id.
+                connection_id, integration_id, project_id.
 
         Returns:
             A generator yielding cloud storage connections matching the criteria.
