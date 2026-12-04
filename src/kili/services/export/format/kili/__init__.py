@@ -206,6 +206,7 @@ class KiliExporter(AbstractExporter):
         normalized_only = self.normalized_coordinates is True
         converted = []
         left_out: dict[tuple[str, str], list[str]] = {}
+        left_out_media: set[Path] = set()
         for asset in assets:
             try:
                 convert_to_pixel_coords(asset, self.project, normalized_coordinates=normalized_only)
@@ -214,10 +215,13 @@ class KiliExporter(AbstractExporter):
                     "Asset %s left out of the export: %s", asset["externalId"], error
                 )
                 left_out.setdefault(size_not_stored(error), []).append(asset["externalId"])
-                self._remove_downloaded_media(asset)
+                left_out_media |= self._downloaded_media(asset)
                 continue
             clean_json_response(asset)
             converted.append(asset)
+        # Assets sharing an external id share their downloaded media: an exported one keeps it
+        for path in left_out_media.difference(*map(self._downloaded_media, converted)):
+            path.unlink()
         notes = [
             note
             for (reason, advice), external_ids in left_out.items()
@@ -225,22 +229,22 @@ class KiliExporter(AbstractExporter):
         ]
         return converted, notes
 
-    def _remove_downloaded_media(self, asset: dict) -> None:
-        """Remove the media downloaded for an asset left out of the export, kept out of the archive."""
+    def _downloaded_media(self, asset: dict) -> set[Path]:
+        """The media the export downloaded for an asset, in its folder."""
         if not self.with_assets:
-            return
+            return set()
         media_folder = self.images_folder.resolve()
         json_content = asset.get("jsonContent")
-        for path in [
-            asset.get("content"),
-            *(json_content if isinstance(json_content, list) else []),
-        ]:
-            if (
-                isinstance(path, str)
-                and Path(path).is_file()
-                and Path(path).resolve().is_relative_to(media_folder)
-            ):
-                Path(path).unlink()
+        return {
+            Path(path).resolve()
+            for path in [
+                asset.get("content"),
+                *(json_content if isinstance(json_content, list) else []),
+            ]
+            if isinstance(path, str)
+            and Path(path).is_file()
+            and Path(path).resolve().is_relative_to(media_folder)
+        }
 
     @property
     def images_folder(self) -> Path:

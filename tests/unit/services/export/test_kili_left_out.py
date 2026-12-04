@@ -9,6 +9,10 @@ from zipfile import ZipFile
 import pytest
 import pytest_mock
 
+from kili.adapters.http_client import HttpClient
+from kili.adapters.kili_api_gateway.kili_api_gateway import KiliAPIGateway
+from kili.core.graphql.graphql_client import GraphQLClient
+from kili.domain_api.exports import ExportNamespace
 from kili.presentation.client.label import LabelClientMethods
 from kili.services.export.format.base import AbstractExporter
 from kili.services.export.format.kili import KiliExporter
@@ -115,14 +119,30 @@ def _video_asset(external_id: str, resolution) -> dict:
     }
 
 
-def _export(mocker: pytest_mock.MockerFixture, input_type: str, assets: list[dict], **kwargs):
-    """The labels of each asset by external id, and the README, of a Kili format export."""
-    mocker.patch("kili.services.export.format.base.fetch_assets", return_value=assets)
-    mocker.patch.object(AbstractExporter, "_check_and_ensure_asset_access", return_value=None)
+@pytest.fixture()
+def kili(
+    kili_api_gateway: KiliAPIGateway, graphql_client: GraphQLClient, http_client: HttpClient
+) -> LabelClientMethods:
+    """A client on the conftest's gateway and clients."""
     kili = LabelClientMethods()
     kili.api_endpoint = "https://"  # type: ignore
     kili.api_key = ""  # type: ignore
-    kili.kili_api_gateway = mocker.MagicMock()
+    kili.kili_api_gateway = kili_api_gateway
+    kili.graphql_client = graphql_client  # pyright: ignore[reportGeneralTypeIssues]
+    kili.http_client = http_client  # pyright: ignore[reportGeneralTypeIssues]
+    return kili
+
+
+def _export(
+    mocker: pytest_mock.MockerFixture,
+    kili: LabelClientMethods,
+    input_type: str,
+    assets: list[dict],
+    **kwargs,
+):
+    """The labels of each asset by external id, and the README, of a Kili format export."""
+    mocker.patch("kili.services.export.format.base.fetch_assets", return_value=assets)
+    mocker.patch.object(AbstractExporter, "_check_and_ensure_asset_access", return_value=None)
     kili.kili_api_gateway.get_project.return_value = {
         "dataConnections": None,
         "description": "",
@@ -131,8 +151,6 @@ def _export(mocker: pytest_mock.MockerFixture, input_type: str, assets: list[dic
         "jsonInterface": {"jobs": {"BOX_JOB": BOX_JOB}},
         "title": "Project",
     }
-    kili.graphql_client = mocker.MagicMock()  # pyright: ignore[reportGeneralTypeIssues]
-    kili.http_client = mocker.MagicMock()  # pyright: ignore[reportGeneralTypeIssues]
 
     with TemporaryDirectory() as export_folder:
         export_filename = str(Path(export_folder) / "export.zip")
@@ -168,11 +186,14 @@ def _pdf_assets() -> list[dict]:
 
 @pytest.mark.parametrize("normalized_coordinates", [None, False])
 def test_kili_export_in_pixels_leaves_out_a_pdf_without_its_page_sizes(
-    mocker: pytest_mock.MockerFixture, caplog: pytest.LogCaptureFixture, normalized_coordinates
+    mocker: pytest_mock.MockerFixture,
+    kili: LabelClientMethods,
+    caplog: pytest.LogCaptureFixture,
+    normalized_coordinates,
 ):
     with caplog.at_level(logging.WARNING, logger="kili.services.export"):
         labels, readme = _export(
-            mocker, "PDF", _pdf_assets(), normalized_coordinates=normalized_coordinates
+            mocker, kili, "PDF", _pdf_assets(), normalized_coordinates=normalized_coordinates
         )
 
     assert list(labels) == ["pdf-sized"]
@@ -189,9 +210,9 @@ def test_kili_export_in_pixels_leaves_out_a_pdf_without_its_page_sizes(
 
 
 def test_kili_export_in_normalized_coordinates_needs_no_page_size(
-    mocker: pytest_mock.MockerFixture,
+    mocker: pytest_mock.MockerFixture, kili: LabelClientMethods
 ):
-    labels, readme = _export(mocker, "PDF", _pdf_assets(), normalized_coordinates=True)
+    labels, readme = _export(mocker, kili, "PDF", _pdf_assets(), normalized_coordinates=True)
 
     assert sorted(labels) == ["pdf-partial", "pdf-sized", "pdf-unsized"]
     assert not _vertices_keys(labels)
@@ -202,11 +223,11 @@ def test_kili_export_in_normalized_coordinates_needs_no_page_size(
     ("input_type", "asset"), [("IMAGE", _image_asset), ("VIDEO", _video_asset)]
 )
 def test_kili_export_in_pixels_leaves_out_an_asset_without_its_resolution(
-    mocker: pytest_mock.MockerFixture, input_type, asset
+    mocker: pytest_mock.MockerFixture, kili: LabelClientMethods, input_type, asset
 ):
     assets = [asset("sized", {"width": 1000, "height": 500}), asset("unsized", None)]
 
-    labels, readme = _export(mocker, input_type, assets)
+    labels, readme = _export(mocker, kili, input_type, assets)
 
     assert list(labels) == ["sized"]
     assert _vertices_keys(labels) == {"vertices"}
@@ -217,28 +238,34 @@ def test_kili_export_in_pixels_leaves_out_an_asset_without_its_resolution(
     ("input_type", "asset"), [("IMAGE", _image_asset), ("VIDEO", _video_asset)]
 )
 def test_kili_export_in_normalized_coordinates_needs_no_resolution(
-    mocker: pytest_mock.MockerFixture, input_type, asset
+    mocker: pytest_mock.MockerFixture, kili: LabelClientMethods, input_type, asset
 ):
     assets = [asset("sized", {"width": 1000, "height": 500}), asset("unsized", None)]
 
-    labels, _ = _export(mocker, input_type, assets, normalized_coordinates=True)
+    labels, _ = _export(mocker, kili, input_type, assets, normalized_coordinates=True)
 
     assert sorted(labels) == ["sized", "unsized"]
     assert not _vertices_keys(labels)
 
 
-def test_an_asset_left_out_leaves_its_downloaded_media_out_of_the_archive(
-    mocker: pytest_mock.MockerFixture, tmp_path
-):
+def _image_exporter(mocker: pytest_mock.MockerFixture, folder: Path) -> KiliExporter:
+    """A Kili format exporter of an image project, with its media downloaded into `folder`."""
     mocker.patch.object(KiliExporter, "__init__", return_value=None)
     exporter = KiliExporter()  # type: ignore  # pylint: disable=no-value-for-parameter
-    exporter.export_root_folder = tmp_path
+    exporter.export_root_folder = folder
     exporter.project_id = "project_id"  # type: ignore
     exporter.with_assets = True
     exporter.normalized_coordinates = None
     exporter.logger = logging.getLogger("kili.services.export")
     exporter.project = {"inputType": "IMAGE", "jsonInterface": {"jobs": {"BOX_JOB": BOX_JOB}}}  # type: ignore
     exporter.images_folder.mkdir(parents=True)
+    return exporter
+
+
+def test_an_asset_left_out_leaves_its_downloaded_media_out_of_the_archive(
+    mocker: pytest_mock.MockerFixture, tmp_path
+):
+    exporter = _image_exporter(mocker, tmp_path)
     outside = tmp_path / "outside.jpg"
     outside.write_bytes(b"not the export's")
     sized, unsized = (
@@ -256,3 +283,41 @@ def test_an_asset_left_out_leaves_its_downloaded_media_out_of_the_archive(
     assert notes == [RESOLUTION_NOTE.rstrip("\n")]
     assert sorted(path.name for path in exporter.images_folder.iterdir()) == ["sized.jpg"]
     assert outside.is_file()
+
+
+@pytest.mark.parametrize("left_out_first", [True, False])
+def test_an_asset_left_out_keeps_the_media_an_exported_asset_shares(
+    mocker: pytest_mock.MockerFixture, tmp_path, left_out_first
+):
+    """Two assets with one external id share their downloaded media: the one exported keeps it."""
+    exporter = _image_exporter(mocker, tmp_path)
+    sized, unsized = _image_asset("x", {"width": 10, "height": 10}), _image_asset("x", None)
+    shared = exporter.images_folder / "x.jpg"
+    shared.write_bytes(b"image")
+    for asset in (sized, unsized):
+        asset["content"] = str(shared)
+
+    converted, _ = exporter._convert_coordinates(  # pylint: disable=protected-access
+        [unsized, sized] if left_out_first else [sized, unsized]
+    )
+
+    assert converted == [sized]
+    assert shared.is_file()
+
+
+@pytest.mark.parametrize("normalized_coordinates", [None, True, False])
+def test_the_exports_namespace_kili_method_passes_normalized_coordinates(
+    mocker: pytest_mock.MockerFixture, kili_api_gateway: KiliAPIGateway, normalized_coordinates
+):
+    """`kili.exports.kili()` exports pixel coordinates unless asked otherwise, as export_labels."""
+    client = mocker.MagicMock(spec=LabelClientMethods)
+    kili_api_gateway.get_project.return_value = {"workflowVersion": "V2"}
+    kwargs = (
+        {} if normalized_coordinates is None else {"normalized_coordinates": normalized_coordinates}
+    )
+
+    ExportNamespace(client, kili_api_gateway).kili(  # pyright: ignore[reportGeneralTypeIssues]
+        project_id="project_id", output_path="export.zip", **kwargs
+    )
+
+    assert client.export_labels.call_args.kwargs["normalized_coordinates"] is normalized_coordinates
