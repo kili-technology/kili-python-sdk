@@ -153,7 +153,7 @@ def test_given_organization_in_kili_when_I_call_update_properties_in_organizatio
     # Then
     update_properties_in_organization_use_case.assert_called_with(
         "fake_organization_id",
-        OrganizationToUpdateInput(name=new_name, license=None),
+        OrganizationToUpdateInput(name=new_name),
     )
     assert result["name"] == new_name
 

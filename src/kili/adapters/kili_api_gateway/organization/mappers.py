@@ -1,6 +1,5 @@
 """Mappers for Organization API calls."""
 
-import json
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -39,12 +38,9 @@ def map_update_organization_where(organization_id: OrganizationId) -> dict:
 
 def map_update_organization_data(organization_data: OrganizationToUpdateInput) -> dict:
     """Build the GraphQL OrganizationData variable to be sent in an operation."""
-    license_str = None if not organization_data.license else json.dumps(organization_data.license)
     data = {}
     if organization_data.name is not None:
         data["name"] = organization_data.name
-    if license_str is not None:
-        data["license"] = license_str
     return data
 
 

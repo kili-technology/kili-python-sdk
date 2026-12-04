@@ -122,7 +122,7 @@ def test_given_a_stored_organization_when_i_call_update_properties_in_organizati
     organization_use_cases = OrganizationUseCases(kili_api_gateway)
     organization = organization_use_cases.update_organization(
         organization_id=OrganizationId("fake_organization_id"),
-        organization_data=OrganizationToUpdateInput(name="new_name", license={}),
+        organization_data=OrganizationToUpdateInput(name="new_name"),
     )
 
     # Then

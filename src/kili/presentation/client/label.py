@@ -1116,6 +1116,7 @@ class LabelClientMethods(BaseClientMethods):
             model_name: Name of the model that generated the labels.
                 Only useful when uploading PREDICTION or INFERENCE labels.
             label_type: Can be one of `AUTOSAVE`, `DEFAULT`, `PREDICTION`, `REVIEW` or `INFERENCE`.
+                A honeypot is created with `create_honeypot`.
             project_id: Identifier of the project.
             asset_external_id_array: list of asset external ids to append labels on.
             disable_tqdm: Disable tqdm progress bar.
@@ -1370,6 +1371,7 @@ class LabelClientMethods(BaseClientMethods):
             label_asset_id: Identifier of the asset.
             project_id: Identifier of the project.
             label_type: Can be one of `AUTOSAVE`, `DEFAULT`, `PREDICTION`, `REVIEW` or `INFERENCE`.
+                A honeypot is created with `create_honeypot`.
             seconds_to_label: Time to create the label.
 
         !!! warning
@@ -1678,6 +1680,7 @@ class LabelClientMethods(BaseClientMethods):
                        of the shapefiles. If not provided, EPSG:4326 (WGS84) is assumed for all files.
                        All geometries will be transformed to EPSG:4326 before being added to Kili.
             label_type: Can be one of `AUTOSAVE`, `DEFAULT`, `PREDICTION`, `REVIEW` or `INFERENCE`.
+                A honeypot is created with `create_honeypot`.
             step_name: Name of the step to which the labels belong.
                 The label_type must match accordingly. Exclusive with `step_id`.
             step_id: Id of the step to which the labels belong.
@@ -1759,6 +1762,7 @@ class LabelClientMethods(BaseClientMethods):
                 to this category. Must have the same length as `geojson_file_paths`.
                 Each category must exist in the corresponding job's ontology.
             label_type: Can be one of `AUTOSAVE`, `DEFAULT`, `PREDICTION`, `REVIEW` or `INFERENCE`.
+                A honeypot is created with `create_honeypot`.
             step_name: Name of the step to which the labels belong.
                 The label_type must match accordingly. Exclusive with `step_id`.
             step_id: Id of the step to which the labels belong.

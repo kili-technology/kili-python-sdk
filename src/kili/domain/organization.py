@@ -91,4 +91,3 @@ class OrganizationToUpdateInput:
     """Organization to update use case input."""
 
     name: Optional[str] = None
-    license: Optional[dict] = None

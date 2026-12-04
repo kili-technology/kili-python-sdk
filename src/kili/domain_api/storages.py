@@ -22,7 +22,7 @@ class IntegrationFilter(TypedDict, total=False):
         name: Filter by integration name.
         platform: Filter by platform type (AWS, Azure, GCP, CustomS3).
         status: Filter by connection status (CONNECTED, DISCONNECTED, CHECKING).
-        organization_id: Filter by organization ID.
+        organization_id: Deprecated and ignored: the API lists your organization's integrations only.
     """
 
     integration_id: Optional[str]
@@ -1092,7 +1092,7 @@ class ConnectionsNamespace:
         self,
         fields: ListOrTuple[str] = (
             "id",
-            "lastChecked",
+            "lastCheck",
             "numberOfAssets",
             "selectedFolders",
             "projectId",
@@ -1112,7 +1112,7 @@ class ConnectionsNamespace:
             fields: All the fields to request among the possible fields for the connections.
                 Available fields include:
                 - id: Connection identifier
-                - lastChecked: Timestamp of last synchronization check
+                - lastCheck: Timestamp of last synchronization check
                 - numberOfAssets: Number of assets in the connection
                 - selectedFolders: List of folders selected for synchronization
                 - projectId: Associated project identifier
@@ -1121,7 +1121,7 @@ class ConnectionsNamespace:
             skip: Number of connections to skip (ordered by creation date).
             disable_tqdm: If True, the progress bar will be disabled.
             filter: Optional filters for connections. See ConnectionFilter for available fields:
-                connection_id, cloud_storage_integration_id, project_id.
+                connection_id, integration_id, project_id.
 
         Returns:
             A list of cloud storage connections matching the criteria.
@@ -1139,20 +1139,20 @@ class ConnectionsNamespace:
 
             >>> # List connections for a cloud storage integration
             >>> connections = kili.storages.connections.list(
-            ...     filter={"cloud_storage_integration_id": "integration_456"}
+            ...     filter={"integration_id": "integration_456"}
             ... )
 
             >>> # List with custom fields
             >>> connections = kili.storages.connections.list(
             ...     filter={"project_id": "project_123"},
-            ...     fields=["id", "numberOfAssets", "lastChecked"]
+            ...     fields=["id", "numberOfAssets", "lastCheck"]
             ... )
         """
         filter_dict = filter or {}
 
         return self._client.cloud_storage_connections(
             cloud_storage_connection_id=filter_dict.get("connection_id"),
-            cloud_storage_integration_id=filter_dict.get("cloud_storage_integration_id"),
+            cloud_storage_integration_id=filter_dict.get("integration_id"),
             project_id=filter_dict.get("project_id"),
             fields=fields,
             first=first,
@@ -1166,7 +1166,7 @@ class ConnectionsNamespace:
         self,
         fields: ListOrTuple[str] = (
             "id",
-            "lastChecked",
+            "lastCheck",
             "numberOfAssets",
             "selectedFolders",
             "projectId",
@@ -1186,7 +1186,7 @@ class ConnectionsNamespace:
             fields: All the fields to request among the possible fields for the connections.
                 Available fields include:
                 - id: Connection identifier
-                - lastChecked: Timestamp of last synchronization check
+                - lastCheck: Timestamp of last synchronization check
                 - numberOfAssets: Number of assets in the connection
                 - selectedFolders: List of folders selected for synchronization
                 - projectId: Associated project identifier
@@ -1195,7 +1195,7 @@ class ConnectionsNamespace:
             skip: Number of connections to skip (ordered by creation date).
             disable_tqdm: If True, the progress bar will be disabled.
             filter: Optional filters for connections. See ConnectionFilter for available fields:
-                connection_id, cloud_storage_integration_id, project_id.
+                connection_id, integration_id, project_id.
 
         Returns:
             A generator yielding cloud storage connections matching the criteria.
@@ -1211,7 +1211,7 @@ class ConnectionsNamespace:
 
         return self._client.cloud_storage_connections(
             cloud_storage_connection_id=filter_dict.get("connection_id"),
-            cloud_storage_integration_id=filter_dict.get("cloud_storage_integration_id"),
+            cloud_storage_integration_id=filter_dict.get("integration_id"),
             project_id=filter_dict.get("project_id"),
             fields=fields,
             first=first,

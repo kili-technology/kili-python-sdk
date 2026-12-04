@@ -217,14 +217,15 @@ class LlmClientMethods:
                 - `type`: Type of the model, one of:
                     - `"AZURE_OPEN_AI"`
                     - `"OPEN_AI_SDK"`
+                    - `"COHERE"`
                 - `credentials`: Credentials required for the model, depending on the type:
                     - For `"AZURE_OPEN_AI"` type:
                         - `api_key`: The API key for Azure OpenAI.
                         - `deployment_id`: The deployment ID within Azure.
                         - `endpoint`: The endpoint URL of the Azure OpenAI service.
-                    - For `"OPEN_AI_SDK"` type:
-                        - `api_key`: The API key for OpenAI SDK.
-                        - `endpoint`: The endpoint URL of the OpenAI SDK service.
+                    - For `"OPEN_AI_SDK"` and `"COHERE"` types:
+                        - `api_key`: The API key of the service.
+                        - `endpoint`: The endpoint URL of the service.
 
         Returns:
             A dictionary containing the created model's details.
@@ -246,7 +247,7 @@ class LlmClientMethods:
 
         if model_type == ModelType.AZURE_OPEN_AI:
             credentials = AzureOpenAICredentials(**credentials_data)
-        elif model_type == ModelType.OPEN_AI_SDK:
+        elif model_type in (ModelType.OPEN_AI_SDK, ModelType.COHERE):
             credentials = OpenAISDKCredentials(**credentials_data)
         else:
             raise ValueError(f"Unsupported model type: {model['type']}")
@@ -310,9 +311,9 @@ class LlmClientMethods:
                         - `api_key`: The API key for Azure OpenAI.
                         - `deployment_id`: The deployment ID within Azure.
                         - `endpoint`: The endpoint URL of the Azure OpenAI service.
-                    - For `"OPEN_AI_SDK"` type:
-                        - `api_key`: The API key for OpenAI SDK.
-                        - `endpoint`: The endpoint URL of the OpenAI SDK service.
+                    - For `"OPEN_AI_SDK"` and `"COHERE"` types:
+                        - `api_key`: The API key of the service.
+                        - `endpoint`: The endpoint URL of the service.
 
         Returns:
             A dictionary containing the updated model's details.
@@ -337,7 +338,7 @@ class LlmClientMethods:
 
             if model_type == ModelType.AZURE_OPEN_AI:
                 credentials = AzureOpenAICredentials(**credentials_data)
-            elif model_type == ModelType.OPEN_AI_SDK:
+            elif model_type in (ModelType.OPEN_AI_SDK, ModelType.COHERE):
                 credentials = OpenAISDKCredentials(**credentials_data)
             else:
                 raise ValueError(f"Unsupported model type: {model_type}")

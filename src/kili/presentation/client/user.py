@@ -146,7 +146,7 @@ class UserClientMethods(BaseClientMethods):
         Args:
             email: Email of the new user, used as user's unique identifier.
             password: On the first sign in, he will use this password and be able to change it.
-            organization_role: One of "ADMIN", "USER".
+            organization_role: One of "ADMIN", "PROJECT_CREATOR", "USER".
             firstname: First name of the new user.
             lastname: Last name of the new user.
 
@@ -211,7 +211,7 @@ class UserClientMethods(BaseClientMethods):
             lastname: Change the last name of the user.
             organization_id: Change the organization the user is related to.
             organization_role: Change the role of the user.
-                One of "ADMIN", "TEAM_MANAGER", "REVIEWER", "LABELER".
+                One of "ADMIN", "PROJECT_CREATOR", "USER".
             activated: In case we want to deactivate a user, but keep it.
 
         Returns:

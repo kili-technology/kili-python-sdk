@@ -1,7 +1,6 @@
 """Project domain."""
 
 from dataclasses import dataclass
-from enum import Enum
 from typing import TYPE_CHECKING, Literal, NewType, Optional, TypedDict
 
 from typing_extensions import Required
@@ -69,18 +68,6 @@ class WorkflowStepUpdate(TypedDict, total=False):
     # With no `id`, the step is found by `name`, which is unique per group only: the group name
     # says which group's step it is when several groups use that name.
     group_name: Optional[str]
-
-
-class InputTypeEnum(str, Enum):
-    """Input type enum."""
-
-    IMAGE = "IMAGE"
-    PDF = "PDF"
-    TEXT = "TEXT"
-    VIDEO = "VIDEO"
-    LLM_RLHF = "LLM_RLHF"
-    LLM_INSTR_FOLLOWING = "LLM_INSTR_FOLLOWING"
-    LLM_STATIC = "LLM_STATIC"
 
 
 ComplianceTag = Literal["PHI", "PII"]
