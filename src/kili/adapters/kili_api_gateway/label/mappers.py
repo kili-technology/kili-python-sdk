@@ -52,6 +52,11 @@ def append_label_data_mapper(data: AppendLabelData) -> dict:
         "modelName": data.model_name,
         "referencedLabelId": data.referenced_label_id,
         "secondsToLabel": data.seconds_to_label,
+        **(
+            {"annotationChanges": {"creates": data.annotations}}
+            if data.annotations is not None
+            else {}
+        ),
     }
 
 

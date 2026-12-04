@@ -1,6 +1,6 @@
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.5.0
+    rev: v6.0.0
     hooks:
       - id: end-of-file-fixer
       - id: trailing-whitespace
@@ -19,14 +19,13 @@ repos:
         args: [--py38-plus]
 
   - repo: https://github.com/srstevenson/nb-clean
-    rev: 3.2.0
+    rev: v6.0.0
     hooks:
       - id: nb-clean
         args:
           - --preserve-cell-outputs
-          - --preserve-cell-metadata
+          - --preserve-cell-metadata-field
           - tags
-          - --
 
   - repo: local
     hooks:

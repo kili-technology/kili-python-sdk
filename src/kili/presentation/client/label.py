@@ -1106,6 +1106,11 @@ class LabelClientMethods(BaseClientMethods):
         Args:
             asset_id_array: list of asset internal ids to append labels on.
             json_response_array: list of labels to append.
+                On an LLM static project, a label takes the shape `kili.llm.export` returns:
+                `{"completion": {job: {chat item externalId: answer}}, "round": {job: {round
+                index: answer}}, "conversation": {job: answer}}`, each answer a classification's
+                `{"categories": [...]}` or a transcription's `{"text": "..."}`; a comparison
+                answer is not taken. A label in any other shape creates an empty label there.
             author_id_array: list of the author id of the labels.
             seconds_to_label_array: list of times taken to produce the label, in seconds.
             model_name: Name of the model that generated the labels.
@@ -1512,22 +1517,29 @@ class LabelClientMethods(BaseClientMethods):
                 - `"latest_from_last_step"`: Export the latest label from each annotator for the last step.
                 - `"latest_from_all_steps"`: Export the latest label from each annotator for all steps.
                 - `"normal"`: Export all labels.
-            bbox_as: How the YOLO v5, v7 and v8 formats write the bounding boxes:
+            bbox_as: How the YOLO format writes the bounding boxes:
                 - `"box"`: the upright box around each, for the Detect task.
                 - `"obb"`: their four corners, for the OBB task: a rotated box keeps its angle.
                 - `"polygon"`: their four corners, in the Segment task, beside the polygons and
                     semantic segmentations.
 
+        Raises:
+            ValueError: `step_id_in` and `step_name_in` both given in `asset_filter_kwargs`.
+            JsonResponseDownloadError: A label's jsonResponse could not be downloaded from the
+                storage, even after retries. Running the call again downloads it with a new link.
+
         !!! Info
             The supported formats are:
 
-            - Yolo V5, V7, V8 for object detection: a dataset per Ultralytics task the project's
-                jobs give: the bounding boxes' task, Detect, OBB or Segment by `bbox_as`, and
-                Segment (polygons and semantic segmentations). Split by job, each job's folder
-                holds its own task; merged, a project with two gets a folder per task, `detect/`
-                or `obb/`, and `segment/`. Points, lines, pose and classification are not
-                exported.
-            - Yolo V4 for object detection: Detect only (bounding boxes).
+            - `"yolo"` for object detection, the YOLO format the Kili app exports: a dataset per
+                Ultralytics task the project's jobs give: the bounding boxes' task, Detect, OBB or
+                Segment by `bbox_as`, and Segment (polygons and semantic segmentations). Split by
+                job, each job's folder holds its own task; merged, a project with two gets a folder
+                per task, `detect/` or `obb/`, and `segment/`. Points, lines, pose and
+                classification are not exported.
+            - `"yolo_v4"`, `"yolo_v5"`, `"yolo_v7"` and `"yolo_v8"` are deprecated: use `"yolo"`.
+                They still work, each as before (`"yolo_v7"` and `"yolo_v8"` write the files of
+                `"yolo"`, `"yolo_v4"` Detect only), with a `DeprecationWarning`.
             - Kili (a.k.a raw) for all tasks.
             - COCO for object detection tasks (bounding box, polygon and semantic segmentation).
             - Pascal VOC for object detection tasks (bounding box only: polygons and semantic
@@ -1540,7 +1552,7 @@ class LabelClientMethods(BaseClientMethods):
 
         !!! Example
             ```python
-            kili.export_labels("your_project_id", "export.zip", "yolo_v4")
+            kili.export_labels("your_project_id", "export.zip", "yolo")
             ```
 
         !!! Example
