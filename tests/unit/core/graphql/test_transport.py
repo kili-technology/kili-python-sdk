@@ -1,8 +1,9 @@
 import gzip
+from datetime import datetime
 
 import pytest
 import pytest_mock
-from gql import gql
+from gql import GraphQLRequest, gql
 from requests import PreparedRequest, Request, Response
 from requests.adapters import HTTPAdapter
 from requests.exceptions import ConnectTimeout, ReadTimeout
@@ -214,6 +215,19 @@ def test_execute_raises_a_wrapped_error_that_is_not_one_of_requests_unwrapped_to
         transport.execute(gql("query { projects { id } }"))
 
     assert raised.value is error
+
+
+def test_execute_raises_the_type_error_of_a_variable_json_cannot_encode():
+    # requests lets this TypeError out of session.request, where gql 4 wraps it
+    transport = KiliRequestsHTTPTransport(url="https://kili/graphql")
+    transport.connect()
+    request = GraphQLRequest(
+        "query ($where: ProjectWhere!) { projects(where: $where) { id } }",
+        variable_values={"where": {"createdAt": datetime(2026, 12, 4)}},
+    )
+
+    with pytest.raises(TypeError, match="datetime is not JSON serializable"):
+        transport.execute(request)
 
 
 @pytest.mark.parametrize(
