@@ -398,6 +398,19 @@ def test_the_yolo_exports_pass_how_to_write_the_bounding_boxes(
     assert mock_client.export_labels.call_args.kwargs["bbox_as"] == "obb"
 
 
+@pytest.mark.parametrize("method", ["kili", "coco", "yolo", "pascal_voc", "geojson"])
+def test_the_exports_pass_the_ontology_versions_to_export(
+    export_namespace, mock_client, mock_gateway, method
+):
+    mock_gateway.get_project.return_value = {"id": "test-project", "workflowVersion": "V2"}
+
+    getattr(export_namespace, method)(
+        project_id="test-project", output_path="/tmp/export.zip", ontology_version="current"
+    )
+
+    assert mock_client.export_labels.call_args.kwargs["ontology_version"] == "current"
+
+
 @pytest.mark.parametrize("method", ["yolo_v4", "yolo_v5", "yolo_v7", "yolo_v8"])
 def test_the_versioned_yolo_exports_are_deprecated_for_yolo_the_service_warning_once(
     export_namespace, mock_client, mock_gateway, method
