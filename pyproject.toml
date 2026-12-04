@@ -124,7 +124,7 @@ image-utils = ["opencv-python >=4.0.0, <5.1.0"]
 pandas = ["pandas >= 1.0.0, < 3.0.0"]
 
 video = [
-  "kili-formats[video] == 1.8.0"
+  "kili-formats[video] ==1.9.0"
 ]
 yolo = [
   "pyyaml >= 6.0, < 7.0"
