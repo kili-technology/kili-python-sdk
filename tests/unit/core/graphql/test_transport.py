@@ -3,7 +3,6 @@ import gzip
 import pytest
 import pytest_mock
 from gql import gql
-from gql.transport.exceptions import TransportConnectionFailed
 from requests import PreparedRequest, Request, Response
 from requests.adapters import HTTPAdapter
 from requests.exceptions import ConnectTimeout, ReadTimeout
@@ -203,15 +202,18 @@ def test_execute_raises_the_error_of_requests_that_gql_wraps(
     assert raised.value is error
 
 
-def test_execute_keeps_a_wrapped_error_that_is_not_one_of_requests(
+def test_execute_raises_a_wrapped_error_that_is_not_one_of_requests_unwrapped_too(
     mocker: pytest_mock.MockerFixture,
 ):
-    mocker.patch.object(HTTPAdapter, "send", side_effect=RuntimeError("boom"))
+    error = RuntimeError("boom")
+    mocker.patch.object(HTTPAdapter, "send", side_effect=error)
     transport = KiliRequestsHTTPTransport(url="https://kili/graphql")
     transport.connect()
 
-    with pytest.raises(TransportConnectionFailed):
+    with pytest.raises(RuntimeError) as raised:
         transport.execute(gql("query { projects { id } }"))
+
+    assert raised.value is error
 
 
 @pytest.mark.parametrize(
