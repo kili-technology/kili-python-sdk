@@ -16,7 +16,6 @@ from kili_formats.layout import (
     VIDEO_METADATA_FILE,
     OntologyVersions,
     asset_label_files,
-    keep_labels_of_version,
     one_asset_per_label,
     ontology_files,
     readme,
@@ -198,17 +197,6 @@ class AbstractExporter(ABC):  # pylint: disable=too-many-instance-attributes
             raise
         return number
 
-    def _keep_ontology_versions(self, assets: list[dict]) -> list[dict]:
-        # The assets with a label made with the current version, their other labels left out,
-        # when the export is asked for the current version only.
-        if self.ontology_version != "current":
-            return assets
-        return [
-            asset
-            for asset in assets
-            if keep_labels_of_version(asset, self.current_ontology_version)  # type: ignore
-        ]
-
     def _count_ontology_versions(
         self, assets: list[dict], job_ids: Optional[Sequence[str]] = None
     ) -> list[dict]:
@@ -333,11 +321,12 @@ class AbstractExporter(ABC):  # pylint: disable=too-many-instance-attributes
                 local_media_dir=str(self.images_folder),
                 asset_filter_kwargs=self.asset_filter_kwargs,
                 additional_fields=additional_fields,
+                ontology_version=(
+                    self.current_ontology_version if self.ontology_version == "current" else None
+                ),
             )
 
             self._check_geotiff_export_compatibility(assets)
-            if self.current_ontology_version is not None:
-                assets = self._keep_ontology_versions(assets)
 
             if self.output_file is None:
                 return self.process(assets)

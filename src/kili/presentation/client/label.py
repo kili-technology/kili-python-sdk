@@ -1522,8 +1522,8 @@ class LabelClientMethods(BaseClientMethods):
             ontology_version: With ontology versioning on for the project, `"all"` exports the
                 labels of every ontology version and `"current"` those of the project's current
                 one, with, in `ontologies/`, the ontology of each version used and a manifest of
-                the labels written: for `"normal"` on a multi-step project, each step's latest
-                labels, where an export from the app also holds those replaced on their step.
+                the labels written: for `"normal"`, each step's latest labels, or each labeler's on
+                a legacy workflow project, where an export from the app also holds those replaced.
 
         Raises:
             ValueError: `step_id_in` and `step_name_in` both given in `asset_filter_kwargs`.

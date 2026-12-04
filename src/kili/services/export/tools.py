@@ -1,7 +1,10 @@
 """Set of common functions used by different export formats."""
 
 import warnings
+from collections.abc import Iterable
 from typing import Optional
+
+from kili_formats.layout import keep_labels_of_version
 
 from kili.adapters.http_client import HttpClient
 from kili.adapters.kili_api_gateway.helpers.queries import QueryOptions
@@ -100,6 +103,15 @@ def attach_name_to_assets_labels_author(assets: list[dict], export_type: ExportT
             label["author"]["name"] = f"{firstname} {lastname}"
 
 
+def _made_with_ontology_version(
+    assets: Iterable[dict], ontology_version: Optional[int]
+) -> Iterable[dict]:
+    """The assets with a label made with this ontology version, their other labels left out."""
+    if ontology_version is None:
+        return assets
+    return (asset for asset in assets if keep_labels_of_version(asset, ontology_version))
+
+
 THRESHOLD_WARN_MANY_ASSETS = 1000
 
 
@@ -115,6 +127,7 @@ def fetch_assets(
     local_media_dir: Optional[str],
     asset_filter_kwargs: Optional[dict[str, object]],
     additional_fields: Optional[list[str]] = None,
+    ontology_version: Optional[int] = None,
 ) -> list[dict]:
     """Fetches assets.
 
@@ -133,6 +146,8 @@ def fetch_assets(
         local_media_dir: Directory where the media are downloaded if `download_media` is True.
         asset_filter_kwargs: Optional dictionary of arguments to filter the assets to export.
         additional_fields: Optional extra asset fields to fetch on top of the format defaults.
+        ontology_version: Keep the labels made with this ontology version only, and the assets
+            that hold one: the media of the others are not downloaded.
 
     Returns:
         List of fetched assets.
@@ -283,6 +298,8 @@ def fetch_assets(
                 }
                 for asset in assets_gen
             )
+
+    assets_gen = _made_with_ontology_version(assets_gen, ontology_version)
 
     with warnings.catch_warnings():
         if export_type == "latest":

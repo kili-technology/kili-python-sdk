@@ -8,6 +8,7 @@ import pytest
 import pytest_mock
 
 from kili.exceptions import GraphQLError
+from kili.presentation.client.label import LabelClientMethods
 from kili.services.export import AbstractExporter, export_labels
 from kili.services.export.exceptions import NotCompatibleOptions
 from tests.fakes.fake_kili import FakeKili, mocked_kili_api_gateway_get_project
@@ -50,6 +51,7 @@ def _assets(_filters, fields, _options):
                 "id": external_id,
                 "jsonContent": "",
                 "jsonMetadata": {},
+                "resolution": {"height": 100, "width": 100},
                 labels_field: label if labels_field == "latestLabel" else [label],
             }
         )
@@ -106,7 +108,7 @@ def _export(kili, folder: Path, **options) -> Path:
         output_file=str(archive),
         disable_tqdm=True,
         log_level="WARNING",
-        with_assets=False,
+        with_assets=options.pop("with_assets", False),
         annotation_modifier=None,
         asset_filter_kwargs=None,
         normalized_coordinates=None,
@@ -196,21 +198,70 @@ def test_an_export_without_ontology_versioning_is_written_as_before(kili, tmp_pa
     kili.kili_api_gateway.list_ontology_version_snapshots.assert_not_called()
 
 
-def test_another_format_gets_the_ontologies_beside_its_files(kili, tmp_path):
+def _yolo_assets(extracted: Path) -> list:
+    return sorted(path.stem for path in extracted.rglob("labels/*.txt"))
+
+
+def _coco_assets(extracted: Path) -> list:
+    labels = json.loads(next(extracted.rglob("labels.json")).read_text())
+    return sorted(Path(image["file_name"]).stem for image in labels["images"])
+
+
+@pytest.mark.parametrize(
+    ("label_format", "assets_written"), [("yolo", _yolo_assets), ("coco", _coco_assets)]
+)
+def test_another_format_gets_the_ontologies_beside_its_files(
+    kili, tmp_path, label_format, assets_written
+):
     # Given
     _on_version(kili, 2)
 
     # When
     extracted = _export(
-        kili, tmp_path, label_format="yolo", ontology_version="current", single_file=False
+        kili, tmp_path, label_format=label_format, ontology_version="current", single_file=False
     )
 
     # Then
     assert json.loads((extracted / "ontologies/manifest.json").read_text())["versions"] == [
         {"version": 2, "labels": 1, "ontology": "ontologies/ontology_v2.json"}
     ]
-    label_files = sorted(path.name for path in extracted.rglob("labels/*.txt"))
-    assert label_files == ["on-2.txt"]
+    assert assets_written(extracted) == ["on-2"]
+
+
+def test_an_export_of_the_current_version_downloads_the_media_it_exports_only(
+    kili, tmp_path, mocker: pytest_mock.MockerFixture
+):
+    # Given
+    _on_version(kili, 2)
+    downloaded = []
+
+    def download(assets):
+        downloaded.extend(asset["externalId"] for asset in assets)
+        return assets
+
+    mocker.patch(
+        "kili.services.export.tools.get_download_assets_function",
+        side_effect=lambda _gateway, _download, fields, *_: (download, fields),
+    )
+
+    # When
+    _export(kili, tmp_path, ontology_version="current", with_assets=True)
+
+    # Then
+    assert downloaded == ["on-2"]
+
+
+def test_the_client_passes_the_ontology_versions_to_export(mocker: pytest_mock.MockerFixture):
+    # Given
+    service = mocker.patch("kili.presentation.client.label.export_labels")
+    kili = LabelClientMethods()
+    kili.kili_api_gateway = mocker.MagicMock()
+
+    # When
+    kili.export_labels("project", "export.zip", fmt="kili", ontology_version="current")
+
+    # Then
+    assert service.call_args.kwargs["ontology_version"] == "current"
 
 
 def test_the_current_version_is_refused_without_ontology_versioning(kili, tmp_path):
