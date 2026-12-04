@@ -393,7 +393,7 @@ class LabelsNamespace(DomainNamespace):
             json_response_array: List of labels to append.
             model_name: Name of the model that generated the labels.
                 Only useful when uploading PREDICTION or INFERENCE labels.
-            label_type: Can be one of `AUTOSAVE`, `DEFAULT`, `HONEYPOT`, `PREDICTION`, `REVIEW` or `INFERENCE`.
+            label_type: Can be one of `AUTOSAVE`, `DEFAULT`, `PREDICTION`, `REVIEW` or `INFERENCE`.
             project_id: Identifier of the project.
             external_id: Asset external id to append label on.
             external_id_array: List of asset external ids to append labels on.
@@ -843,7 +843,7 @@ class LabelsNamespace(DomainNamespace):
             job_names: Optional list of job names in the Kili project, one for each GeoJSON file.
             category_name: Category name.
             category_names: Optional list of category names, one for each GeoJSON file.
-            label_type: Can be one of `AUTOSAVE`, `DEFAULT`, `HONEYPOT`, `PREDICTION`, `REVIEW` or `INFERENCE`.
+            label_type: Can be one of `AUTOSAVE`, `DEFAULT`, `PREDICTION`, `REVIEW` or `INFERENCE`.
             step_name: Name of the step to which the labels belong. Exclusive with `step_id`.
             step_id: Id of the step to which the labels belong.
                 Exclusive with `step_name` and `group_name`.
@@ -1009,7 +1009,7 @@ class LabelsNamespace(DomainNamespace):
             from_epsg: EPSG code specifying the coordinate reference system of the shapefile.
             from_epsgs: Optional list of EPSG codes specifying the coordinate reference systems
                        of the shapefiles. If not provided, EPSG:4326 (WGS84) is assumed for all files.
-            label_type: Can be one of `AUTOSAVE`, `DEFAULT`, `HONEYPOT`, `PREDICTION`, `REVIEW` or `INFERENCE`.
+            label_type: Can be one of `AUTOSAVE`, `DEFAULT`, `PREDICTION`, `REVIEW` or `INFERENCE`.
             step_name: Name of the step to which the labels belong. Exclusive with `step_id`.
             step_id: Id of the step to which the labels belong.
                 Exclusive with `step_name` and `group_name`.

@@ -1152,7 +1152,7 @@ class ConnectionsNamespace:
 
         return self._client.cloud_storage_connections(
             cloud_storage_connection_id=filter_dict.get("connection_id"),
-            cloud_storage_integration_id=filter_dict.get("cloud_storage_integration_id"),
+            cloud_storage_integration_id=filter_dict.get("integration_id"),
             project_id=filter_dict.get("project_id"),
             fields=fields,
             first=first,
@@ -1211,7 +1211,7 @@ class ConnectionsNamespace:
 
         return self._client.cloud_storage_connections(
             cloud_storage_connection_id=filter_dict.get("connection_id"),
-            cloud_storage_integration_id=filter_dict.get("cloud_storage_integration_id"),
+            cloud_storage_integration_id=filter_dict.get("integration_id"),
             project_id=filter_dict.get("project_id"),
             fields=fields,
             first=first,

@@ -48,6 +48,15 @@ class TestConnectionsNamespace:
         )
         assert result == [{"id": "conn_123", "projectId": "proj_456"}]
 
+    @pytest.mark.parametrize("method", ["list", "list_as_generator"])
+    def test_list_filters_on_the_integration(self, connections_namespace, mock_client, method):
+        getattr(connections_namespace, method)(filter={"integration_id": "int_456"})
+
+        assert (
+            mock_client.cloud_storage_connections.call_args.kwargs["cloud_storage_integration_id"]
+            == "int_456"
+        )
+
     def test_list_parameter_validation(self, connections_namespace, mock_client):
         """Test that list validates required parameters."""
         # Should raise ValueError when no filtering parameters provided

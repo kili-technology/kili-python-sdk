@@ -43,7 +43,8 @@ from .types import (
     DataConnectionComputeDifferencesKiliAPIGatewayInput,
 )
 
-API_MAX_PAGE_SIZE = 10_000
+# The largest page the oldest supported backend accepts
+API_MAX_PAGE_SIZE = 500
 
 
 class CloudStorageOperationMixin(BaseOperationMixin):

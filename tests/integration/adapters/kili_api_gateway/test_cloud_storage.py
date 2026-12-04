@@ -170,3 +170,4 @@ def test_given_an_api_ignoring_first_and_skip_when_listing_data_connections_then
     # Then
     assert connections == [{"id": "con_2"}]
     graphql_client.execute.assert_called_once()
+    assert graphql_client.execute.call_args.args[1]["first"] <= 500

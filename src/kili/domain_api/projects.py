@@ -35,7 +35,8 @@ class ProjectUserFilter(TypedDict, total=False):
         email: Filter by user email address.
         id: Filter by user ID.
         organization_id: Filter by organization ID.
-        status_in: Filter by user status. Possible values: "ACTIVATED", "ORG_ADMIN".
+        status_in: Filter by user status. Possible values: "ACTIVATED", "ORG_ADMIN", "ORG_SUSPENDED"
+            (on-premise versions older than LTS-2026-1 only).
     """
 
     email: Optional[str]

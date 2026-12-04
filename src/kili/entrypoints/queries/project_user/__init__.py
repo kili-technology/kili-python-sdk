@@ -122,7 +122,8 @@ class QueriesProjectUser(BaseOperationEntrypointMixin):
 
                 - `ORG_ADMIN`: Is an Organization Admin. Is automatically added to projects.
                 - `ACTIVATED`: Has been invited to the project. Is not an Organization Admin
-                - `ORG_SUSPENDED`: Deprecated, no user has this status any more.
+                - `ORG_SUSPENDED`: Has been suspended at the organization level. Can no longer access any projects.
+                    Only on-premise versions older than LTS-2026-1 have this status.
             fields: All the fields to request among the possible fields for the projectUsers.
                 See [the documentation](https://api-docs.kili-technology.com/types/objects/project-user) for all possible fields.
             first: Maximum number of users to return.
@@ -190,7 +191,8 @@ class QueriesProjectUser(BaseOperationEntrypointMixin):
 
                 - `ORG_ADMIN`: Is an Organization Admin. Is automatically added to projects.
                 - `ACTIVATED`: Has been invited to the project. Is not an Organization Admin
-                - `ORG_SUSPENDED`: Deprecated, no user has this status any more.
+                - `ORG_SUSPENDED`: Has been suspended at the organization level. Can no longer access any projects.
+                    Only on-premise versions older than LTS-2026-1 have this status.
 
         Returns:
             The number of project users with the parameters provided
@@ -206,7 +208,7 @@ class QueriesProjectUser(BaseOperationEntrypointMixin):
             return ProjectUserQuery(self.graphql_client, self.http_client).count(where)
 
         count = 0
-        for status in set(status_in) - {"ORG_SUSPENDED"}:
+        for status in set(status_in):
             where = ProjectUserWhere(
                 deleted=False,
                 project_id=project_id,
