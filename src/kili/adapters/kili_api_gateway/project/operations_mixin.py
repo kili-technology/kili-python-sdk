@@ -89,7 +89,7 @@ class ProjectOperationMixin(BaseOperationMixin):
     def list_ontology_version_snapshots(
         self, project_id: ProjectId, numbers: ListOrTuple[int]
     ) -> list[dict]:
-        """Return the ontology each of these versions of the project was created with."""
+        """Return the ontology of each of these versions of the project, as last saved."""
         variables = {"projectId": project_id, "numbers": list(numbers)}
         result = self.graphql_client.execute(GQL_ONTOLOGY_VERSION_SNAPSHOTS, variables)
         return result["data"]
