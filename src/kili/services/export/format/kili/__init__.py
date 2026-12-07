@@ -185,7 +185,7 @@ class KiliExporter(AbstractExporter):
 
     def process_and_save(self, assets: list[dict], output_filename: Path) -> None:
         """Extract formatted annotations from labels and save the json in the buckets."""
-        clean_assets = self._count_ontology_versions(self.preprocess_assets(assets))
+        clean_assets = self.preprocess_assets(assets)
         notes: list[str] = []
         if is_pixel_labeling_project(self.project):
             # Labels were stored in the image's own pixel grid, normalized as for an
@@ -200,6 +200,8 @@ class KiliExporter(AbstractExporter):
                 clean_json_response(clean_assets[i])
         elif self.project["inputType"] in ["IMAGE", "PDF", "VIDEO"]:
             clean_assets, notes = self._convert_coordinates(clean_assets)
+        # Once the assets the conversion leaves out are gone: the manifest counts the labels written
+        clean_assets = self._count_ontology_versions(clean_assets)
         return self._save_assets_export(clean_assets, output_filename, notes)
 
     def _convert_coordinates(self, assets: list[dict]) -> tuple[list[dict], list[str]]:
