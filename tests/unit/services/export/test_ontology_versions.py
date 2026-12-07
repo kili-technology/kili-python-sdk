@@ -439,3 +439,135 @@ def test_a_version_whose_ontology_is_not_found_fails_the_export_saying_which(kil
     # Then
     with pytest.raises(ValueError, match=r"No ontology found for the versions \[1\]"):
         _export(kili, tmp_path)
+
+
+def _with_a_removed_category(kili):
+    """Put the project on version 2, JOB_0 having held OBJECT_Z on version 1.
+
+    An asset holds a box of OBJECT_Z made on version 1, one a box of OBJECT_A made on version 2,
+    and one a box of OBJECT_Z made before versioning.
+    """
+    _on_version(kili, 2)
+    first = {
+        "jobs": {
+            "JOB_0": {
+                "mlTask": "OBJECT_DETECTION",
+                "tools": ["rectangle"],
+                "content": {"categories": {"OBJECT_Z": {"name": "Z"}, "OBJECT_A": {"name": "A"}}},
+            }
+        }
+    }
+    kili.kili_api_gateway.list_ontology_version_snapshots.side_effect = lambda _id, numbers: [
+        {"jsonInterface": json.dumps(first if number == 1 else {"jobs": {}}), "number": number}
+        for number in numbers
+    ]
+    corners = [
+        {"x": 0.1, "y": 0.4},
+        {"x": 0.1, "y": 0.1},
+        {"x": 0.3, "y": 0.1},
+        {"x": 0.3, "y": 0.4},
+    ]
+    boxes = {"on-1": (1, "OBJECT_Z"), "on-2": (2, "OBJECT_A"), "before": (None, "OBJECT_Z")}
+    kili.kili_api_gateway.list_assets.side_effect = lambda *_: [
+        {
+            "content": "https://example.com/image.jpg",
+            "externalId": external_id,
+            "id": external_id,
+            "jsonContent": "",
+            "jsonMetadata": {},
+            "resolution": {"height": 100, "width": 100},
+            "latestLabels": [
+                {
+                    **_label(version),
+                    "jsonResponse": {
+                        "JOB_0": {
+                            "annotations": [
+                                {
+                                    "boundingPoly": [{"normalizedVertices": corners}],
+                                    "categories": [{"name": category}],
+                                    "mid": "box",
+                                    "type": "rectangle",
+                                }
+                            ]
+                        }
+                    },
+                }
+            ],
+        }
+        for external_id, (version, category) in boxes.items()
+    ]
+
+
+def test_a_coco_export_writes_an_annotation_on_a_category_a_later_version_removed(kili, tmp_path):
+    # Given
+    _with_a_removed_category(kili)
+
+    # When
+    current = _export(
+        kili,
+        tmp_path / "current",
+        label_format="coco",
+        single_file=False,
+        ontology_version="current",
+    )
+    extracted = _export(kili, tmp_path / "all", label_format="coco", single_file=False)
+
+    # Then: OBJECT_Z is a category after every current one, which keep their ids, and the
+    # annotations made with it carry it; a label made before versioning is read with version 1
+    labels = json.loads(next(extracted.rglob("labels.json")).read_text())
+    categories = [(category["id"], category["name"]) for category in labels["categories"]]
+    current_labels = json.loads(next(current.rglob("labels.json")).read_text())
+    assert categories == [
+        *((category["id"], category["name"]) for category in current_labels["categories"]),
+        (len(current_labels["categories"]), "JOB_0/OBJECT_Z"),
+    ]
+    ids = {name: category_id for category_id, name in categories}
+    images = {image["id"]: Path(image["file_name"]).stem for image in labels["images"]}
+    assert {
+        images[annotation["image_id"]]: annotation["category_id"]
+        for annotation in labels["annotations"]
+    } == {
+        "on-1": ids["JOB_0/OBJECT_Z"],
+        "on-2": ids["JOB_0/OBJECT_A"],
+        "before": ids["JOB_0/OBJECT_Z"],
+    }
+
+
+def test_a_yolo_export_writes_a_shape_of_a_category_a_later_version_removed(kili, tmp_path):
+    # Given
+    _with_a_removed_category(kili)
+
+    # When
+    current = _export(
+        kili,
+        tmp_path / "current",
+        label_format="yolo",
+        single_file=False,
+        ontology_version="current",
+    )
+    extracted = _export(kili, tmp_path / "all", label_format="yolo", single_file=False)
+
+    # Then: OBJECT_Z is a class after every current one, and the label files made with it hold it
+    names = next(extracted.rglob("data.yaml")).read_text().splitlines()[-1]
+    current_names = next(current.rglob("data.yaml")).read_text().splitlines()[-1]
+    assert names == current_names[:-1] + ', "JOB_0/OBJECT_Z"]'
+    classes = json.loads(names.removeprefix("names: "))
+    assert {
+        path.stem: [classes[int(line.split()[0])] for line in path.read_text().splitlines()]
+        for path in extracted.rglob("labels/*.txt")
+    } == {"on-1": ["JOB_0/OBJECT_Z"], "on-2": ["JOB_0/OBJECT_A"], "before": ["JOB_0/OBJECT_Z"]}
+
+
+@pytest.mark.parametrize("label_format", ["coco", "yolo"])
+def test_the_ontologies_are_fetched_once_for_the_categories_and_the_files(
+    kili, tmp_path, label_format
+):
+    # Given
+    _with_a_removed_category(kili)
+
+    # When
+    _export(kili, tmp_path, label_format=label_format, single_file=False)
+
+    # Then: after the call that checks Kili exports the versions, one call for the versions read
+    calls = kili.kili_api_gateway.list_ontology_version_snapshots.call_args_list
+    assert [call.args[1] for call in calls] == [[], [1, 2]]

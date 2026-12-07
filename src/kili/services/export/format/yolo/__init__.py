@@ -1,8 +1,11 @@
 """Common code for the yolo exporter, laid out by kili-formats as the app's export lays it out."""
 
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Optional
 
 from kili_formats.layout import (
+    YoloFolder,
     asset_label_files,
     exported_jobs,
     yolo_class_file,
@@ -35,11 +38,19 @@ class YoloExporter(AbstractExporter):
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
-        self.folders = yolo_folders(
+        self.folders = self._yolo_folders()
+
+    def _yolo_folders(
+        self, older_interfaces: Sequence[Optional[dict]] = ()
+    ) -> dict[str, YoloFolder]:
+        # The folders of the export, their classes those of the project's ontology, then the
+        # categories the older versions its labels were made with held (`older_interfaces`).
+        return yolo_folders(
             self.project["jsonInterface"],
             self.label_format,  # pyright: ignore[reportArgumentType]
             split=self.split_option != "merged",
             bounding_boxes=self.bbox_as,
+            older_interfaces=older_interfaces,
         )
 
     def _check_arguments_compatibility(self) -> None:
@@ -93,6 +104,7 @@ class YoloExporter(AbstractExporter):
             }
         )
         assets = self._count_ontology_versions(self.preprocess_assets(assets), job_ids)
+        self.folders = self._yolo_folders(self._older_ontologies())
 
         for path, folder in self.folders.items():
             class_file, content = yolo_class_file(
