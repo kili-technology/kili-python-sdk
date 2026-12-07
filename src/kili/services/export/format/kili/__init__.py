@@ -19,6 +19,13 @@ from kili.services.export.format.pixel_labeling import (
 from kili.services.export.format.pixel_labeling import is_pixel_labeling_project
 from kili.use_cases.label import LabelUseCases
 
+# Why an asset whose labels the converter could not read is left out, and what the user can do,
+# worded as Kili's own export words it
+NOT_CONVERTED = (
+    "as Kili could not convert their labels to this format",
+    "Contact Kili support with the name of this project and these assets.",
+)
+
 
 class KiliExporter(AbstractExporter):
     """Common code for Kili exporters."""
@@ -199,9 +206,10 @@ class KiliExporter(AbstractExporter):
         """The assets, their labels in pixel coordinates beside the normalized ones, or in the
         normalized ones alone with `normalized_coordinates=True`, which need no asset size.
 
-        In pixel coordinates, an asset without the size its labels need (a PDF's page sizes, an
-        image's or a video's resolution) is left out, with a warning: the README's notes, returned
-        with the assets, list it and say what to do.
+        An asset whose conversion raises is left out, with a warning, as Kili's own export does: in
+        pixel coordinates, one without the size its labels need (a PDF's page sizes, an image's or
+        a video's resolution), or any asset whose labels the converter cannot read. The README's
+        notes, returned with the assets, list it and say what to do.
         """
         normalized_only = self.normalized_coordinates is True
         converted = []
@@ -210,11 +218,16 @@ class KiliExporter(AbstractExporter):
         for asset in assets:
             try:
                 convert_to_pixel_coords(asset, self.project, normalized_coordinates=normalized_only)
-            except MissingAssetSizeError as error:
+            except Exception as error:  # pylint: disable=broad-exception-caught
                 self.logger.warning(
                     "Asset %s left out of the export: %s", asset["externalId"], error
                 )
-                left_out.setdefault(size_not_stored(error), []).append(asset["externalId"])
+                reason = (
+                    size_not_stored(error)
+                    if isinstance(error, MissingAssetSizeError)
+                    else NOT_CONVERTED
+                )
+                left_out.setdefault(reason, []).append(asset["externalId"])
                 left_out_media |= self._downloaded_media(asset)
                 continue
             clean_json_response(asset)
