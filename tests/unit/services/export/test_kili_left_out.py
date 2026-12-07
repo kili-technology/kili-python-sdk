@@ -36,6 +36,10 @@ RESOLUTION_NOTE = (
     "Left out, with no stored resolution (1 asset). An asset's resolution is stored when it is"
     " first opened in Kili: open these assets, then export again.\n- unsized\n"
 )
+NOT_CONVERTED_NOTE = (
+    "Left out, as Kili could not convert their labels to this format (1 asset). Contact Kili"
+    " support with the name of this project and these assets.\n- unreadable\n"
+)
 
 
 def _rectangle(x_0: float, y_0: float, x_1: float, y_1: float) -> list[dict]:
@@ -246,6 +250,26 @@ def test_kili_export_in_normalized_coordinates_needs_no_resolution(
 
     assert sorted(labels) == ["sized", "unsized"]
     assert not _vertices_keys(labels)
+
+
+def test_kili_export_leaves_out_an_asset_whose_labels_it_cannot_read(
+    mocker: pytest_mock.MockerFixture,
+    kili: LabelClientMethods,
+    caplog: pytest.LogCaptureFixture,
+):
+    """Any conversion error leaves its asset out, as Kili's own export does, not the export."""
+    unreadable = _image_asset("unreadable", {"width": 1000, "height": 500})
+    box = unreadable["latestLabel"]["jsonResponse"]["BOX_JOB"]["annotations"][0]
+    box["boundingPoly"][0]["normalizedVertices"][0] = {"x": 0.1}
+    assets = [_image_asset("sized", {"width": 1000, "height": 500}), unreadable]
+
+    with caplog.at_level(logging.WARNING, logger="kili.services.export"):
+        labels, readme = _export(mocker, kili, "IMAGE", assets)
+
+    assert list(labels) == ["sized"]
+    assert NOT_CONVERTED_NOTE in readme
+    warnings = [record.getMessage() for record in caplog.records]
+    assert any(m.startswith("Asset unreadable left out of the export: ") for m in warnings)
 
 
 def _image_exporter(mocker: pytest_mock.MockerFixture, folder: Path) -> KiliExporter:
