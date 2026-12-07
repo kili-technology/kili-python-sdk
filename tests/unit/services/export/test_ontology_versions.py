@@ -339,6 +339,38 @@ def test_a_sent_back_label_left_out_is_not_counted_and_its_version_has_no_file(k
     assert [version["version"] for version in manifest["versions"]] == [2]
 
 
+def test_a_kili_export_does_not_count_the_labels_of_an_asset_it_leaves_out(kili, tmp_path):
+    # Given: the asset labeled on version 1 holds a box but no resolution, which its pixels need
+    _on_version(kili, 2)
+    corners = [{"x": 0.1, "y": 0.1}, {"x": 0.3, "y": 0.1}, {"x": 0.3, "y": 0.4}]
+    box = {
+        "boundingPoly": [{"normalizedVertices": corners}],
+        "categories": [{"name": "OBJECT_A"}],
+        "mid": "box",
+        "type": "rectangle",
+    }
+
+    def assets(*args):
+        listed = _assets(*args)
+        for asset in listed:
+            if asset["externalId"] == "on-1":
+                del asset["resolution"]
+                asset["latestLabel"]["jsonResponse"] = {"JOB_0": {"annotations": [box]}}
+        return listed
+
+    kili.kili_api_gateway.list_assets.side_effect = assets
+
+    # When
+    extracted = _export(kili, tmp_path, export_type="latest")
+
+    # Then
+    assert _versions(extracted) == {"on-2": [2], "before": [None]}
+    manifest = json.loads((extracted / "ontologies/manifest.json").read_text())
+    assert [version["version"] for version in manifest["versions"]] == [2]
+    ontologies = sorted(path.name for path in (extracted / "ontologies").iterdir())
+    assert ontologies == ["manifest.json", "ontology_v2.json"]
+
+
 @pytest.mark.parametrize(
     "export_type, written, counted",
     [

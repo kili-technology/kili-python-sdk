@@ -170,6 +170,7 @@ class ExportNamespace(DomainNamespace):
         single_file: Optional[bool] = False,
         export_type: Optional[ExportType] = None,
         ontology_version: OntologyVersionFilter = "all",
+        normalized_coordinates: Optional[bool] = None,
     ):
         """Export project labels in Kili native format.
 
@@ -207,6 +208,10 @@ class ExportNamespace(DomainNamespace):
                 one, with, in `ontologies/`, the ontology of each version used and a manifest of
                 the labels written: for `"normal"`, each step's latest labels, or each labeler's on
                 a legacy workflow project, where an export from the app also holds those replaced.
+            normalized_coordinates: If True, the `(x, y)` vertices keep their normalized
+                coordinates alone. Otherwise pixel ones are added, which need the asset's size:
+                an `IMAGE`, `VIDEO` or `PDF` asset without it is left out, listed in the README.
+                A `GEOSPATIAL` project gets them only where labeled in image pixel coordinates.
 
         Returns:
             Export information or None if export failed.
@@ -219,7 +224,7 @@ class ExportNamespace(DomainNamespace):
             filter=filter,
             include_sent_back_labels=include_sent_back_labels,
             label_type_in=label_type_in,
-            normalized_coordinates=True,
+            normalized_coordinates=normalized_coordinates,
             fmt="kili",
             single_file=bool(single_file),
             export_type=export_type,
@@ -937,13 +942,8 @@ class ExportNamespace(DomainNamespace):
                 COCO image, and the Kili annotation, and should return an updated COCO annotation.
             filter: Optional dictionary to filter assets whose labels are exported.
                 See `ExportAssetFilter` for available filter options.
-            normalized_coordinates: This parameter is only effective on the Kili (a.k.a raw) format.
-                If True, the coordinates of the `(x, y)` vertices are normalized between 0 and 1.
-                If False, the json response will contain additional fields with coordinates in
-                absolute values, that is, in pixels.
-                On a `GEOSPATIAL` project labeled in image pixel coordinates the absolute values
-                are the default, since they are what that mode exists for: `None` and `False` both
-                add them, and only `True` leaves the fractions alone.
+            normalized_coordinates: This parameter is only effective on the Kili (a.k.a raw) format,
+                as `kili()` says.
             label_type_in: Optional list of label type. Exported assets should have a label
                 whose type belongs to that list.
                 By default, only `DEFAULT` and `REVIEW` labels are exported.
