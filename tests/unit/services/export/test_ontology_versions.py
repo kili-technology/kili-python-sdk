@@ -441,12 +441,17 @@ def test_a_version_whose_ontology_is_not_found_fails_the_export_saying_which(kil
         _export(kili, tmp_path)
 
 
-def _with_a_removed_category(kili):
+_BOXES = {"on-1": (1, "OBJECT_Z"), "on-2": (2, "OBJECT_A"), "before": (None, "OBJECT_Z")}
+
+
+def _with_a_removed_category(kili, boxes=None):
     """Put the project on version 2, JOB_0 having held OBJECT_Z on version 1.
 
-    An asset holds a box of OBJECT_Z made on version 1, one a box of OBJECT_A made on version 2,
-    and one a box of OBJECT_Z made before versioning.
+    `boxes` are its assets, each with the version of its label and the category of its box: by
+    default a box of OBJECT_Z made on version 1, a box of OBJECT_A made on version 2, and a box of
+    OBJECT_Z made before versioning.
     """
+    boxes = _BOXES if boxes is None else boxes
     _on_version(kili, 2)
     first = {
         "jobs": {
@@ -467,7 +472,6 @@ def _with_a_removed_category(kili):
         {"x": 0.3, "y": 0.1},
         {"x": 0.3, "y": 0.4},
     ]
-    boxes = {"on-1": (1, "OBJECT_Z"), "on-2": (2, "OBJECT_A"), "before": (None, "OBJECT_Z")}
     kili.kili_api_gateway.list_assets.side_effect = lambda *_: [
         {
             "content": "https://example.com/image.jpg",
@@ -571,3 +575,25 @@ def test_the_ontologies_are_fetched_once_for_the_categories_and_the_files(
     # Then: after the call that checks Kili exports the versions, one call for the versions read
     calls = kili.kili_api_gateway.list_ontology_version_snapshots.call_args_list
     assert [call.args[1] for call in calls] == [[], [1, 2]]
+
+
+@pytest.mark.parametrize(
+    ("label_format", "listing"), [("coco", "labels.json"), ("yolo", "data.yaml")]
+)
+def test_a_label_made_before_versioning_is_read_with_the_first_version(
+    kili, tmp_path, label_format, listing
+):
+    # Given: no label made on version 1, one made before versioning holding a box of OBJECT_Z
+    _with_a_removed_category(kili, {"on-2": _BOXES["on-2"], "before": _BOXES["before"]})
+
+    # When
+    extracted = _export(kili, tmp_path, label_format=label_format, single_file=False)
+
+    # Then: version 1 is fetched for its categories, and gets no file
+    assert "JOB_0/OBJECT_Z" in next(extracted.rglob(listing)).read_text()
+    calls = kili.kili_api_gateway.list_ontology_version_snapshots.call_args_list
+    assert calls[-1].args[1] == [1, 2]
+    assert sorted(path.name for path in extracted.rglob("ontologies/*")) == [
+        "manifest.json",
+        "ontology_v2.json",
+    ]
