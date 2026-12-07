@@ -103,7 +103,7 @@ def _export(kili, folder: Path, **options) -> Path:
         project_id="object_detection",
         export_type=options.pop("export_type", "latest_from_last_step"),
         label_format=options.pop("label_format", "kili"),
-        split_option="merged",
+        split_option=options.pop("split_option", "merged"),
         single_file=options.pop("single_file", True),
         output_file=str(archive),
         disable_tqdm=True,
@@ -502,28 +502,32 @@ def _with_a_removed_category(kili, boxes=None):
     ]
 
 
-def test_a_coco_export_writes_an_annotation_on_a_category_a_later_version_removed(kili, tmp_path):
+@pytest.mark.parametrize(("split_option", "job"), [("merged", "JOB_0/"), ("split", "")])
+def test_a_coco_export_writes_an_annotation_on_a_category_a_later_version_removed(
+    kili, tmp_path, split_option, job
+):
     # Given
     _with_a_removed_category(kili)
+    options = {"label_format": "coco", "single_file": False, "split_option": split_option}
+
+    def labels_of(extracted: Path) -> dict:
+        files = sorted(extracted.rglob("labels.json"))
+        return json.loads(
+            next(file for file in files if job or file.parent.name == "JOB_0").read_text()
+        )
 
     # When
-    current = _export(
-        kili,
-        tmp_path / "current",
-        label_format="coco",
-        single_file=False,
-        ontology_version="current",
+    current_labels = labels_of(
+        _export(kili, tmp_path / "current", ontology_version="current", **options)
     )
-    extracted = _export(kili, tmp_path / "all", label_format="coco", single_file=False)
+    labels = labels_of(_export(kili, tmp_path / "all", **options))
 
     # Then: OBJECT_Z is a category after every current one, which keep their ids, and the
     # annotations made with it carry it; a label made before versioning is read with version 1
-    labels = json.loads(next(extracted.rglob("labels.json")).read_text())
     categories = [(category["id"], category["name"]) for category in labels["categories"]]
-    current_labels = json.loads(next(current.rglob("labels.json")).read_text())
     assert categories == [
         *((category["id"], category["name"]) for category in current_labels["categories"]),
-        (len(current_labels["categories"]), "JOB_0/OBJECT_Z"),
+        (len(current_labels["categories"]), f"{job}OBJECT_Z"),
     ]
     ids = {name: category_id for category_id, name in categories}
     images = {image["id"]: Path(image["file_name"]).stem for image in labels["images"]}
@@ -531,9 +535,9 @@ def test_a_coco_export_writes_an_annotation_on_a_category_a_later_version_remove
         images[annotation["image_id"]]: annotation["category_id"]
         for annotation in labels["annotations"]
     } == {
-        "on-1": ids["JOB_0/OBJECT_Z"],
-        "on-2": ids["JOB_0/OBJECT_A"],
-        "before": ids["JOB_0/OBJECT_Z"],
+        "on-1": ids[f"{job}OBJECT_Z"],
+        "on-2": ids[f"{job}OBJECT_A"],
+        "before": ids[f"{job}OBJECT_Z"],
     }
 
 

@@ -143,7 +143,7 @@ class AbstractExporter(ABC):  # pylint: disable=too-many-instance-attributes
         self.include_sent_back_labels = export_params.include_sent_back_labels
         self.ontology_version: OntologyVersionFilter = export_params.ontology_version
         self.ontology_versions = OntologyVersions()
-        self._ontology_snapshots: Optional[tuple[list[int], dict[int, str]]] = None
+        self._ontology_snapshots: Optional[dict[int, str]] = None
 
         self.project = kili.kili_api_gateway.get_project(
             self.project_id,
@@ -223,11 +223,11 @@ class AbstractExporter(ABC):  # pylint: disable=too-many-instance-attributes
         }
 
     def _fetch_ontology_snapshots(self) -> dict[int, str]:
-        # The ontology of each version the counted labels are read with, by number: fetched once
-        # the export has counted its labels, and again only if it has counted another version since.
-        numbers = self.ontology_versions.read_numbers
-        if self._ontology_snapshots is None or self._ontology_snapshots[0] != numbers:
-            snapshots = (
+        # The ontology of each version the counted labels are read with, by number: fetched once,
+        # so only when the export has counted all its labels.
+        if self._ontology_snapshots is None:
+            numbers = self.ontology_versions.read_numbers
+            self._ontology_snapshots = (
                 {
                     snapshot["number"]: snapshot["jsonInterface"]
                     for snapshot in self.kili.kili_api_gateway.list_ontology_version_snapshots(
@@ -237,8 +237,7 @@ class AbstractExporter(ABC):  # pylint: disable=too-many-instance-attributes
                 if numbers
                 else {}
             )
-            self._ontology_snapshots = (numbers, snapshots)
-        return self._ontology_snapshots[1]
+        return self._ontology_snapshots
 
     def _older_ontologies(self) -> list[dict]:
         # The ontologies of the older versions the counted labels are read with, the newest first:
