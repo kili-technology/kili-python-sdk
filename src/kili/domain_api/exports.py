@@ -16,6 +16,7 @@ from kili.services.export.types import (
     CocoAnnotationModifier,
     ExportType,
     LabelFormat,
+    OntologyVersionFilter,
     SplitOption,
     YoloBoundingBoxes,
 )
@@ -168,6 +169,7 @@ class ExportNamespace(DomainNamespace):
         label_type_in: Optional[list[LabelType]] = None,
         single_file: Optional[bool] = False,
         export_type: Optional[ExportType] = None,
+        ontology_version: OntologyVersionFilter = "all",
         normalized_coordinates: Optional[bool] = None,
     ):
         """Export project labels in Kili native format.
@@ -201,15 +203,15 @@ class ExportNamespace(DomainNamespace):
                 - `"latest"`: exports the latest label for each asset
                   (deprecated, use `"latest_from_last_step"` instead).
                 - `"normal"`: exports all labels for each asset.
-            normalized_coordinates: If True, the coordinates of the `(x, y)` vertices are
-                normalized between 0 and 1.
-                If False or None, the json response will contain additional fields with coordinates
-                in absolute values, that is, in pixels. These need the asset's size: on an `IMAGE`,
-                `VIDEO` or `PDF` project, an asset without its resolution or page sizes is left
-                out, with a warning, and listed in the archive's README.
-                On a `GEOSPATIAL` project labeled in image pixel coordinates the absolute values
-                are the default, since they are what that mode exists for: `None` and `False` both
-                add them, and only `True` leaves the fractions alone.
+            ontology_version: With ontology versioning on for the project, `"all"` exports the
+                labels of every ontology version and `"current"` those of the project's current
+                one, with, in `ontologies/`, the ontology of each version used and a manifest of
+                the labels written: for `"normal"`, each step's latest labels, or each labeler's on
+                a legacy workflow project, where an export from the app also holds those replaced.
+            normalized_coordinates: If True, the `(x, y)` vertices keep their normalized
+                coordinates alone. Otherwise pixel ones are added, which need the asset's size:
+                an `IMAGE`, `VIDEO` or `PDF` asset without it is left out, listed in the README.
+                A `GEOSPATIAL` project gets them only where labeled in image pixel coordinates.
 
         Returns:
             Export information or None if export failed.
@@ -226,6 +228,7 @@ class ExportNamespace(DomainNamespace):
             fmt="kili",
             single_file=bool(single_file),
             export_type=export_type,
+            ontology_version=ontology_version,
         )
 
     def coco(
@@ -240,6 +243,7 @@ class ExportNamespace(DomainNamespace):
         label_type_in: Optional[list[LabelType]] = None,
         layout: SplitOption = "split",
         export_type: Optional[ExportType] = None,
+        ontology_version: OntologyVersionFilter = "all",
     ):
         """Export project labels in COCO format.
 
@@ -275,6 +279,11 @@ class ExportNamespace(DomainNamespace):
                 - `"latest"`: exports the latest label for each asset
                   (deprecated, use `"latest_from_last_step"` instead).
                 - `"normal"`: exports all labels for each asset.
+            ontology_version: With ontology versioning on for the project, `"all"` exports the
+                labels of every ontology version and `"current"` those of the project's current
+                one, with, in `ontologies/`, the ontology of each version used and a manifest of
+                the labels written: for `"normal"`, each step's latest labels, or each labeler's on
+                a legacy workflow project, where an export from the app also holds those replaced.
 
         Returns:
             Export information or None if export failed.
@@ -291,6 +300,7 @@ class ExportNamespace(DomainNamespace):
             layout=layout,
             fmt="coco",
             export_type=export_type,
+            ontology_version=ontology_version,
         )
 
     def yolo(
@@ -305,6 +315,7 @@ class ExportNamespace(DomainNamespace):
         label_type_in: Optional[list[LabelType]] = None,
         export_type: Optional[ExportType] = None,
         bbox_as: YoloBoundingBoxes = "box",
+        ontology_version: OntologyVersionFilter = "all",
     ):
         """Export project labels in the YOLO format, the one the Kili app exports.
 
@@ -354,6 +365,11 @@ class ExportNamespace(DomainNamespace):
                 - `"latest"`: exports the latest label for each asset
                   (deprecated, use `"latest_from_last_step"` instead).
                 - `"normal"`: exports all labels for each asset.
+            ontology_version: With ontology versioning on for the project, `"all"` exports the
+                labels of every ontology version and `"current"` those of the project's current
+                one, with, in `ontologies/`, the ontology of each version used and a manifest of
+                the labels written: for `"normal"`, each step's latest labels, or each labeler's on
+                a legacy workflow project, where an export from the app also holds those replaced.
 
         Returns:
             Export information or None if export failed.
@@ -370,6 +386,7 @@ class ExportNamespace(DomainNamespace):
             bbox_as=bbox_as,
             fmt="yolo",
             export_type=export_type,
+            ontology_version=ontology_version,
         )
 
     @deprecated(
@@ -714,6 +731,7 @@ class ExportNamespace(DomainNamespace):
         include_sent_back_labels: Optional[bool] = None,
         label_type_in: Optional[list[LabelType]] = None,
         export_type: Optional[ExportType] = None,
+        ontology_version: OntologyVersionFilter = "all",
     ):
         """Export project labels in Pascal VOC format.
 
@@ -747,6 +765,11 @@ class ExportNamespace(DomainNamespace):
                 - `"latest"`: exports the latest label for each asset
                   (deprecated, use `"latest_from_last_step"` instead).
                 - `"normal"`: exports all labels for each asset.
+            ontology_version: With ontology versioning on for the project, `"all"` exports the
+                labels of every ontology version and `"current"` those of the project's current
+                one, with, in `ontologies/`, the ontology of each version used and a manifest of
+                the labels written: for `"normal"`, each step's latest labels, or each labeler's on
+                a legacy workflow project, where an export from the app also holds those replaced.
 
         Returns:
             Export information or None if export failed.
@@ -762,6 +785,7 @@ class ExportNamespace(DomainNamespace):
             layout="merged",
             fmt="pascal_voc",
             export_type=export_type,
+            ontology_version=ontology_version,
         )
 
     def geojson(
@@ -774,6 +798,7 @@ class ExportNamespace(DomainNamespace):
         include_sent_back_labels: Optional[bool] = None,
         label_type_in: Optional[list[LabelType]] = None,
         export_type: Optional[ExportType] = None,
+        ontology_version: OntologyVersionFilter = "all",
     ):
         """Export project labels in GeoJSON format.
 
@@ -806,6 +831,11 @@ class ExportNamespace(DomainNamespace):
                 - `"latest"`: exports the latest label for each asset
                   (deprecated, use `"latest_from_last_step"` instead).
                 - `"normal"`: exports all labels for each asset.
+            ontology_version: With ontology versioning on for the project, `"all"` exports the
+                labels of every ontology version and `"current"` those of the project's current
+                one, with, in `ontologies/`, the ontology of each version used and a manifest of
+                the labels written: for `"normal"`, each step's latest labels, or each labeler's on
+                a legacy workflow project, where an export from the app also holds those replaced.
 
         Returns:
             Export information or None if export failed.
@@ -821,6 +851,7 @@ class ExportNamespace(DomainNamespace):
             layout="merged",
             fmt="geojson",
             export_type=export_type,
+            ontology_version=ontology_version,
         )
 
     @typechecked
@@ -892,6 +923,7 @@ class ExportNamespace(DomainNamespace):
         with_assets: Optional[bool] = True,
         export_type: Optional[ExportType] = None,
         bbox_as: YoloBoundingBoxes = "box",
+        ontology_version: OntologyVersionFilter = "all",
     ) -> Optional[list[dict[str, Union[list[str], str]]]]:
         """Export the project labels with the requested format into the requested output path.
 
@@ -910,21 +942,19 @@ class ExportNamespace(DomainNamespace):
                 COCO image, and the Kili annotation, and should return an updated COCO annotation.
             filter: Optional dictionary to filter assets whose labels are exported.
                 See `ExportAssetFilter` for available filter options.
-            normalized_coordinates: This parameter is only effective on the Kili (a.k.a raw) format.
-                If True, the coordinates of the `(x, y)` vertices are normalized between 0 and 1.
-                If False or None, the json response will contain additional fields with coordinates
-                in absolute values, that is, in pixels. These need the asset's size: on an `IMAGE`,
-                `VIDEO` or `PDF` project, an asset without its resolution or page sizes is left
-                out, with a warning, and listed in the archive's README.
-                On a `GEOSPATIAL` project labeled in image pixel coordinates the absolute values
-                are the default, since they are what that mode exists for: `None` and `False` both
-                add them, and only `True` leaves the fractions alone.
+            normalized_coordinates: This parameter is only effective on the Kili (a.k.a raw) format,
+                as `kili()` says.
             label_type_in: Optional list of label type. Exported assets should have a label
                 whose type belongs to that list.
                 By default, only `DEFAULT` and `REVIEW` labels are exported.
             include_sent_back_labels: If True, the export will include the labels that have been sent back.
             bbox_as: (For YOLO only) how the bounding boxes are written: `"box"`, for Detect;
                 `"obb"`, for OBB; `"polygon"`, in Segment.
+            ontology_version: With ontology versioning on for the project, `"all"` exports the
+                labels of every ontology version and `"current"` those of the project's current
+                one, with, in `ontologies/`, the ontology of each version used and a manifest of
+                the labels written: for `"normal"`, each step's latest labels, or each labeler's on
+                a legacy workflow project, where an export from the app also holds those replaced.
 
         Returns:
             Export information or None if export failed.
@@ -966,4 +996,5 @@ class ExportNamespace(DomainNamespace):
             include_sent_back_labels=include_sent_back_labels,
             export_type=export_type,
             bbox_as=bbox_as,
+            ontology_version=ontology_version,
         )
