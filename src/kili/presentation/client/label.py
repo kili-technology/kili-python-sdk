@@ -1531,6 +1531,9 @@ class LabelClientMethods(BaseClientMethods):
                 one, with, in `ontologies/`, the ontology of each version used and a manifest of
                 the labels written: for `"normal"`, each step's latest labels, or each labeler's on
                 a legacy workflow project, where an export from the app also holds those replaced.
+                In COCO and YOLO, with `"all"`, the categories the older versions exported held and
+                the current ontology no longer holds are categories and classes too, numbered after
+                the current ones.
 
         Raises:
             ValueError: `step_id_in` and `step_name_in` both given in `asset_filter_kwargs`.

@@ -83,6 +83,8 @@ class CocoExporter(AbstractExporter):
         annotation_modifier: Optional[CocoAnnotationModifier],
     ):
         """Save the assets to a file and return the link to that file."""
+        # The categories the older ontology versions of the labels held are categories too
+        older_jobs = [exported_jobs(interface, "coco") for interface in self._older_ontologies()]
         if self.split_option == "split":
             for job_name, job in self.project["jsonInterface"]["jobs"].items():
                 if self._is_job_compatible(job):
@@ -93,6 +95,7 @@ class CocoExporter(AbstractExporter):
                         project_input_type=self.project["inputType"],
                         annotation_modifier=annotation_modifier,
                         merged=False,
+                        older_jobs=older_jobs,
                     )
                     label_file_name = (
                         Path(output_directory) / self.project["id"] / job_name / "labels.json"
@@ -114,6 +117,7 @@ class CocoExporter(AbstractExporter):
                 project_input_type=self.project["inputType"],
                 annotation_modifier=annotation_modifier,
                 merged=True,
+                older_jobs=older_jobs,
             )
             label_file_name = Path(output_directory) / self.project["id"] / "labels.json"
             label_file_name.parent.mkdir(parents=True, exist_ok=True)

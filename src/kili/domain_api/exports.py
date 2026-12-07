@@ -279,6 +279,8 @@ class ExportNamespace(DomainNamespace):
                 one, with, in `ontologies/`, the ontology of each version used and a manifest of
                 the labels written: for `"normal"`, each step's latest labels, or each labeler's on
                 a legacy workflow project, where an export from the app also holds those replaced.
+                With `"all"`, the categories the older versions exported held and the current
+                ontology no longer holds are categories too, their ids after the current ones.
 
         Returns:
             Export information or None if export failed.
@@ -365,6 +367,8 @@ class ExportNamespace(DomainNamespace):
                 one, with, in `ontologies/`, the ontology of each version used and a manifest of
                 the labels written: for `"normal"`, each step's latest labels, or each labeler's on
                 a legacy workflow project, where an export from the app also holds those replaced.
+                With `"all"`, the categories the older versions exported held and the current
+                ontology no longer holds are classes too, numbered after the current ones.
 
         Returns:
             Export information or None if export failed.

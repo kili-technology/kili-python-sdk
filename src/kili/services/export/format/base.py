@@ -16,6 +16,7 @@ from kili_formats.layout import (
     VIDEO_METADATA_FILE,
     OntologyVersions,
     asset_label_files,
+    older_ontologies,
     one_asset_per_label,
     ontology_files,
     readme,
@@ -142,6 +143,7 @@ class AbstractExporter(ABC):  # pylint: disable=too-many-instance-attributes
         self.include_sent_back_labels = export_params.include_sent_back_labels
         self.ontology_version: OntologyVersionFilter = export_params.ontology_version
         self.ontology_versions = OntologyVersions()
+        self._ontology_snapshots: Optional[dict[int, str]] = None
 
         self.project = kili.kili_api_gateway.get_project(
             self.project_id,
@@ -220,23 +222,42 @@ class AbstractExporter(ABC):  # pylint: disable=too-many-instance-attributes
             ]
         }
 
+    def _fetch_ontology_snapshots(self) -> dict[int, str]:
+        # The ontology of each version the counted labels are read with, by number: fetched once,
+        # so only when the export has counted all its labels.
+        if self._ontology_snapshots is None:
+            numbers = self.ontology_versions.read_numbers
+            self._ontology_snapshots = (
+                {
+                    snapshot["number"]: snapshot["jsonInterface"]
+                    for snapshot in self.kili.kili_api_gateway.list_ontology_version_snapshots(
+                        self.project_id, numbers
+                    )
+                }
+                if numbers
+                else {}
+            )
+        return self._ontology_snapshots
+
+    def _older_ontologies(self) -> list[dict]:
+        # The ontologies of the older versions the counted labels are read with, the newest first:
+        # a COCO or YOLO export numbers the categories they held and the current ontology no longer
+        # holds after the current ones. None without ontology versioning.
+        if self.current_ontology_version is None:
+            return []
+        return older_ontologies(
+            self.ontology_versions, self._fetch_ontology_snapshots(), self.current_ontology_version
+        )
+
     def _write_ontology_versions_files(self, path_folder: Path) -> None:
         # The ontology of each version the exported labels were made with, and their manifest.
         if self.current_ontology_version is None:
             return
-        numbers = self.ontology_versions.numbers
-        snapshots = (
-            {
-                snapshot["number"]: snapshot["jsonInterface"]
-                for snapshot in self.kili.kili_api_gateway.list_ontology_version_snapshots(
-                    self.project_id, numbers
-                )
-            }
-            if numbers
-            else {}
-        )
         contents = ontology_files(
-            self.ontology_versions, snapshots, self.current_ontology_version, self.ontology_version
+            self.ontology_versions,
+            self._fetch_ontology_snapshots(),
+            self.current_ontology_version,
+            self.ontology_version,
         )
         for name, content in contents.items():
             file = path_folder / name
