@@ -1555,8 +1555,9 @@ class LabelClientMethods(BaseClientMethods):
             - COCO for object detection tasks (bounding box, polygon and semantic segmentation).
             - Pascal VOC for object detection tasks (bounding box only: polygons and semantic
                 segmentations are not exported).
-            An asset with several labels gets a file per label, suffixed `_label<n>`, beside its
-            image, written once; a video, a file per frame holding a shape.
+            An asset with several labels gets a file per label, suffixed `_label<n>`: in YOLO,
+            each beside a copy of the image named after it; in the other formats, beside the
+            image, written once. A video gets a file per frame holding a shape.
 
         !!! warning "Cloud storage"
             Export with asset download (`with_assets=True`) is not allowed for projects connected to a cloud storage.

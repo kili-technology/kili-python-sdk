@@ -124,7 +124,7 @@ class YoloExporter(AbstractExporter):
             if frames_by_asset:
                 self.write_video_metadata_file(frames_by_asset, self.base_folder / path)
         if self.with_assets:
-            keep_only_images(self.images_folder, images)
+            self._keep_images(images)
         if remote_rows:
             self.images_folder.mkdir(parents=True, exist_ok=True)
             self.write_remote_content_file([list(row) for row in remote_rows], self.images_folder)
@@ -218,12 +218,30 @@ class YoloExporter(AbstractExporter):
         """
         if file.stem == file.image or not image.is_file():
             return image
-        copy = self.images_folder / f"{label_filename.removesuffix('.txt')}{image.suffix}"
+        name = f"{label_filename.removesuffix('.txt')}{image.suffix}"
+        copy = self._copies_folder / name
         # Each dataset folder has a label file of this name: one copy serves them all
         if not copy.exists():
             copy.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(image, copy)
-        return copy
+        return self.images_folder / name
+
+    @property
+    def _copies_folder(self) -> Path:
+        # Out of images/ until the downloads are pruned: a copy can take another asset's name
+        return self.base_folder / "copies"
+
+    def _keep_images(self, images: set[Path]) -> None:
+        """Remove the downloaded images no label file describes, then add the copies."""
+        keep_only_images(self.images_folder, images)
+        if self._copies_folder.is_dir():
+            shutil.copytree(
+                self._copies_folder,
+                self.images_folder,
+                copy_function=shutil.move,
+                dirs_exist_ok=True,
+            )
+            shutil.rmtree(self._copies_folder)
 
 
 def _write_labels_to_file(labels_folder: Path, filename: str, content: str) -> None:
