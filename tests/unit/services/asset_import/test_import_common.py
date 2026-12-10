@@ -61,6 +61,25 @@ class TestContentType(ImportTestCase):
         )
         assert set(created_assets) == {"id1", "id2", "id3"}
 
+    def test_warn_about_an_asset_whose_external_id_another_import_created_meanwhile(self, *_):
+        self.kili.kili_api_gateway.get_project.return_value = {"inputType": "TEXT"}
+        assets = [
+            {"content": "One", "external_id": "taken", "id": "taken-id"},
+            {"content": "Two", "external_id": "new", "id": "new-id"},
+        ]
+
+        def graphql_execute_side_effect(*args, **kwargs):
+            if args[0] == GQL_APPEND_MANY_ASSETS:
+                return {"data": [{"id": "new-id"}]}
+            return MagicMock()
+
+        self.kili.graphql_client.execute = MagicMock(side_effect=graphql_execute_side_effect)
+        with pytest.warns(UserWarning, match="already in the project: taken$"):
+            created_assets = import_assets(
+                self.kili, ProjectId(self.project_id), assets, disable_tqdm=True
+            )
+        assert created_assets == ["new-id"]
+
     def test_generate_different_uuid4_external_ids_if_not_given(self, *_):
         self.kili.kili_api_gateway.get_project.return_value = {"inputType": "TEXT"}
         assets = [{"content": "One"}, {"content": "Two"}, {"content": "Three"}]
