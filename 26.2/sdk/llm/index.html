@@ -2462,14 +2462,15 @@
 <span class="sd">                - `type`: Type of the model, one of:</span>
 <span class="sd">                    - `"AZURE_OPEN_AI"`</span>
 <span class="sd">                    - `"OPEN_AI_SDK"`</span>
+<span class="sd">                    - `"COHERE"`</span>
 <span class="sd">                - `credentials`: Credentials required for the model, depending on the type:</span>
 <span class="sd">                    - For `"AZURE_OPEN_AI"` type:</span>
 <span class="sd">                        - `api_key`: The API key for Azure OpenAI.</span>
 <span class="sd">                        - `deployment_id`: The deployment ID within Azure.</span>
 <span class="sd">                        - `endpoint`: The endpoint URL of the Azure OpenAI service.</span>
-<span class="sd">                    - For `"OPEN_AI_SDK"` type:</span>
-<span class="sd">                        - `api_key`: The API key for OpenAI SDK.</span>
-<span class="sd">                        - `endpoint`: The endpoint URL of the OpenAI SDK service.</span>
+<span class="sd">                    - For `"OPEN_AI_SDK"` and `"COHERE"` types:</span>
+<span class="sd">                        - `api_key`: The API key of the service.</span>
+<span class="sd">                        - `endpoint`: The endpoint URL of the service.</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            A dictionary containing the created model's details.</span>
@@ -2491,7 +2492,7 @@
 
         <span class="k">if</span> <span class="n">model_type</span> <span class="o">==</span> <span class="n">ModelType</span><span class="o">.</span><span class="n">AZURE_OPEN_AI</span><span class="p">:</span>
             <span class="n">credentials</span> <span class="o">=</span> <span class="n">AzureOpenAICredentials</span><span class="p">(</span><span class="o">**</span><span class="n">credentials_data</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="n">model_type</span> <span class="o">==</span> <span class="n">ModelType</span><span class="o">.</span><span class="n">OPEN_AI_SDK</span><span class="p">:</span>
+        <span class="k">elif</span> <span class="n">model_type</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ModelType</span><span class="o">.</span><span class="n">OPEN_AI_SDK</span><span class="p">,</span> <span class="n">ModelType</span><span class="o">.</span><span class="n">COHERE</span><span class="p">):</span>
             <span class="n">credentials</span> <span class="o">=</span> <span class="n">OpenAISDKCredentials</span><span class="p">(</span><span class="o">**</span><span class="n">credentials_data</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unsupported model type: </span><span class="si">{</span><span class="n">model</span><span class="p">[</span><span class="s1">'type'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
@@ -2555,9 +2556,9 @@
 <span class="sd">                        - `api_key`: The API key for Azure OpenAI.</span>
 <span class="sd">                        - `deployment_id`: The deployment ID within Azure.</span>
 <span class="sd">                        - `endpoint`: The endpoint URL of the Azure OpenAI service.</span>
-<span class="sd">                    - For `"OPEN_AI_SDK"` type:</span>
-<span class="sd">                        - `api_key`: The API key for OpenAI SDK.</span>
-<span class="sd">                        - `endpoint`: The endpoint URL of the OpenAI SDK service.</span>
+<span class="sd">                    - For `"OPEN_AI_SDK"` and `"COHERE"` types:</span>
+<span class="sd">                        - `api_key`: The API key of the service.</span>
+<span class="sd">                        - `endpoint`: The endpoint URL of the service.</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            A dictionary containing the updated model's details.</span>
@@ -2582,7 +2583,7 @@
 
             <span class="k">if</span> <span class="n">model_type</span> <span class="o">==</span> <span class="n">ModelType</span><span class="o">.</span><span class="n">AZURE_OPEN_AI</span><span class="p">:</span>
                 <span class="n">credentials</span> <span class="o">=</span> <span class="n">AzureOpenAICredentials</span><span class="p">(</span><span class="o">**</span><span class="n">credentials_data</span><span class="p">)</span>
-            <span class="k">elif</span> <span class="n">model_type</span> <span class="o">==</span> <span class="n">ModelType</span><span class="o">.</span><span class="n">OPEN_AI_SDK</span><span class="p">:</span>
+            <span class="k">elif</span> <span class="n">model_type</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ModelType</span><span class="o">.</span><span class="n">OPEN_AI_SDK</span><span class="p">,</span> <span class="n">ModelType</span><span class="o">.</span><span class="n">COHERE</span><span class="p">):</span>
                 <span class="n">credentials</span> <span class="o">=</span> <span class="n">OpenAISDKCredentials</span><span class="p">(</span><span class="o">**</span><span class="n">credentials_data</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unsupported model type: </span><span class="si">{</span><span class="n">model_type</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
@@ -2964,14 +2965,15 @@
 - <code>type</code>: Type of the model, one of:
     - <code>"AZURE_OPEN_AI"</code>
     - <code>"OPEN_AI_SDK"</code>
+    - <code>"COHERE"</code>
 - <code>credentials</code>: Credentials required for the model, depending on the type:
     - For <code>"AZURE_OPEN_AI"</code> type:
         - <code>api_key</code>: The API key for Azure OpenAI.
         - <code>deployment_id</code>: The deployment ID within Azure.
         - <code>endpoint</code>: The endpoint URL of the Azure OpenAI service.
-    - For <code>"OPEN_AI_SDK"</code> type:
-        - <code>api_key</code>: The API key for OpenAI SDK.
-        - <code>endpoint</code>: The endpoint URL of the OpenAI SDK service.</p></td>
+    - For <code>"OPEN_AI_SDK"</code> and <code>"COHERE"</code> types:
+        - <code>api_key</code>: The API key of the service.
+        - <code>endpoint</code>: The endpoint URL of the service.</p></td>
         <td><em>required</em></td>
       </tr>
   </tbody>
@@ -3016,14 +3018,15 @@
 <span class="sd">            - `type`: Type of the model, one of:</span>
 <span class="sd">                - `"AZURE_OPEN_AI"`</span>
 <span class="sd">                - `"OPEN_AI_SDK"`</span>
+<span class="sd">                - `"COHERE"`</span>
 <span class="sd">            - `credentials`: Credentials required for the model, depending on the type:</span>
 <span class="sd">                - For `"AZURE_OPEN_AI"` type:</span>
 <span class="sd">                    - `api_key`: The API key for Azure OpenAI.</span>
 <span class="sd">                    - `deployment_id`: The deployment ID within Azure.</span>
 <span class="sd">                    - `endpoint`: The endpoint URL of the Azure OpenAI service.</span>
-<span class="sd">                - For `"OPEN_AI_SDK"` type:</span>
-<span class="sd">                    - `api_key`: The API key for OpenAI SDK.</span>
-<span class="sd">                    - `endpoint`: The endpoint URL of the OpenAI SDK service.</span>
+<span class="sd">                - For `"OPEN_AI_SDK"` and `"COHERE"` types:</span>
+<span class="sd">                    - `api_key`: The API key of the service.</span>
+<span class="sd">                    - `endpoint`: The endpoint URL of the service.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        A dictionary containing the created model's details.</span>
@@ -3045,7 +3048,7 @@
 
     <span class="k">if</span> <span class="n">model_type</span> <span class="o">==</span> <span class="n">ModelType</span><span class="o">.</span><span class="n">AZURE_OPEN_AI</span><span class="p">:</span>
         <span class="n">credentials</span> <span class="o">=</span> <span class="n">AzureOpenAICredentials</span><span class="p">(</span><span class="o">**</span><span class="n">credentials_data</span><span class="p">)</span>
-    <span class="k">elif</span> <span class="n">model_type</span> <span class="o">==</span> <span class="n">ModelType</span><span class="o">.</span><span class="n">OPEN_AI_SDK</span><span class="p">:</span>
+    <span class="k">elif</span> <span class="n">model_type</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ModelType</span><span class="o">.</span><span class="n">OPEN_AI_SDK</span><span class="p">,</span> <span class="n">ModelType</span><span class="o">.</span><span class="n">COHERE</span><span class="p">):</span>
         <span class="n">credentials</span> <span class="o">=</span> <span class="n">OpenAISDKCredentials</span><span class="p">(</span><span class="o">**</span><span class="n">credentials_data</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unsupported model type: </span><span class="si">{</span><span class="n">model</span><span class="p">[</span><span class="s1">'type'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
@@ -3380,7 +3383,7 @@
       </tr>
       <tr>
         <td><code>label_type_in</code></td>
-        <td><code>Optional[list[Literal[&#39;AUTOSAVE&#39;, &#39;DEFAULT&#39;, &#39;INFERENCE&#39;, &#39;PREDICTION&#39;, &#39;REVIEW&#39;]]]</code></td>
+        <td><code>Optional[list[Literal[&#39;AUTOSAVE&#39;, &#39;DEFAULT&#39;, &#39;HONEYPOT&#39;, &#39;INFERENCE&#39;, &#39;PREDICTION&#39;, &#39;REVIEW&#39;]]]</code></td>
         <td><p>Optional types of label to fetch, by default ["DEFAULT", "REVIEW"].</p></td>
         <td><code>None</code></td>
       </tr>
@@ -4185,9 +4188,9 @@ Defaults to ["configuration", "id", "model.credentials", "model.name", "model.ty
         - <code>api_key</code>: The API key for Azure OpenAI.
         - <code>deployment_id</code>: The deployment ID within Azure.
         - <code>endpoint</code>: The endpoint URL of the Azure OpenAI service.
-    - For <code>"OPEN_AI_SDK"</code> type:
-        - <code>api_key</code>: The API key for OpenAI SDK.
-        - <code>endpoint</code>: The endpoint URL of the OpenAI SDK service.</p></td>
+    - For <code>"OPEN_AI_SDK"</code> and <code>"COHERE"</code> types:
+        - <code>api_key</code>: The API key of the service.
+        - <code>endpoint</code>: The endpoint URL of the service.</p></td>
         <td><em>required</em></td>
       </tr>
   </tbody>
@@ -4229,9 +4232,9 @@ Defaults to ["configuration", "id", "model.credentials", "model.name", "model.ty
 <span class="sd">                    - `api_key`: The API key for Azure OpenAI.</span>
 <span class="sd">                    - `deployment_id`: The deployment ID within Azure.</span>
 <span class="sd">                    - `endpoint`: The endpoint URL of the Azure OpenAI service.</span>
-<span class="sd">                - For `"OPEN_AI_SDK"` type:</span>
-<span class="sd">                    - `api_key`: The API key for OpenAI SDK.</span>
-<span class="sd">                    - `endpoint`: The endpoint URL of the OpenAI SDK service.</span>
+<span class="sd">                - For `"OPEN_AI_SDK"` and `"COHERE"` types:</span>
+<span class="sd">                    - `api_key`: The API key of the service.</span>
+<span class="sd">                    - `endpoint`: The endpoint URL of the service.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        A dictionary containing the updated model's details.</span>
@@ -4256,7 +4259,7 @@ Defaults to ["configuration", "id", "model.credentials", "model.name", "model.ty
 
         <span class="k">if</span> <span class="n">model_type</span> <span class="o">==</span> <span class="n">ModelType</span><span class="o">.</span><span class="n">AZURE_OPEN_AI</span><span class="p">:</span>
             <span class="n">credentials</span> <span class="o">=</span> <span class="n">AzureOpenAICredentials</span><span class="p">(</span><span class="o">**</span><span class="n">credentials_data</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="n">model_type</span> <span class="o">==</span> <span class="n">ModelType</span><span class="o">.</span><span class="n">OPEN_AI_SDK</span><span class="p">:</span>
+        <span class="k">elif</span> <span class="n">model_type</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ModelType</span><span class="o">.</span><span class="n">OPEN_AI_SDK</span><span class="p">,</span> <span class="n">ModelType</span><span class="o">.</span><span class="n">COHERE</span><span class="p">):</span>
             <span class="n">credentials</span> <span class="o">=</span> <span class="n">OpenAISDKCredentials</span><span class="p">(</span><span class="o">**</span><span class="n">credentials_data</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unsupported model type: </span><span class="si">{</span><span class="n">model_type</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>

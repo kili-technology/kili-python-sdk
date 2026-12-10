@@ -2399,7 +2399,7 @@ More information about how to use a cloud storage integration in a project can b
 <span class="sd">            name: Name of the cloud storage integration.</span>
 <span class="sd">            platform: Platform of the cloud storage integration.</span>
 <span class="sd">            status: Status of the cloud storage integration.</span>
-<span class="sd">            organization_id: ID of the organization.</span>
+<span class="sd">            organization_id: Deprecated and ignored: the API lists your organization's integrations only.</span>
 <span class="sd">            fields: All the fields to request among the possible fields for the cloud storage integrations.</span>
 <span class="sd">                See [the documentation](https://api-docs.kili-technology.com/types/objects/data-integration) for all possible fields.</span>
 <span class="sd">            first: Maximum number of cloud storage integrations to return.</span>
@@ -2414,6 +2414,7 @@ More information about how to use a cloud storage integration in a project can b
 <span class="sd">            &gt;&gt;&gt; kili.cloud_storage_integrations()</span>
 <span class="sd">            [{'name': 'My bucket', 'id': '123456789', 'platform': 'AWS', 'status': 'CONNECTED'}]</span>
 <span class="sd">        """</span>
+        <span class="n">_warn_ignored_organization_id</span><span class="p">(</span><span class="n">organization_id</span><span class="p">)</span>
         <span class="n">disable_tqdm</span> <span class="o">=</span> <span class="n">resolve_disable_tqdm</span><span class="p">(</span><span class="n">disable_tqdm</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"disable_tqdm"</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
         <span class="n">disable_tqdm</span> <span class="o">=</span> <span class="n">disable_tqdm_if_as_generator</span><span class="p">(</span><span class="n">as_generator</span><span class="p">,</span> <span class="n">disable_tqdm</span><span class="p">)</span>
         <span class="n">options</span> <span class="o">=</span> <span class="n">QueryOptions</span><span class="p">(</span><span class="n">disable_tqdm</span><span class="p">,</span> <span class="n">first</span><span class="p">,</span> <span class="n">skip</span><span class="p">)</span>
@@ -2427,9 +2428,6 @@ More information about how to use a cloud storage integration in a project can b
                 <span class="p">),</span>
                 <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
                 <span class="n">platform</span><span class="o">=</span><span class="n">platform</span><span class="p">,</span>
-                <span class="n">organization_id</span><span class="o">=</span><span class="p">(</span>
-                    <span class="n">OrganizationId</span><span class="p">(</span><span class="n">organization_id</span><span class="p">)</span> <span class="k">if</span> <span class="n">organization_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
-                <span class="p">),</span>
             <span class="p">),</span>
             <span class="n">fields</span><span class="o">=</span><span class="n">fields</span><span class="p">,</span>
             <span class="n">options</span><span class="o">=</span><span class="n">options</span><span class="p">,</span>
@@ -2455,11 +2453,12 @@ More information about how to use a cloud storage integration in a project can b
 <span class="sd">            name: Name of the cloud storage integration.</span>
 <span class="sd">            platform: Platform of the cloud storage integration.</span>
 <span class="sd">            status: Status of the cloud storage integration.</span>
-<span class="sd">            organization_id: ID of the organization.</span>
+<span class="sd">            organization_id: Deprecated and ignored: the API lists your organization's integrations only.</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            The number of cloud storage integrations that match the criteria.</span>
 <span class="sd">        """</span>
+        <span class="n">_warn_ignored_organization_id</span><span class="p">(</span><span class="n">organization_id</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">CloudStorageUseCases</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">kili_api_gateway</span><span class="p">)</span><span class="o">.</span><span class="n">count_data_integrations</span><span class="p">(</span>
             <span class="n">DataIntegrationFilters</span><span class="p">(</span>
                 <span class="n">status</span><span class="o">=</span><span class="n">status</span><span class="p">,</span>
@@ -2470,9 +2469,6 @@ More information about how to use a cloud storage integration in a project can b
                 <span class="p">),</span>
                 <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
                 <span class="n">platform</span><span class="o">=</span><span class="n">platform</span><span class="p">,</span>
-                <span class="n">organization_id</span><span class="o">=</span><span class="p">(</span>
-                    <span class="n">OrganizationId</span><span class="p">(</span><span class="n">organization_id</span><span class="p">)</span> <span class="k">if</span> <span class="n">organization_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
-                <span class="p">),</span>
             <span class="p">)</span>
         <span class="p">)</span>
 
@@ -3141,7 +3137,7 @@ See <a href="https://api-docs.kili-technology.com/types/objects/data-connection"
       <tr>
         <td><code>organization_id</code></td>
         <td><code>Optional[str]</code></td>
-        <td><p>ID of the organization.</p></td>
+        <td><p>Deprecated and ignored: the API lists your organization's integrations only.</p></td>
         <td><code>None</code></td>
       </tr>
       <tr>
@@ -3221,7 +3217,7 @@ See <a href="https://api-docs.kili-technology.com/types/objects/data-integration
 <span class="sd">        name: Name of the cloud storage integration.</span>
 <span class="sd">        platform: Platform of the cloud storage integration.</span>
 <span class="sd">        status: Status of the cloud storage integration.</span>
-<span class="sd">        organization_id: ID of the organization.</span>
+<span class="sd">        organization_id: Deprecated and ignored: the API lists your organization's integrations only.</span>
 <span class="sd">        fields: All the fields to request among the possible fields for the cloud storage integrations.</span>
 <span class="sd">            See [the documentation](https://api-docs.kili-technology.com/types/objects/data-integration) for all possible fields.</span>
 <span class="sd">        first: Maximum number of cloud storage integrations to return.</span>
@@ -3236,6 +3232,7 @@ See <a href="https://api-docs.kili-technology.com/types/objects/data-integration
 <span class="sd">        &gt;&gt;&gt; kili.cloud_storage_integrations()</span>
 <span class="sd">        [{'name': 'My bucket', 'id': '123456789', 'platform': 'AWS', 'status': 'CONNECTED'}]</span>
 <span class="sd">    """</span>
+    <span class="n">_warn_ignored_organization_id</span><span class="p">(</span><span class="n">organization_id</span><span class="p">)</span>
     <span class="n">disable_tqdm</span> <span class="o">=</span> <span class="n">resolve_disable_tqdm</span><span class="p">(</span><span class="n">disable_tqdm</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"disable_tqdm"</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
     <span class="n">disable_tqdm</span> <span class="o">=</span> <span class="n">disable_tqdm_if_as_generator</span><span class="p">(</span><span class="n">as_generator</span><span class="p">,</span> <span class="n">disable_tqdm</span><span class="p">)</span>
     <span class="n">options</span> <span class="o">=</span> <span class="n">QueryOptions</span><span class="p">(</span><span class="n">disable_tqdm</span><span class="p">,</span> <span class="n">first</span><span class="p">,</span> <span class="n">skip</span><span class="p">)</span>
@@ -3249,9 +3246,6 @@ See <a href="https://api-docs.kili-technology.com/types/objects/data-integration
             <span class="p">),</span>
             <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
             <span class="n">platform</span><span class="o">=</span><span class="n">platform</span><span class="p">,</span>
-            <span class="n">organization_id</span><span class="o">=</span><span class="p">(</span>
-                <span class="n">OrganizationId</span><span class="p">(</span><span class="n">organization_id</span><span class="p">)</span> <span class="k">if</span> <span class="n">organization_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
-            <span class="p">),</span>
         <span class="p">),</span>
         <span class="n">fields</span><span class="o">=</span><span class="n">fields</span><span class="p">,</span>
         <span class="n">options</span><span class="o">=</span><span class="n">options</span><span class="p">,</span>
@@ -3320,7 +3314,7 @@ See <a href="https://api-docs.kili-technology.com/types/objects/data-integration
       <tr>
         <td><code>organization_id</code></td>
         <td><code>Optional[str]</code></td>
-        <td><p>ID of the organization.</p></td>
+        <td><p>Deprecated and ignored: the API lists your organization's integrations only.</p></td>
         <td><code>None</code></td>
       </tr>
   </tbody>
@@ -3357,11 +3351,12 @@ See <a href="https://api-docs.kili-technology.com/types/objects/data-integration
 <span class="sd">        name: Name of the cloud storage integration.</span>
 <span class="sd">        platform: Platform of the cloud storage integration.</span>
 <span class="sd">        status: Status of the cloud storage integration.</span>
-<span class="sd">        organization_id: ID of the organization.</span>
+<span class="sd">        organization_id: Deprecated and ignored: the API lists your organization's integrations only.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        The number of cloud storage integrations that match the criteria.</span>
 <span class="sd">    """</span>
+    <span class="n">_warn_ignored_organization_id</span><span class="p">(</span><span class="n">organization_id</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">CloudStorageUseCases</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">kili_api_gateway</span><span class="p">)</span><span class="o">.</span><span class="n">count_data_integrations</span><span class="p">(</span>
         <span class="n">DataIntegrationFilters</span><span class="p">(</span>
             <span class="n">status</span><span class="o">=</span><span class="n">status</span><span class="p">,</span>
@@ -3372,9 +3367,6 @@ See <a href="https://api-docs.kili-technology.com/types/objects/data-integration
             <span class="p">),</span>
             <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
             <span class="n">platform</span><span class="o">=</span><span class="n">platform</span><span class="p">,</span>
-            <span class="n">organization_id</span><span class="o">=</span><span class="p">(</span>
-                <span class="n">OrganizationId</span><span class="p">(</span><span class="n">organization_id</span><span class="p">)</span> <span class="k">if</span> <span class="n">organization_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
-            <span class="p">),</span>
         <span class="p">)</span>
     <span class="p">)</span>
 </code></pre></div>

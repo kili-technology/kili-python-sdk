@@ -2281,7 +2281,7 @@
 <span class="sd">        Args:</span>
 <span class="sd">            email: Email of the new user, used as user's unique identifier.</span>
 <span class="sd">            password: On the first sign in, he will use this password and be able to change it.</span>
-<span class="sd">            organization_role: One of "ADMIN", "USER".</span>
+<span class="sd">            organization_role: One of "ADMIN", "PROJECT_CREATOR", "USER".</span>
 <span class="sd">            firstname: First name of the new user.</span>
 <span class="sd">            lastname: Last name of the new user.</span>
 
@@ -2346,7 +2346,7 @@
 <span class="sd">            lastname: Change the last name of the user.</span>
 <span class="sd">            organization_id: Change the organization the user is related to.</span>
 <span class="sd">            organization_role: Change the role of the user.</span>
-<span class="sd">                One of "ADMIN", "TEAM_MANAGER", "REVIEWER", "LABELER".</span>
+<span class="sd">                One of "ADMIN", "PROJECT_CREATOR", "USER".</span>
 <span class="sd">            activated: In case we want to deactivate a user, but keep it.</span>
 
 <span class="sd">        Returns:</span>
@@ -2524,8 +2524,8 @@
       </tr>
       <tr>
         <td><code>organization_role</code></td>
-        <td><code>Literal[&#39;ADMIN&#39;, &#39;USER&#39;]</code></td>
-        <td><p>One of "ADMIN", "USER".</p></td>
+        <td><code>Literal[&#39;ADMIN&#39;, &#39;PROJECT_CREATOR&#39;, &#39;USER&#39;]</code></td>
+        <td><p>One of "ADMIN", "PROJECT_CREATOR", "USER".</p></td>
         <td><em>required</em></td>
       </tr>
       <tr>
@@ -2572,7 +2572,7 @@
 <span class="sd">    Args:</span>
 <span class="sd">        email: Email of the new user, used as user's unique identifier.</span>
 <span class="sd">        password: On the first sign in, he will use this password and be able to change it.</span>
-<span class="sd">        organization_role: One of "ADMIN", "USER".</span>
+<span class="sd">        organization_role: One of "ADMIN", "PROJECT_CREATOR", "USER".</span>
 <span class="sd">        firstname: First name of the new user.</span>
 <span class="sd">        lastname: Last name of the new user.</span>
 
@@ -2825,9 +2825,9 @@ See <a href="https://api-docs.kili-technology.com/types/objects/user">the docume
       </tr>
       <tr>
         <td><code>organization_role</code></td>
-        <td><code>Optional[Literal[&#39;ADMIN&#39;, &#39;USER&#39;]]</code></td>
+        <td><code>Optional[Literal[&#39;ADMIN&#39;, &#39;PROJECT_CREATOR&#39;, &#39;USER&#39;]]</code></td>
         <td><p>Change the role of the user.
-One of "ADMIN", "TEAM_MANAGER", "REVIEWER", "LABELER".</p></td>
+One of "ADMIN", "PROJECT_CREATOR", "USER".</p></td>
         <td><code>None</code></td>
       </tr>
       <tr>
@@ -2872,7 +2872,7 @@ One of "ADMIN", "TEAM_MANAGER", "REVIEWER", "LABELER".</p></td>
 <span class="sd">        lastname: Change the last name of the user.</span>
 <span class="sd">        organization_id: Change the organization the user is related to.</span>
 <span class="sd">        organization_role: Change the role of the user.</span>
-<span class="sd">            One of "ADMIN", "TEAM_MANAGER", "REVIEWER", "LABELER".</span>
+<span class="sd">            One of "ADMIN", "PROJECT_CREATOR", "USER".</span>
 <span class="sd">        activated: In case we want to deactivate a user, but keep it.</span>
 
 <span class="sd">    Returns:</span>

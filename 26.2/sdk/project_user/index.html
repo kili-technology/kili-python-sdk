@@ -2186,7 +2186,6 @@
         <span class="n">status_in</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="n">Literal</span><span class="p">[</span><span class="s2">"ACTIVATED"</span><span class="p">,</span> <span class="s2">"ORG_ADMIN"</span><span class="p">,</span> <span class="s2">"ORG_SUSPENDED"</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">(</span>
             <span class="s2">"ACTIVATED"</span><span class="p">,</span>
             <span class="s2">"ORG_ADMIN"</span><span class="p">,</span>
-            <span class="s2">"ORG_SUSPENDED"</span><span class="p">,</span>
         <span class="p">),</span>
         <span class="n">fields</span><span class="p">:</span> <span class="n">ListOrTuple</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
             <span class="s2">"activated"</span><span class="p">,</span>
@@ -2216,6 +2215,7 @@
 <span class="sd">                - `ORG_ADMIN`: Is an Organization Admin. Is automatically added to projects.</span>
 <span class="sd">                - `ACTIVATED`: Has been invited to the project. Is not an Organization Admin</span>
 <span class="sd">                - `ORG_SUSPENDED`: Has been suspended at the organization level. Can no longer access any projects.</span>
+<span class="sd">                    Only on-premise versions older than LTS-2026-1 have this status.</span>
 <span class="sd">            fields: All the fields to request among the possible fields for the projectUsers.</span>
 <span class="sd">                See [the documentation](https://api-docs.kili-technology.com/types/objects/project-user) for all possible fields.</span>
 <span class="sd">            first: Maximum number of users to return.</span>
@@ -2270,7 +2270,6 @@
         <span class="n">status_in</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="n">Literal</span><span class="p">[</span><span class="s2">"ACTIVATED"</span><span class="p">,</span> <span class="s2">"ORG_ADMIN"</span><span class="p">,</span> <span class="s2">"ORG_SUSPENDED"</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">(</span>
             <span class="s2">"ACTIVATED"</span><span class="p">,</span>
             <span class="s2">"ORG_ADMIN"</span><span class="p">,</span>
-            <span class="s2">"ORG_SUSPENDED"</span><span class="p">,</span>
         <span class="p">),</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Count the number of projects and their users that match a set of criteria.</span>
@@ -2285,6 +2284,7 @@
 <span class="sd">                - `ORG_ADMIN`: Is an Organization Admin. Is automatically added to projects.</span>
 <span class="sd">                - `ACTIVATED`: Has been invited to the project. Is not an Organization Admin</span>
 <span class="sd">                - `ORG_SUSPENDED`: Has been suspended at the organization level. Can no longer access any projects.</span>
+<span class="sd">                    Only on-premise versions older than LTS-2026-1 have this status.</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            The number of project users with the parameters provided</span>
@@ -2331,7 +2331,7 @@
 
 
 <h3 id="kili.entrypoints.queries.project_user.__init__.QueriesProjectUser.count_project_users" class="doc doc-heading">
-<code class="highlight language-python"><span class="n">count_project_users</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">project_id</span><span class="p">,</span> <span class="n">email</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">organization_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">status_in</span><span class="o">=</span><span class="p">(</span><span class="s1">'ACTIVATED'</span><span class="p">,</span> <span class="s1">'ORG_ADMIN'</span><span class="p">,</span> <span class="s1">'ORG_SUSPENDED'</span><span class="p">))</span></code>
+<code class="highlight language-python"><span class="n">count_project_users</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">project_id</span><span class="p">,</span> <span class="n">email</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">organization_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">status_in</span><span class="o">=</span><span class="p">(</span><span class="s1">'ACTIVATED'</span><span class="p">,</span> <span class="s1">'ORG_ADMIN'</span><span class="p">))</span></code>
 
 
 </h3>
@@ -2382,9 +2382,10 @@
 <ul>
 <li><code>ORG_ADMIN</code>: Is an Organization Admin. Is automatically added to projects.</li>
 <li><code>ACTIVATED</code>: Has been invited to the project. Is not an Organization Admin</li>
-<li><code>ORG_SUSPENDED</code>: Has been suspended at the organization level. Can no longer access any projects.</li>
+<li><code>ORG_SUSPENDED</code>: Has been suspended at the organization level. Can no longer access any projects.
+    Only on-premise versions older than LTS-2026-1 have this status.</li>
 </ul></td>
-        <td><code>(&#39;ACTIVATED&#39;, &#39;ORG_ADMIN&#39;, &#39;ORG_SUSPENDED&#39;)</code></td>
+        <td><code>(&#39;ACTIVATED&#39;, &#39;ORG_ADMIN&#39;)</code></td>
       </tr>
   </tbody>
 </table>
@@ -2414,7 +2415,6 @@
     <span class="n">status_in</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="n">Literal</span><span class="p">[</span><span class="s2">"ACTIVATED"</span><span class="p">,</span> <span class="s2">"ORG_ADMIN"</span><span class="p">,</span> <span class="s2">"ORG_SUSPENDED"</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">(</span>
         <span class="s2">"ACTIVATED"</span><span class="p">,</span>
         <span class="s2">"ORG_ADMIN"</span><span class="p">,</span>
-        <span class="s2">"ORG_SUSPENDED"</span><span class="p">,</span>
     <span class="p">),</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Count the number of projects and their users that match a set of criteria.</span>
@@ -2429,6 +2429,7 @@
 <span class="sd">            - `ORG_ADMIN`: Is an Organization Admin. Is automatically added to projects.</span>
 <span class="sd">            - `ACTIVATED`: Has been invited to the project. Is not an Organization Admin</span>
 <span class="sd">            - `ORG_SUSPENDED`: Has been suspended at the organization level. Can no longer access any projects.</span>
+<span class="sd">                Only on-premise versions older than LTS-2026-1 have this status.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        The number of project users with the parameters provided</span>
@@ -2468,7 +2469,7 @@
 
 
 <h3 id="kili.entrypoints.queries.project_user.__init__.QueriesProjectUser.project_users" class="doc doc-heading">
-<code class="highlight language-python"><span class="n">project_users</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">project_id</span><span class="p">,</span> <span class="n">email</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">organization_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">status_in</span><span class="o">=</span><span class="p">(</span><span class="s1">'ACTIVATED'</span><span class="p">,</span> <span class="s1">'ORG_ADMIN'</span><span class="p">,</span> <span class="s1">'ORG_SUSPENDED'</span><span class="p">),</span> <span class="n">fields</span><span class="o">=</span><span class="p">(</span><span class="s1">'activated'</span><span class="p">,</span> <span class="s1">'id'</span><span class="p">,</span> <span class="s1">'role'</span><span class="p">,</span> <span class="s1">'starred'</span><span class="p">,</span> <span class="s1">'user.email'</span><span class="p">,</span> <span class="s1">'user.id'</span><span class="p">,</span> <span class="s1">'status'</span><span class="p">),</span> <span class="n">first</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">skip</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">disable_tqdm</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">as_generator</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span></code>
+<code class="highlight language-python"><span class="n">project_users</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">project_id</span><span class="p">,</span> <span class="n">email</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">organization_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">status_in</span><span class="o">=</span><span class="p">(</span><span class="s1">'ACTIVATED'</span><span class="p">,</span> <span class="s1">'ORG_ADMIN'</span><span class="p">),</span> <span class="n">fields</span><span class="o">=</span><span class="p">(</span><span class="s1">'activated'</span><span class="p">,</span> <span class="s1">'id'</span><span class="p">,</span> <span class="s1">'role'</span><span class="p">,</span> <span class="s1">'starred'</span><span class="p">,</span> <span class="s1">'user.email'</span><span class="p">,</span> <span class="s1">'user.id'</span><span class="p">,</span> <span class="s1">'status'</span><span class="p">),</span> <span class="n">first</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">skip</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">disable_tqdm</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">as_generator</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span></code>
 
 
 </h3>
@@ -2519,9 +2520,10 @@
 <ul>
 <li><code>ORG_ADMIN</code>: Is an Organization Admin. Is automatically added to projects.</li>
 <li><code>ACTIVATED</code>: Has been invited to the project. Is not an Organization Admin</li>
-<li><code>ORG_SUSPENDED</code>: Has been suspended at the organization level. Can no longer access any projects.</li>
+<li><code>ORG_SUSPENDED</code>: Has been suspended at the organization level. Can no longer access any projects.
+    Only on-premise versions older than LTS-2026-1 have this status.</li>
 </ul></td>
-        <td><code>(&#39;ACTIVATED&#39;, &#39;ORG_ADMIN&#39;, &#39;ORG_SUSPENDED&#39;)</code></td>
+        <td><code>(&#39;ACTIVATED&#39;, &#39;ORG_ADMIN&#39;)</code></td>
       </tr>
       <tr>
         <td><code>fields</code></td>
@@ -2587,7 +2589,6 @@ See <a href="https://api-docs.kili-technology.com/types/objects/project-user">th
     <span class="n">status_in</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="n">Literal</span><span class="p">[</span><span class="s2">"ACTIVATED"</span><span class="p">,</span> <span class="s2">"ORG_ADMIN"</span><span class="p">,</span> <span class="s2">"ORG_SUSPENDED"</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">(</span>
         <span class="s2">"ACTIVATED"</span><span class="p">,</span>
         <span class="s2">"ORG_ADMIN"</span><span class="p">,</span>
-        <span class="s2">"ORG_SUSPENDED"</span><span class="p">,</span>
     <span class="p">),</span>
     <span class="n">fields</span><span class="p">:</span> <span class="n">ListOrTuple</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
         <span class="s2">"activated"</span><span class="p">,</span>
@@ -2617,6 +2618,7 @@ See <a href="https://api-docs.kili-technology.com/types/objects/project-user">th
 <span class="sd">            - `ORG_ADMIN`: Is an Organization Admin. Is automatically added to projects.</span>
 <span class="sd">            - `ACTIVATED`: Has been invited to the project. Is not an Organization Admin</span>
 <span class="sd">            - `ORG_SUSPENDED`: Has been suspended at the organization level. Can no longer access any projects.</span>
+<span class="sd">                Only on-premise versions older than LTS-2026-1 have this status.</span>
 <span class="sd">        fields: All the fields to request among the possible fields for the projectUsers.</span>
 <span class="sd">            See [the documentation](https://api-docs.kili-technology.com/types/objects/project-user) for all possible fields.</span>
 <span class="sd">        first: Maximum number of users to return.</span>
