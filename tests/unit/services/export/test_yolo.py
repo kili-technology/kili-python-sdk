@@ -26,6 +26,7 @@ from tests.fakes.fake_data import (
     asset_video,
     big_image_layers,
     category_ids,
+    job_object_detection,
 )
 from tests.unit.services.export.fakes.fake_content_repository import (
     FakeContentRepository,
@@ -264,6 +265,60 @@ def test_a_downloaded_big_image_is_exported_as_its_image(tmp_path: Path, layers:
     assert [float(value) for value in line[1:]] == pytest.approx([0.5, 0.5, 0.5, 0.5])
 
 
+@pytest.mark.parametrize("label_count", [1, 2])
+def test_a_downloaded_image_is_copied_under_the_name_of_each_of_its_several_label_files(
+    tmp_path: Path, label_count: int
+):
+    image = tmp_path / "export" / "project" / "images" / "two.jpg"
+    image.parent.mkdir(parents=True)
+    image.write_bytes(b"jpeg")
+    label = {"jsonResponse": {"JOB_0": job_object_detection["JOB_0"]}}
+
+    _, _, labels_folder, images = _write_asset(
+        {"externalId": "two.jpg", "content": str(image), "latestLabels": [label] * label_count},
+        "IMAGE",
+        None,
+        tmp_path / "export",
+        with_assets=True,
+    )
+
+    stems = ["two"] if label_count == 1 else ["two_label1", "two_label2"]
+    assert sorted(path.name for path in labels_folder.iterdir()) == [f"{s}.txt" for s in stems]
+    assert images == {image.parent / f"{stem}.jpg" for stem in stems}
+    assert all(path.read_bytes() == b"jpeg" for path in images)
+
+
+def test_a_downloaded_frame_of_a_video_with_several_labels_is_listed_and_copied_per_label(
+    tmp_path: Path,
+):
+    images_folder = tmp_path / "export" / "project" / "images"
+    images_folder.mkdir(parents=True)
+    frames = [images_folder / f"video_1_{i + 1}.jpg" for i in range(4)]
+    for frame in frames:
+        frame.write_bytes(frame.name.encode())
+
+    _, listed, labels_folder, images = _write_asset(
+        {
+            **asset_video,
+            "latestLabels": [asset_video["latestLabel"]] * 2,
+            "latestLabel": None,
+            "jsonContent": [str(frame) for frame in frames],
+        },
+        "VIDEO",
+        None,
+        tmp_path / "export",
+        with_assets=True,
+    )
+
+    stems = [f"video_1_{i + 1}_label{n}" for i in range(4) for n in (1, 2)]
+    assert listed == sorted(stems)
+    assert sorted(path.name for path in labels_folder.iterdir()) == sorted(
+        f"{s}.txt" for s in stems
+    )
+    assert images == {images_folder / f"{stem}.jpg" for stem in stems}
+    assert (images_folder / "video_1_3_label2.jpg").read_bytes() == b"video_1_3.jpg"
+
+
 def test_convert_from_kili_to_yolo_format():
     converted_annotations = convert_from_kili_to_yolo_format(
         "JOB_0", asset_image_1["latestLabel"], category_ids
@@ -455,8 +510,10 @@ def _export(
     jobs: Optional[list[str]] = None,
     remote: bool = False,
     bbox_as: str = "box",
+    exported: Optional[list[dict]] = None,
 ) -> Optional[Path]:
-    """Export the project, its interface down to `jobs` when given, and extract the archive.
+    """Export the project's `exported` assets, `assets` by default, its interface down to `jobs`
+    when given, and extract the archive.
 
     The image is served by Kili, unless `remote`: then the export lists it in remote_assets.csv.
     No archive, None.
@@ -467,7 +524,8 @@ def _export(
             job_id: project["jsonInterface"]["jobs"][job_id] for job_id in jobs
         }
     mocker.patch(
-        "kili.services.export.format.base.fetch_assets", return_value=copy.deepcopy(assets)
+        "kili.services.export.format.base.fetch_assets",
+        return_value=copy.deepcopy(exported or assets),
     )
     mocker.patch.object(YoloExporter, "_has_data_connection", return_value=False)
     if remote:
@@ -526,6 +584,20 @@ def test_yolo_v8_writes_a_detect_and_a_segment_dataset_on_box_and_polygon_jobs(
     assert (folder / "segment" / "labels" / "trees.txt").read_text() == f"0 {POLYGON}\n"
     assert not (folder / "labels").exists()
     assert not (folder / "data.yaml").exists()
+
+
+@pytest.mark.parametrize("label_count", [1, 2])
+def test_the_readme_notes_the_image_copies_of_an_asset_with_several_labels(
+    mocker: pytest_mock.MockerFixture, tmp_path: Path, label_count: int
+):
+    labels = [assets[0]["latestLabel"]] * label_count
+    folder = _export(
+        mocker, tmp_path, exported=[{**assets[0], "latestLabel": None, "latestLabels": labels}]
+    )
+    assert folder is not None
+
+    readme = (folder / "README.kili.txt").read_text()
+    assert ("images/<name>_label<n>.<extension>" in readme) == (label_count > 1)
 
 
 def test_yolo_v8_writes_an_obb_and_a_segment_dataset_when_boxes_are_oriented(
