@@ -7,6 +7,7 @@ import pytest
 
 from kili.core.graphql.operations.asset.mutations import GQL_APPEND_MANY_ASSETS
 from kili.domain.project import ProjectId
+from kili.exceptions import GraphQLError
 from kili.services.asset_import import import_assets
 from kili.services.asset_import.exceptions import ImportValidationError
 from kili.utils.bucket import upload_data_via_rest
@@ -75,6 +76,27 @@ class TestContentType(ImportTestCase):
 
         self.kili.graphql_client.execute = MagicMock(side_effect=graphql_execute_side_effect)
         with pytest.warns(UserWarning, match="already in the project: taken$"):
+            created_assets = import_assets(
+                self.kili, ProjectId(self.project_id), assets, disable_tqdm=True
+            )
+        assert created_assets == ["new-id"]
+
+    def test_import_the_next_batch_when_another_import_created_every_external_id_of_one(self, *_):
+        self.kili.kili_api_gateway.get_project.return_value = {"inputType": "TEXT"}
+        assets = [
+            {"content": "One", "external_id": f"taken-{index}", "id": f"taken-id-{index}"}
+            for index in range(100)
+        ] + [{"content": "Two", "external_id": "new", "id": "new-id"}]
+
+        def graphql_execute_side_effect(*args, **kwargs):
+            if args[0] == GQL_APPEND_MANY_ASSETS:
+                if "new" not in args[1]["data"]["externalIDArray"]:
+                    raise GraphQLError([{"message": "[duplicatedExternalId] No asset was created"}])
+                return {"data": [{"id": "new-id"}]}
+            return MagicMock()
+
+        self.kili.graphql_client.execute = MagicMock(side_effect=graphql_execute_side_effect)
+        with pytest.warns(UserWarning, match="100 assets were not imported"):
             created_assets = import_assets(
                 self.kili, ProjectId(self.project_id), assets, disable_tqdm=True
             )

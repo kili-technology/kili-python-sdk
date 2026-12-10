@@ -34,7 +34,7 @@ from kili.domain.notification import NotificationFilter, NotificationId
 from kili.domain.organization import OrganizationFilters
 from kili.domain.project import InputType, ProjectId
 from kili.domain.types import ListOrTuple
-from kili.exceptions import MutationOutcomeUnknownError
+from kili.exceptions import GraphQLError, MutationOutcomeUnknownError
 from kili.services.asset_import.constants import (
     ALLOWED_EXTENSIONS_BY_INPUT_TYPE,
     IMPORT_BATCH_SIZE,
@@ -338,10 +338,16 @@ class BaseBatchImporter:  # pylint: disable=too-many-instance-attributes
             },
             "where": {"id": self.project_id},
         }
-        result = self.kili.graphql_client.execute(GQL_APPEND_MANY_ASSETS, payload)
-        created_assets = format_result("data", result, None, self.kili.http_client)
-        created_assets_ids = [asset["id"] for asset in created_assets]
-        # The backend skips an external id another import created since the project was read
+        # The backend skips an external id another import created since the project was read,
+        # and refuses the batch when that leaves nothing to create
+        try:
+            result = self.kili.graphql_client.execute(GQL_APPEND_MANY_ASSETS, payload)
+            created_assets = format_result("data", result, None, self.kili.http_client)
+            created_assets_ids = [asset["id"] for asset in created_assets]
+        except GraphQLError as error:
+            if "[duplicatedExternalId]" not in str(error):
+                raise
+            created_assets_ids = []
         created_assets_ids_set = set(created_assets_ids)
         warn_external_ids_in_project(
             [asset["external_id"] for asset in assets if asset["id"] not in created_assets_ids_set]
