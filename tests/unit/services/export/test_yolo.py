@@ -288,6 +288,24 @@ def test_a_downloaded_image_is_copied_under_the_name_of_each_of_its_several_labe
     assert all(path.read_bytes() == b"jpeg" for path in images)
 
 
+def test_an_image_not_downloaded_is_not_copied_for_its_several_labels(tmp_path: Path):
+    label = {"jsonResponse": {"JOB_0": job_object_detection["JOB_0"]}}
+
+    _, _, labels_folder, images = _write_asset(
+        {"externalId": "two.jpg", "content": "", "latestLabels": [label] * 2},
+        "IMAGE",
+        None,
+        tmp_path / "export",
+        with_assets=True,
+    )
+
+    assert sorted(path.name for path in labels_folder.iterdir()) == [
+        "two_label1.txt",
+        "two_label2.txt",
+    ]
+    assert images == {Path()}
+
+
 def test_a_downloaded_frame_of_a_video_with_several_labels_is_listed_and_copied_per_label(
     tmp_path: Path,
 ):
@@ -299,10 +317,10 @@ def test_a_downloaded_frame_of_a_video_with_several_labels_is_listed_and_copied_
 
     _, listed, labels_folder, images = _write_asset(
         {
-            **asset_video,
-            "latestLabels": [asset_video["latestLabel"]] * 2,
-            "latestLabel": None,
+            "externalId": asset_video["externalId"],
+            "content": asset_video["content"],
             "jsonContent": [str(frame) for frame in frames],
+            "latestLabels": [asset_video["latestLabel"]] * 2,
         },
         "VIDEO",
         None,
@@ -590,10 +608,9 @@ def test_yolo_v8_writes_a_detect_and_a_segment_dataset_on_box_and_polygon_jobs(
 def test_the_readme_notes_the_image_copies_of_an_asset_with_several_labels(
     mocker: pytest_mock.MockerFixture, tmp_path: Path, label_count: int
 ):
-    labels = [assets[0]["latestLabel"]] * label_count
-    folder = _export(
-        mocker, tmp_path, exported=[{**assets[0], "latestLabel": None, "latestLabels": labels}]
-    )
+    asset = {key: value for key, value in assets[0].items() if key != "latestLabel"}
+    asset["latestLabels"] = [assets[0]["latestLabel"]] * label_count
+    folder = _export(mocker, tmp_path, exported=[asset])
     assert folder is not None
 
     readme = (folder / "README.kili.txt").read_text()

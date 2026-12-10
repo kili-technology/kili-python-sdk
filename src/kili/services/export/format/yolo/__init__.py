@@ -219,8 +219,10 @@ class YoloExporter(AbstractExporter):
         if file.stem == file.image or not image.is_file():
             return image
         copy = self.images_folder / f"{label_filename.removesuffix('.txt')}{image.suffix}"
-        copy.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(image, copy)
+        # Each dataset folder has a label file of this name: one copy serves them all
+        if not copy.exists():
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(image, copy)
         return copy
 
 
