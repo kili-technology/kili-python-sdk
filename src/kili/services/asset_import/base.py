@@ -34,7 +34,7 @@ from kili.domain.notification import NotificationFilter, NotificationId
 from kili.domain.organization import OrganizationFilters
 from kili.domain.project import InputType, ProjectId
 from kili.domain.types import ListOrTuple
-from kili.exceptions import MutationOutcomeUnknownError
+from kili.exceptions import GraphQLError, MutationOutcomeUnknownError
 from kili.services.asset_import.constants import (
     ALLOWED_EXTENSIONS_BY_INPUT_TYPE,
     IMPORT_BATCH_SIZE,
@@ -53,6 +53,24 @@ from kili.utils.tqdm import tqdm
 
 FILTER_EXISTING_BATCH_SIZE = 1000
 MAX_ASSET_EXTERNAL_IDS_TO_LOG = 20
+
+
+def warn_external_ids_in_project(external_ids: list[str]) -> None:
+    """Warn that the assets of these external ids were not imported, the project having them."""
+    if len(external_ids) == 0:
+        return
+    if len(external_ids) <= MAX_ASSET_EXTERNAL_IDS_TO_LOG:
+        message = (
+            "The following assets were not imported because their external_id are"
+            f" already in the project: {', '.join(external_ids)}"
+        )
+    else:
+        message = (
+            f"{len(external_ids)} assets were not imported because their external_id are"
+            " already in the project"
+        )
+    warnings.warn(message, stacklevel=3)
+
 
 if TYPE_CHECKING:
     from kili.client import Kili
@@ -320,9 +338,21 @@ class BaseBatchImporter:  # pylint: disable=too-many-instance-attributes
             },
             "where": {"id": self.project_id},
         }
-        result = self.kili.graphql_client.execute(GQL_APPEND_MANY_ASSETS, payload)
-        created_assets = format_result("data", result, None, self.kili.http_client)
-        return [asset["id"] for asset in created_assets]
+        # The backend skips an external id another import created since the project was read,
+        # and refuses the batch when that leaves nothing to create
+        try:
+            result = self.kili.graphql_client.execute(GQL_APPEND_MANY_ASSETS, payload)
+            created_assets = format_result("data", result, None, self.kili.http_client)
+            created_assets_ids = [asset["id"] for asset in created_assets]
+        except GraphQLError as error:
+            if "[duplicatedExternalId]" not in str(error):
+                raise
+            created_assets_ids = []
+        created_assets_ids_set = set(created_assets_ids)
+        warn_external_ids_in_project(
+            [asset["external_id"] for asset in assets if asset["id"] not in created_assets_ids_set]
+        )
+        return created_assets_ids
 
     def import_to_kili(self, assets: list[KiliResolverAsset]):
         """Import assets to Kili with the right resolver.
@@ -724,20 +754,7 @@ class BaseAbstractAssetImporter(abc.ABC):
             raise ImportValidationError(
                 "No assets to import, all given external_ids already exist in the project"
             )
-        nb_duplicate_assets = len(external_ids_in_project)
-        if nb_duplicate_assets > 0:
-            if nb_duplicate_assets <= MAX_ASSET_EXTERNAL_IDS_TO_LOG:
-                warnings.warn(
-                    "The following assets were not imported because their external_id are"
-                    f" already in the project: {', '.join(external_ids_in_project)}",
-                    stacklevel=2,
-                )
-            else:
-                warnings.warn(
-                    f"{nb_duplicate_assets} assets were not imported because their external_id are"
-                    " already in the project",
-                    stacklevel=2,
-                )
+        warn_external_ids_in_project(external_ids_in_project)
         filtered_assets = [
             asset
             for asset in assets
