@@ -1,4 +1,4 @@
-# pylint: disable=missing-docstring
+# pylint: disable=missing-docstring,protected-access
 
 import copy
 from pathlib import Path
@@ -26,19 +26,17 @@ from tests.fakes.fake_data import (
     asset_video,
     big_image_layers,
     category_ids,
+    job_object_detection,
 )
 from tests.unit.services.export.fakes.fake_content_repository import (
     FakeContentRepository,
 )
 
 
-def _write_asset(
-    asset: dict, input_type: str, repository, export_root: Path, with_assets: bool = False
-):
-    """An exporter's `_write_asset`, its detect folder at the root.
-
-    Return the remote rows, the video's frames, the labels folder and the downloaded images.
-    """
+def _exporter(
+    input_type: str, repository, export_root: Path, with_assets: bool = False
+) -> YoloExporter:
+    """An exporter of project `project`, its detect folder at the root."""
     exporter = YoloExporter.__new__(YoloExporter)
     exporter.project = {
         "inputType": input_type,
@@ -51,7 +49,17 @@ def _write_asset(
     exporter.folders = {"": YoloFolder("detect", category_ids)}
     exporter.with_assets = with_assets
     exporter.content_repository = repository
-    # pylint: disable-next=protected-access  # the per-asset writer is what these tests drive
+    return exporter
+
+
+def _write_asset(
+    asset: dict, input_type: str, repository, export_root: Path, with_assets: bool = False
+):
+    """An exporter's `_write_asset`, its detect folder at the root.
+
+    Return the remote rows, the video's frames, the labels folder and the downloaded images.
+    """
+    exporter = _exporter(input_type, repository, export_root, with_assets)
     rows, frames_by_folder, images = exporter._write_asset(asset)
     return rows, frames_by_folder[""], Path(export_root) / "project" / "labels", images
 
@@ -264,6 +272,106 @@ def test_a_downloaded_big_image_is_exported_as_its_image(tmp_path: Path, layers:
     assert [float(value) for value in line[1:]] == pytest.approx([0.5, 0.5, 0.5, 0.5])
 
 
+@pytest.mark.parametrize("label_count", [1, 2])
+def test_a_downloaded_image_is_copied_under_the_name_of_each_of_its_several_label_files(
+    tmp_path: Path, label_count: int
+):
+    exporter = _exporter("IMAGE", None, tmp_path / "export", with_assets=True)
+    image = exporter.images_folder / "two.jpg"
+    image.parent.mkdir(parents=True)
+    image.write_bytes(b"jpeg")
+    label = {"jsonResponse": {"JOB_0": job_object_detection["JOB_0"]}}
+
+    _, _, images = exporter._write_asset(
+        {"externalId": "two.jpg", "content": str(image), "latestLabels": [label] * label_count}
+    )
+    exporter._keep_images(images)
+
+    stems = ["two"] if label_count == 1 else ["two_label1", "two_label2"]
+    assert sorted(path.name for path in (exporter.base_folder / "labels").iterdir()) == [
+        f"{stem}.txt" for stem in stems
+    ]
+    assert {path.name: path.read_bytes() for path in exporter.images_folder.iterdir()} == {
+        f"{stem}.jpg": b"jpeg" for stem in stems
+    }
+    assert sorted(path.name for path in exporter.base_folder.iterdir()) == ["images", "labels"]
+
+
+@pytest.mark.parametrize("first", ["pair.jpg", "pair_label1.jpg"])
+def test_an_image_copy_keeps_its_own_pixels_when_another_asset_has_its_name(
+    tmp_path: Path, first: str
+):
+    exporter = _exporter("IMAGE", None, tmp_path / "export", with_assets=True)
+    exporter.images_folder.mkdir(parents=True)
+    names = sorted(["pair.jpg", "pair_label1.jpg"], key=lambda name: name != first)
+    # Every image is downloaded before any label file is written
+    for name in names:
+        (exporter.images_folder / name).write_bytes(name.encode())
+    label = {"jsonResponse": {"JOB_0": job_object_detection["JOB_0"]}}
+
+    images: set[Path] = set()
+    for name in names:
+        content = str(exporter.images_folder / name)
+        images |= exporter._write_asset(
+            {"externalId": name, "content": content, "latestLabels": [label] * 2}
+        )[2]
+    exporter._keep_images(images)
+
+    assert {path.name: path.read_bytes() for path in exporter.images_folder.iterdir()} == {
+        "pair_label1.jpg": b"pair.jpg",
+        "pair_label2.jpg": b"pair.jpg",
+        "pair_label1_label1.jpg": b"pair_label1.jpg",
+        "pair_label1_label2.jpg": b"pair_label1.jpg",
+    }
+
+
+def test_an_image_not_downloaded_is_not_copied_for_its_several_labels(tmp_path: Path):
+    label = {"jsonResponse": {"JOB_0": job_object_detection["JOB_0"]}}
+
+    _, _, labels_folder, images = _write_asset(
+        {"externalId": "two.jpg", "content": "", "latestLabels": [label] * 2},
+        "IMAGE",
+        None,
+        tmp_path / "export",
+        with_assets=True,
+    )
+
+    assert sorted(path.name for path in labels_folder.iterdir()) == [
+        "two_label1.txt",
+        "two_label2.txt",
+    ]
+    assert images == {Path()}
+
+
+def test_a_downloaded_frame_of_a_video_with_several_labels_is_listed_and_copied_per_label(
+    tmp_path: Path,
+):
+    exporter = _exporter("VIDEO", None, tmp_path / "export", with_assets=True)
+    exporter.images_folder.mkdir(parents=True)
+    frames = [exporter.images_folder / f"video_1_{i + 1}.jpg" for i in range(4)]
+    for frame in frames:
+        frame.write_bytes(frame.name.encode())
+
+    _, frames_by_folder, images = exporter._write_asset(
+        {
+            "externalId": asset_video["externalId"],
+            "content": asset_video["content"],
+            "jsonContent": [str(frame) for frame in frames],
+            "latestLabels": [asset_video["latestLabel"]] * 2,
+        }
+    )
+    exporter._keep_images(images)
+
+    stems = sorted(f"video_1_{i + 1}_label{n}" for i in range(4) for n in (1, 2))
+    assert frames_by_folder[""] == stems
+    assert sorted(path.name for path in (exporter.base_folder / "labels").iterdir()) == [
+        f"{stem}.txt" for stem in stems
+    ]
+    assert {path.name: path.read_bytes() for path in exporter.images_folder.iterdir()} == {
+        f"{stem}.jpg": f"{stem[: -len('_label1')]}.jpg".encode() for stem in stems
+    }
+
+
 def test_convert_from_kili_to_yolo_format():
     converted_annotations = convert_from_kili_to_yolo_format(
         "JOB_0", asset_image_1["latestLabel"], category_ids
@@ -455,8 +563,10 @@ def _export(
     jobs: Optional[list[str]] = None,
     remote: bool = False,
     bbox_as: str = "box",
+    exported: Optional[list[dict]] = None,
 ) -> Optional[Path]:
-    """Export the project, its interface down to `jobs` when given, and extract the archive.
+    """Export the project's `exported` assets, `assets` by default, its interface down to `jobs`
+    when given, and extract the archive.
 
     The image is served by Kili, unless `remote`: then the export lists it in remote_assets.csv.
     No archive, None.
@@ -467,7 +577,8 @@ def _export(
             job_id: project["jsonInterface"]["jobs"][job_id] for job_id in jobs
         }
     mocker.patch(
-        "kili.services.export.format.base.fetch_assets", return_value=copy.deepcopy(assets)
+        "kili.services.export.format.base.fetch_assets",
+        return_value=copy.deepcopy(exported or assets),
     )
     mocker.patch.object(YoloExporter, "_has_data_connection", return_value=False)
     if remote:
@@ -526,6 +637,19 @@ def test_yolo_v8_writes_a_detect_and_a_segment_dataset_on_box_and_polygon_jobs(
     assert (folder / "segment" / "labels" / "trees.txt").read_text() == f"0 {POLYGON}\n"
     assert not (folder / "labels").exists()
     assert not (folder / "data.yaml").exists()
+
+
+@pytest.mark.parametrize("label_count", [1, 2])
+def test_the_readme_notes_the_image_copies_of_an_asset_with_several_labels(
+    mocker: pytest_mock.MockerFixture, tmp_path: Path, label_count: int
+):
+    asset = {key: value for key, value in assets[0].items() if key != "latestLabel"}
+    asset["latestLabels"] = [assets[0]["latestLabel"]] * label_count
+    folder = _export(mocker, tmp_path, exported=[asset])
+    assert folder is not None
+
+    readme = (folder / "README.kili.txt").read_text()
+    assert ("images/<name>_label<n>.<extension>" in readme) == (label_count > 1)
 
 
 def test_yolo_v8_writes_an_obb_and_a_segment_dataset_when_boxes_are_oriented(

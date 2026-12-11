@@ -1,10 +1,13 @@
 """Common code for the yolo exporter, laid out by kili-formats as the app's export lays it out."""
 
+import shutil
 from pathlib import Path
 
 from kili_formats.layout import (
+    LabelFile,
     asset_label_files,
     exported_jobs,
+    labels_of,
     yolo_class_file,
     yolo_folders,
     yolo_label_file,
@@ -82,7 +85,8 @@ class YoloExporter(AbstractExporter):
 
     def process_and_save(self, assets: list[dict], output_filename: Path) -> None:
         """Write each asset's label files into every folder, as kili-formats lays them out, the
-        images shared: the downloaded images no label file describes are left out.
+        images shared: an image is named after its label file when its asset has several labels,
+        and the downloaded images no label file describes are left out.
         """
         self.logger.info(f"Exporting to yolo format {self.split_option}...")
         job_ids = sorted(
@@ -106,10 +110,12 @@ class YoloExporter(AbstractExporter):
         remote_rows: dict[tuple[str, str, str], None] = {}
         video_frames: dict[str, dict[str, list[str]]] = {path: {} for path in self.folders}
         images: set[Path] = set()
+        several_labels = False
         for asset in tqdm(assets, disable=self.disable_tqdm):
             asset_remote_rows, frames_by_folder, asset_images = self._write_asset(asset)
             remote_rows.update(dict.fromkeys(asset_remote_rows))
             images |= asset_images
+            several_labels = several_labels or len(labels_of(asset)) > 1
             for path, frame_names in frames_by_folder.items():
                 if frame_names:
                     video_frames[path][asset["externalId"]] = frame_names
@@ -118,12 +124,14 @@ class YoloExporter(AbstractExporter):
             if frames_by_asset:
                 self.write_video_metadata_file(frames_by_asset, self.base_folder / path)
         if self.with_assets:
-            keep_only_images(self.images_folder, images)
+            self._keep_images(images)
         if remote_rows:
             self.images_folder.mkdir(parents=True, exist_ok=True)
             self.write_remote_content_file([list(row) for row in remote_rows], self.images_folder)
 
-        self.create_readme_kili_file(self.export_root_folder, yolo_readme_notes(self.folders))
+        self.create_readme_kili_file(
+            self.export_root_folder, yolo_readme_notes(self.folders, several_labels)
+        )
         self.make_archive(self.export_root_folder, output_filename)
 
         self.logger.warning(output_filename)
@@ -188,9 +196,9 @@ class YoloExporter(AbstractExporter):
                 )
                 if self.with_assets:
                     if file.frame is None:
-                        images.add(Path(asset["content"]))
+                        images.add(self._image_of(file, label_filename, Path(asset["content"])))
                     elif file.frame < len(content_frames):
-                        images.add(content_frames[file.frame])
+                        images.add(self._image_of(file, label_filename, content_frames[file.frame]))
                 else:
                     url = (
                         frame_urls[file.frame]
@@ -199,10 +207,41 @@ class YoloExporter(AbstractExporter):
                     )
                     if not self.content_repository.is_serving(url):
                         remote_rows.append((asset["externalId"], url, label_filename))
-            frames_by_folder[path] = sorted(
-                {file.image for file in files if file.frame is not None}
-            )
+            # A frame is listed under the name its image and its label file are written with
+            frames_by_folder[path] = sorted({file.stem for file in files if file.frame is not None})
         return remote_rows, frames_by_folder, images
+
+    def _image_of(self, file: LabelFile, label_filename: str, image: Path) -> Path:
+        """The image `file` labels.
+
+        A copy, named after its label file, when `file` is one of its asset's several labels.
+        """
+        if file.stem == file.image or not image.is_file():
+            return image
+        name = f"{label_filename.removesuffix('.txt')}{image.suffix}"
+        copy = self._copies_folder / name
+        # Each dataset folder has a label file of this name: one copy serves them all
+        if not copy.exists():
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(image, copy)
+        return self.images_folder / name
+
+    @property
+    def _copies_folder(self) -> Path:
+        # Out of images/ until the downloads are pruned: a copy can take another asset's name
+        return self.base_folder / "copies"
+
+    def _keep_images(self, images: set[Path]) -> None:
+        """Remove the downloaded images no label file describes, then add the copies."""
+        keep_only_images(self.images_folder, images)
+        if self._copies_folder.is_dir():
+            shutil.copytree(
+                self._copies_folder,
+                self.images_folder,
+                copy_function=shutil.move,
+                dirs_exist_ok=True,
+            )
+            shutil.rmtree(self._copies_folder)
 
 
 def _write_labels_to_file(labels_folder: Path, filename: str, content: str) -> None:
