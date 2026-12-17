@@ -1,7 +1,7 @@
 """Set of common functions used by different export formats."""
 
 import warnings
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from typing import Optional
 
 from kili_formats.layout import keep_labels_of_version
@@ -112,6 +112,19 @@ def _made_with_ontology_version(
     return (asset for asset in assets if keep_labels_of_version(asset, ontology_version))
 
 
+def _each_once(assets: Iterable[dict]) -> Iterator[dict]:
+    """The assets, each once.
+
+    A later page returns an asset again once another one entered the query meanwhile, labelled,
+    and an export would write it twice, named apart from itself.
+    """
+    seen: set[str] = set()
+    for asset in assets:
+        if asset["id"] not in seen:
+            seen.add(asset["id"])
+            yield asset
+
+
 THRESHOLD_WARN_MANY_ASSETS = 1000
 
 
@@ -219,7 +232,7 @@ def fetch_assets(
     download_media_function, fields = get_download_assets_function(
         kili.kili_api_gateway, download_media, fields, ProjectId(project_id), local_media_dir
     )
-    assets_gen = kili.kili_api_gateway.list_assets(filters, fields, options)
+    assets_gen = _each_once(kili.kili_api_gateway.list_assets(filters, fields, options))
 
     if (label_type_in is not None) and (len(label_type_in) > 0):
         if export_type == "latest":
