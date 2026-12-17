@@ -2,6 +2,7 @@
 
 import warnings
 from collections.abc import Iterable, Iterator
+from pathlib import Path
 from typing import Optional
 
 from kili_formats.layout import keep_labels_of_version
@@ -141,6 +142,7 @@ def fetch_assets(
     asset_filter_kwargs: Optional[dict[str, object]],
     additional_fields: Optional[list[str]] = None,
     ontology_version: Optional[int] = None,
+    images_by_asset_dir: Optional[Path] = None,
 ) -> list[dict]:
     """Fetches assets.
 
@@ -161,6 +163,8 @@ def fetch_assets(
         additional_fields: Optional extra asset fields to fetch on top of the format defaults.
         ontology_version: Keep the labels made with this ontology version only, and the assets
             that hold one: the media of the others are not downloaded.
+        images_by_asset_dir: Where an image asset's media is downloaded when given, in a folder
+            named after the asset's id, for the export to name it apart from the others'.
 
     Returns:
         List of fetched assets.
@@ -230,7 +234,12 @@ def fetch_assets(
 
     options = QueryOptions(disable_tqdm=disable_tqdm)
     download_media_function, fields = get_download_assets_function(
-        kili.kili_api_gateway, download_media, fields, ProjectId(project_id), local_media_dir
+        kili.kili_api_gateway,
+        download_media,
+        fields,
+        ProjectId(project_id),
+        local_media_dir,
+        images_by_asset_dir,
     )
     assets_gen = _each_once(kili.kili_api_gateway.list_assets(filters, fields, options))
 

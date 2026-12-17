@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from kili_formats import convert_from_kili_to_coco_format
-from kili_formats.layout import exported_jobs, one_asset_per_label
+from kili_formats.layout import exported_jobs, one_asset_per_label, safe_path
 from kili_formats.types import Job
 
 from kili.domain.ontology import JobMLTask
@@ -14,7 +14,7 @@ from kili.services.export.exceptions import (
     NotCompatibleInputType,
     NotCompatibleOptions,
 )
-from kili.services.export.format.base import AbstractExporter
+from kili.services.export.format.base import AbstractExporter, downloaded_name, moved
 from kili.services.export.types import CocoAnnotationModifier
 
 DATA_SUBDIR = "data"
@@ -22,6 +22,8 @@ DATA_SUBDIR = "data"
 
 class CocoExporter(AbstractExporter):
     """Common code for COCO exporter."""
+
+    names_files_apart = True
 
     def _check_arguments_compatibility(self) -> None:
         """Checks if the export label format is compatible with the export options."""
@@ -52,8 +54,9 @@ class CocoExporter(AbstractExporter):
     def process_and_save(self, assets: list[dict], output_filename: Path):
         """Extract formatted annotations from labels."""
         clean_assets = self._count_ontology_versions(self.preprocess_assets(assets))
+        named_assets = [self._named_apart(asset) for asset in clean_assets]
         # An asset with several labels is exported once per label, as the app exports it
-        expanded_assets = [copy for asset in clean_assets for copy in one_asset_per_label(asset)]
+        expanded_assets = [copy for asset in named_assets for copy in one_asset_per_label(asset)]
         try:
             self._save_assets_export(
                 expanded_assets,
@@ -71,10 +74,26 @@ class CocoExporter(AbstractExporter):
                 and video.is_file()
             ):
                 video.unlink()
-        self.create_readme_kili_file(self.export_root_folder)
+        self.create_readme_kili_file(self.export_root_folder, self.names.readme_notes())
         self.make_archive(self.export_root_folder, output_filename)
 
         self.logger.warning(output_filename)
+
+    def _named_apart(self, asset: dict) -> dict:
+        # The asset, its image named apart from the other assets': once downloaded, moved to its
+        # name in the data folder; left at its URL, named after it in labels.json. A video's
+        # frames keep the names kili-formats gives them.
+        if self.project["inputType"] != "IMAGE":
+            return asset
+        external_id = asset["externalId"]
+        media = Path(str(asset["content"]))
+        if media.is_file():
+            path = self.names.take(
+                str(self.images_folder / downloaded_name(media, external_id)), external_id
+            )
+            return {**asset, "content": str(moved(media, Path(path)))}
+        path = self.names.take(str(self.images_folder / safe_path(external_id)), external_id)
+        return {**asset, "externalId": Path(path).relative_to(self.images_folder).as_posix()}
 
     def _save_assets_export(
         self,

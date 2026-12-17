@@ -8,6 +8,7 @@ from kili_formats.layout import (
     asset_label_files,
     exported_jobs,
     labels_of,
+    safe_path,
     yolo_class_file,
     yolo_folders,
     yolo_label_file,
@@ -22,7 +23,11 @@ from kili.services.export.exceptions import (
     NotCompatibleInputType,
     NotCompatibleOptions,
 )
-from kili.services.export.format.base import AbstractExporter, keep_only_images
+from kili.services.export.format.base import (
+    AbstractExporter,
+    downloaded_name,
+    keep_only_images,
+)
 from kili.utils.tqdm import tqdm
 
 
@@ -35,6 +40,8 @@ class YoloExporter(AbstractExporter):
     shared `images/`; with one, at the export's root. Split, each job's folder is written for its
     own task. The deprecated YOLO v4 has detect only.
     """
+
+    names_files_apart = True
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
@@ -130,7 +137,8 @@ class YoloExporter(AbstractExporter):
             self.write_remote_content_file([list(row) for row in remote_rows], self.images_folder)
 
         self.create_readme_kili_file(
-            self.export_root_folder, yolo_readme_notes(self.folders, several_labels)
+            self.export_root_folder,
+            [*yolo_readme_notes(self.folders, several_labels), *self.names.readme_notes()],
         )
         self.make_archive(self.export_root_folder, output_filename)
 
@@ -141,10 +149,20 @@ class YoloExporter(AbstractExporter):
     ) -> tuple[list[tuple[str, str, str]], dict[str, list[str]], set[Path]]:
         """Write an asset's label files into every folder.
 
+        An image asset's are named apart from the other assets' (`ExportNames.take_yolo_name`).
+
         Return the rows of the remote images they point to, each folder's video frames, and the
         downloaded images they describe.
         """
         input_type = self.project["inputType"]
+        # A video's frames are named after its external id and their index; an image asset with no
+        # label writes nothing and takes no name
+        named = asset
+        if input_type != "VIDEO" and labels_of(asset):
+            named = {
+                **asset,
+                "externalId": self.names.take_yolo_name(asset["externalId"], len(labels_of(asset))),
+            }
         # Downloaded, a video's jsonContent is its frames' paths; a big image's, its tile layers
         content_frames = (
             [Path(path) for path in asset["jsonContent"]]
@@ -181,7 +199,7 @@ class YoloExporter(AbstractExporter):
         frames_by_folder: dict[str, list[str]] = {}
         for path, folder in self.folders.items():
             files = asset_label_files(
-                asset,
+                named,
                 input_type,
                 [category.job_id for category in folder.categories.values()],
                 len(content_frames) or len(frame_urls),
@@ -196,9 +214,15 @@ class YoloExporter(AbstractExporter):
                 )
                 if self.with_assets:
                     if file.frame is None:
-                        images.add(self._image_of(file, label_filename, Path(asset["content"])))
+                        image = Path(asset["content"])
+                        images.add(
+                            self._image_of(
+                                file, label_filename, image, _extension(image, asset["externalId"])
+                            )
+                        )
                     elif file.frame < len(content_frames):
-                        images.add(self._image_of(file, label_filename, content_frames[file.frame]))
+                        frame = content_frames[file.frame]
+                        images.add(self._image_of(file, label_filename, frame, frame.suffix))
                 else:
                     url = (
                         frame_urls[file.frame]
@@ -211,19 +235,25 @@ class YoloExporter(AbstractExporter):
             frames_by_folder[path] = sorted({file.stem for file in files if file.frame is not None})
         return remote_rows, frames_by_folder, images
 
-    def _image_of(self, file: LabelFile, label_filename: str, image: Path) -> Path:
-        """The image `file` labels.
+    def _image_of(self, file: LabelFile, label_filename: str, image: Path, extension: str) -> Path:
+        """The image `file` labels, named after its label file, `extension` after it.
 
-        A copy, named after its label file, when `file` is one of its asset's several labels.
+        YOLO pairs an image with the label file of its name. The image is moved there, or copied
+        when `file` is one of its asset's several labels.
         """
-        if file.stem == file.image or not image.is_file():
+        name = f"{label_filename.removesuffix('.txt')}{extension}"
+        if (self.images_folder / name).resolve() == image.resolve():
             return image
-        name = f"{label_filename.removesuffix('.txt')}{image.suffix}"
         copy = self._copies_folder / name
         # Each dataset folder has a label file of this name: one copy serves them all
         if not copy.exists():
+            if not image.is_file():
+                return image
             copy.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(image, copy)
+            if file.stem == file.image:
+                shutil.move(image, copy)
+            else:
+                shutil.copyfile(image, copy)
         return self.images_folder / name
 
     @property
@@ -242,6 +272,15 @@ class YoloExporter(AbstractExporter):
                 dirs_exist_ok=True,
             )
             shutil.rmtree(self._copies_folder)
+
+
+def _extension(image: Path, external_id: str) -> str:
+    """The extension of an image asset's downloaded image, as its YOLO label file drops it.
+
+    The external id's image extension, or the one its content type gave.
+    """
+    stem = yolo_label_filename(safe_path(external_id)).removesuffix(".txt")
+    return downloaded_name(image, external_id)[len(stem) :]
 
 
 def _write_labels_to_file(labels_folder: Path, filename: str, content: str) -> None:

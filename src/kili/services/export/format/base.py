@@ -14,11 +14,13 @@ from kili_formats.layout import (
     REMOTE_ASSETS_FILE,
     REMOTE_ASSETS_HEADER,
     VIDEO_METADATA_FILE,
+    ExportNames,
     OntologyVersions,
     asset_label_files,
     one_asset_per_label,
     ontology_files,
     readme,
+    safe_path,
     write_ontology_versions,
 )
 from kili_formats.layout import video_metadata as layout_video_metadata
@@ -75,6 +77,22 @@ class ExportParams(NamedTuple):
     ontology_version: OntologyVersionFilter = "all"
 
 
+def downloaded_name(media: Path, external_id: str) -> str:
+    """The name the media of the asset `external_id` was downloaded under, from its path.
+
+    The name `image_filename` gives it, in the subfolders its external id holds.
+    """
+    return "/".join(media.parts[-len(safe_path(external_id).split("/")) :])
+
+
+def moved(media: Path, path: Path) -> Path:
+    """`media` moved to `path`, its folder created."""
+    if media.resolve() != path.resolve():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(media, path)
+    return path
+
+
 def keep_only_images(images_folder: Path, images: set[Path]) -> None:
     """Remove the downloaded media no label file describes: a frame without a shape, a native
     video once cut, the image of an asset without a label.
@@ -110,6 +128,9 @@ class AbstractExporter(ABC):  # pylint: disable=too-many-instance-attributes
     # The project's current ontology version, once an export has read it: None without ontology
     # versioning, and the export then writes no ontology version
     current_ontology_version: Optional[int] = None
+    # Whether the format names each image asset's files apart from the other assets' (`names`):
+    # their media are then downloaded apart, each asset's in a folder of its own
+    names_files_apart = False
 
     # pylint: disable=too-many-arguments
     def __init__(
@@ -142,6 +163,8 @@ class AbstractExporter(ABC):  # pylint: disable=too-many-instance-attributes
         self.include_sent_back_labels = export_params.include_sent_back_labels
         self.ontology_version: OntologyVersionFilter = export_params.ontology_version
         self.ontology_versions = OntologyVersions()
+        # The names of the files the export gave, taken in the assets' order once downloaded
+        self.names = ExportNames()
 
         self.project = kili.kili_api_gateway.get_project(
             self.project_id,
@@ -323,6 +346,9 @@ class AbstractExporter(ABC):  # pylint: disable=too-many-instance-attributes
                 additional_fields=additional_fields,
                 ontology_version=(
                     self.current_ontology_version if self.ontology_version == "current" else None
+                ),
+                images_by_asset_dir=(
+                    self.export_root_folder / "downloads" if self.names_files_apart else None
                 ),
             )
 

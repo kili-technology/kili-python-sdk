@@ -8,7 +8,7 @@ from zipfile import ZipFile
 import pytest
 import pytest_mock
 from kili_formats import convert_from_kili_to_yolo_format
-from kili_formats.layout import YoloFolder, yolo_class_file
+from kili_formats.layout import ExportNames, YoloFolder, yolo_class_file
 
 from kili.adapters.http_client import HttpClient
 from kili.presentation.client.label import LabelClientMethods
@@ -49,6 +49,7 @@ def _exporter(
     exporter.folders = {"": YoloFolder("detect", category_ids)}
     exporter.with_assets = with_assets
     exporter.content_repository = repository
+    exporter.names = ExportNames()
     return exporter
 
 
@@ -264,7 +265,8 @@ def test_a_downloaded_big_image_is_exported_as_its_image(tmp_path: Path, layers:
         with_assets=True,
     )
 
-    assert images == {image}
+    # Downloaded apart, it is laid out under its label file's name
+    assert images == {tmp_path / "export" / "project" / "images" / "big.jpg"}
     assert frames == []
     assert rows == []
     line = (labels_folder / "big.txt").read_text().split()
@@ -297,9 +299,32 @@ def test_a_downloaded_image_is_copied_under_the_name_of_each_of_its_several_labe
     assert sorted(path.name for path in exporter.base_folder.iterdir()) == ["images", "labels"]
 
 
-@pytest.mark.parametrize("first", ["pair.jpg", "pair_label1.jpg"])
+@pytest.mark.parametrize(
+    ("first", "copies"),
+    [
+        # The first asset holds its label files' names: the other is numbered
+        (
+            "pair.jpg",
+            {
+                "pair_label1.jpg": b"pair.jpg",
+                "pair_label2.jpg": b"pair.jpg",
+                "pair_label1_2_label1.jpg": b"pair_label1.jpg",
+                "pair_label1_2_label2.jpg": b"pair_label1.jpg",
+            },
+        ),
+        (
+            "pair_label1.jpg",
+            {
+                "pair_label1_label1.jpg": b"pair_label1.jpg",
+                "pair_label1_label2.jpg": b"pair_label1.jpg",
+                "pair_2_label1.jpg": b"pair.jpg",
+                "pair_2_label2.jpg": b"pair.jpg",
+            },
+        ),
+    ],
+)
 def test_an_image_copy_keeps_its_own_pixels_when_another_asset_has_its_name(
-    tmp_path: Path, first: str
+    tmp_path: Path, first: str, copies: dict
 ):
     exporter = _exporter("IMAGE", None, tmp_path / "export", with_assets=True)
     exporter.images_folder.mkdir(parents=True)
@@ -317,12 +342,7 @@ def test_an_image_copy_keeps_its_own_pixels_when_another_asset_has_its_name(
         )[2]
     exporter._keep_images(images)
 
-    assert {path.name: path.read_bytes() for path in exporter.images_folder.iterdir()} == {
-        "pair_label1.jpg": b"pair.jpg",
-        "pair_label2.jpg": b"pair.jpg",
-        "pair_label1_label1.jpg": b"pair_label1.jpg",
-        "pair_label1_label2.jpg": b"pair_label1.jpg",
-    }
+    assert {path.name: path.read_bytes() for path in exporter.images_folder.iterdir()} == copies
 
 
 def test_an_image_not_downloaded_is_not_copied_for_its_several_labels(tmp_path: Path):
