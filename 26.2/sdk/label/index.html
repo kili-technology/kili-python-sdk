@@ -3784,8 +3784,9 @@
 <span class="sd">            - COCO for object detection tasks (bounding box, polygon and semantic segmentation).</span>
 <span class="sd">            - Pascal VOC for object detection tasks (bounding box only: polygons and semantic</span>
 <span class="sd">                segmentations are not exported).</span>
-<span class="sd">            An asset with several labels gets a file per label, suffixed `_label&lt;n&gt;`, beside its</span>
-<span class="sd">            image, written once; a video, a file per frame holding a shape.</span>
+<span class="sd">            An asset with several labels gets a file per label, suffixed `_label&lt;n&gt;`: in YOLO,</span>
+<span class="sd">            each beside a copy of the image named after it; in the other formats, beside the</span>
+<span class="sd">            image, written once. A video gets a file per frame holding a shape.</span>
 
 <span class="sd">        !!! warning "Cloud storage"</span>
 <span class="sd">            Export with asset download (`with_assets=True`) is not allowed for projects connected to a cloud storage.</span>
@@ -6117,8 +6118,9 @@ storage, even after retries. Running the call again downloads it with a new link
 <li>COCO for object detection tasks (bounding box, polygon and semantic segmentation).</li>
 <li>Pascal VOC for object detection tasks (bounding box only: polygons and semantic
     segmentations are not exported).
-An asset with several labels gets a file per label, suffixed <code>_label&lt;n&gt;</code>, beside its
-image, written once; a video, a file per frame holding a shape.</li>
+An asset with several labels gets a file per label, suffixed <code>_label&lt;n&gt;</code>: in YOLO,
+each beside a copy of the image named after it; in the other formats, beside the
+image, written once. A video gets a file per frame holding a shape.</li>
 </ul>
 </div>
 <div class="admonition warning">
@@ -6265,8 +6267,9 @@ image, written once; a video, a file per frame holding a shape.</li>
 <span class="sd">        - COCO for object detection tasks (bounding box, polygon and semantic segmentation).</span>
 <span class="sd">        - Pascal VOC for object detection tasks (bounding box only: polygons and semantic</span>
 <span class="sd">            segmentations are not exported).</span>
-<span class="sd">        An asset with several labels gets a file per label, suffixed `_label&lt;n&gt;`, beside its</span>
-<span class="sd">        image, written once; a video, a file per frame holding a shape.</span>
+<span class="sd">        An asset with several labels gets a file per label, suffixed `_label&lt;n&gt;`: in YOLO,</span>
+<span class="sd">        each beside a copy of the image named after it; in the other formats, beside the</span>
+<span class="sd">        image, written once. A video gets a file per frame holding a shape.</span>
 
 <span class="sd">    !!! warning "Cloud storage"</span>
 <span class="sd">        Export with asset download (`with_assets=True`) is not allowed for projects connected to a cloud storage.</span>
