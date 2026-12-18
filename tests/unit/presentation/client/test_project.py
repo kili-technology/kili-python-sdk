@@ -60,3 +60,17 @@ def test_given_known_tag_names_when_creating_a_project_it_tags_the_project_creat
     kili_api_gateway.check_tag.assert_called_once_with(
         project_id="project-id", tag_id=TagId("tag-1")
     )
+
+
+def test_given_a_tag_name_given_twice_when_creating_a_project_it_tags_the_project_once(
+    kili: ProjectClientMethods, kili_api_gateway: KiliAPIGateway
+):
+    # When
+    kili.create_project(
+        title="X", input_type="IMAGE", json_interface=JSON_INTERFACE, tags=["reviewed", "reviewed"]
+    )
+
+    # Then
+    kili_api_gateway.check_tag.assert_called_once_with(
+        project_id="project-id", tag_id=TagId("tag-1")
+    )
