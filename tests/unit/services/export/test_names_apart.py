@@ -397,6 +397,37 @@ def test_yolo_refuses_an_image_named_like_another_asset_s_folder(
         _export(mocker, tmp_path, "yolo", assets)
 
 
+@pytest.mark.parametrize("fmt", ["coco", "pascal_voc", "yolo"])
+def test_an_image_in_the_way_of_another_asset_s_folder_is_refused(
+    mocker: pytest_mock.MockerFixture, tmp_path: Path, fmt: str
+):
+    # Written first, photo.jpg leaves no folder photo.jpg for crop.jpg, whose two labels YOLO pairs
+    # each with a copy of it
+    assets = [_asset(0, "photo.jpg", label_count=1), _asset(1, "photo.jpg/crop.jpg", label_count=2)]
+
+    with pytest.raises(FileExistsError, match="crop.*jpg in photo.jpg, another asset's image"):
+        _export(mocker, tmp_path, fmt, assets, export_type="latest_from_last_step")
+
+
+def test_yolo_exports_an_image_left_at_its_url_named_like_another_asset_s_folder(
+    mocker: pytest_mock.MockerFixture, tmp_path: Path
+):
+    # Not downloaded, the big image scene.jpg writes no image scene, the folder of scene/a.jpg
+    assets = [_asset(0, "scene/a.jpg"), {**_asset(1, "scene.jpg"), "content": ""}]
+
+    folder = _export(mocker, tmp_path, "yolo", assets)
+
+    assert sorted(
+        path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()
+    ) == [
+        "README.kili.txt",
+        "data.yaml",
+        "images/scene/a.jpg",
+        "labels/scene.txt",
+        "labels/scene/a.txt",
+    ]
+
+
 def test_pascal_voc_names_an_image_left_at_its_url_apart(
     mocker: pytest_mock.MockerFixture, tmp_path: Path
 ):

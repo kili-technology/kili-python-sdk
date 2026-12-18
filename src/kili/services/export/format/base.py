@@ -87,11 +87,22 @@ def downloaded_name(media: Path, external_id: str) -> str:
     return "/".join(media.parts[-len(safe_path(external_id).split("/")) :])
 
 
+def folder_made(path: Path) -> Path:
+    """`path`, its folder created: refused when a folder of it is another asset's image."""
+    image = next((folder for folder in path.parents if folder.is_file()), None)
+    if image is not None:
+        raise FileExistsError(
+            f"An asset's image would be exported as {path.name} in {image.name}, another asset's"
+            " image: rename one of the two assets' external ids."
+        )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def moved(media: Path, path: Path) -> Path:
     """`media` moved to `path`, its folder created."""
     if media.resolve() != path.resolve():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(media, path)
+        shutil.move(media, folder_made(path))
     return path
 
 
