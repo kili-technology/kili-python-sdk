@@ -52,7 +52,7 @@ The first use case is when you have a model in production.
 When it receives assets, it automatically feeds a Kili project with both the asset and the predicted label.
 You also have human workforce whose job is to monitor the quality of the model.
 They manually label a portion of the data after it had been pre-labeled by the model.
-When a human submits a label, the inference score (model vs. human) for that label is automatically computed.
+When a human label finishes the asset (after its review, when the project has one), Kili scores the latest prediction of each model on the asset against it (model vs. human). Each inference label stores its score in its `inferenceMark` field, and the asset stores the score of its latest inference label. A prediction not compared yet has no score: its `inferenceMark` is `None`.
 Low inference scores can indicate either a model performing badly on some kind of data, or a disagreement between humans and the model.
 This can help you to:
 
@@ -63,7 +63,7 @@ The second use case is when you used Kili to label data and you have the first i
 You can now use a part of the labeled dataset as testing data, and quickly get test scores.
 Of course, you could use your own metrics (rather than our own definition of agreement), but using Kili lets you quickly filter and indentify the assets where your model differs the most from the ground truth.
 
-- When you push an inference-type label to an asset, the inference score is automatically computed for the most recent label added to this asset.
+- When you push an inference-type label to an asset a human label already finished, it is automatically scored against the asset's latest human label.
 - You can filter on low inference score, to understand why your model is failing, and how to fix it (getting more data, splitting or merging categories, etc.).
 
 With Kili, you can quickly iterate on the data used to train your model, to get a better model faster.
@@ -199,14 +199,14 @@ kili.append_labels(
 )
 ```
 
-Note: that the inference metric could appear as None at the beginning (as those calculs can be complex we choose to do it in a separate way and so the return could be delayed). Just wait a bit before trigger the fetch of the labels.
+Note: Kili computes the scores in the background, within seconds of a human label finishing the asset. Until then, `inferenceMark` is `None`: wait a bit before fetching the labels.
 
-You can now fetch the agreement between the human and the model, for human labels:
+You can now fetch the agreement between the model and the human, from the inference labels:
 
 
 ```python
 labels = kili.labels(
-    project_id=project_id, fields=["inferenceMark", "id", "labelOf.id"], type_in=["DEFAULT"]
+    project_id=project_id, fields=["inferenceMark", "id", "labelOf.id"], type_in=["INFERENCE"]
 )
 print(labels)
 ```
@@ -223,27 +223,28 @@ This allows you to identify problems:
 
 ```python
 for label in labels:
-    # this label has disagreement between human and model
-    if label["inferenceMark"] < 1:
+    # this prediction disagrees with the human
+    if label["inferenceMark"] is not None and label["inferenceMark"] < 1:
         asset_id = label["labelOf"]["id"]
         # get the model-generated label
         inference_label = kili.labels(
-            project_id=project_id,
-            asset_id=asset_id,
-            type_in=["INFERENCE"],
-            output_format="parsed_label",
-            disable_tqdm=True,
-        )[0]
-        # get the human-made label
-        human_label = kili.labels(
             project_id=project_id,
             label_id=label["id"],
             output_format="parsed_label",
             disable_tqdm=True,
         )[0]
-
         inference_category = inference_label.jobs["CLASSIFICATION_JOB"].category.name
-        human_category = human_label.jobs["CLASSIFICATION_JOB"].category.name
+        # get the human-made label
+        human_labels = kili.labels(
+            project_id=project_id,
+            asset_id=asset_id,
+            type_in=["DEFAULT", "REVIEW"],
+            fields=["createdAt", "jsonResponse"],
+            disable_tqdm=True,
+        )
+        # the prediction is scored against the asset's latest human label
+        latest = max(human_labels, key=lambda lab: lab["createdAt"])
+        human_category = latest["jsonResponse"]["CLASSIFICATION_JOB"]["categories"][0]["name"]
         print(
             f"The model predicted {inference_category} but the human predicted {human_category} for"
             f" asset with id {asset_id}."
@@ -367,7 +368,7 @@ kili.append_labels(
 
 ```python
 labels = kili.labels(
-    project_id=project_id, fields=["inferenceMark", "id", "labelOf.id"], type_in=["DEFAULT"]
+    project_id=project_id, fields=["inferenceMark", "id", "labelOf.id"], type_in=["INFERENCE"]
 )
 print(labels)
 ```
@@ -384,17 +385,9 @@ We can now print out a list of disagreements between human and machine labels:
 
 ```python
 for label in labels:
-    if label["inferenceMark"] < 1:
+    if label["inferenceMark"] is not None and label["inferenceMark"] < 1:
+        asset_id = label["labelOf"]["id"]
         inference_label = list(
-            kili.labels(
-                project_id=project_id,
-                asset_id=label["labelOf"]["id"],
-                type_in=["INFERENCE"],
-                output_format="parsed_label",
-                disable_tqdm=True,
-            )
-        )[0]
-        human_label = list(
             kili.labels(
                 project_id=project_id,
                 label_id=label["id"],
@@ -402,9 +395,17 @@ for label in labels:
                 disable_tqdm=True,
             )
         )[0]
-
         inference_category = inference_label.jobs["CLASSIFICATION_JOB"].category.name
-        human_category = human_label.jobs["CLASSIFICATION_JOB"].category.name
+        human_labels = kili.labels(
+            project_id=project_id,
+            asset_id=asset_id,
+            type_in=["DEFAULT", "REVIEW"],
+            fields=["createdAt", "jsonResponse"],
+            disable_tqdm=True,
+        )
+        # the prediction is scored against the asset's latest human label
+        latest = max(human_labels, key=lambda lab: lab["createdAt"])
+        human_category = latest["jsonResponse"]["CLASSIFICATION_JOB"]["categories"][0]["name"]
 
         print(
             f"The human predicted {human_category} but the model predicted {inference_category} for"
