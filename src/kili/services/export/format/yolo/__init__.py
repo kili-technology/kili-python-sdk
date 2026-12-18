@@ -245,6 +245,11 @@ class YoloExporter(AbstractExporter):
         if (self.images_folder / name).resolve() == image.resolve():
             return image
         copy = self._copies_folder / name
+        if copy.is_dir():
+            raise FileExistsError(
+                f"An asset's image would be exported as {name}, the folder of another asset's"
+                " external id: rename one of the two assets' external ids."
+            )
         # Each dataset folder has a label file of this name: one copy serves them all
         if not copy.exists():
             if not image.is_file():

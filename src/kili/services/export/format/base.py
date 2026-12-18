@@ -2,9 +2,11 @@
 
 import csv
 import logging
+import os
 import shutil
+import unicodedata
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, Optional, Union
 
@@ -93,6 +95,67 @@ def moved(media: Path, path: Path) -> Path:
     return path
 
 
+def image_named_apart(asset: dict, images_folder: Path, names: ExportNames) -> dict:
+    """An image asset, its image named apart from the other assets' (`names`) in `images_folder`.
+
+    Downloaded, the image is moved to that name; left at its URL, it is named after its external
+    id. An image renamed, or left at its URL, gives its name as the asset's external id, which its
+    label files name and are named after.
+    """
+    external_id = asset["externalId"]
+    content = Path(str(asset["content"]))
+    if not content.is_file():
+        name = Path(names.take(str(images_folder / safe_path(external_id)), external_id))
+        return {**asset, "externalId": name.relative_to(images_folder).as_posix()}
+    plain = images_folder / downloaded_name(content, external_id)
+    content = moved(content, Path(names.take(str(plain), external_id)))
+    # Windows paths compare case aside: a folder respelt is a rename too
+    if str(content) == str(plain):
+        return {**asset, "content": str(content)}
+    return {
+        **asset,
+        "content": str(content),
+        "externalId": content.relative_to(images_folder).as_posix(),
+    }
+
+
+class ArchiveNames(ExportNames):
+    """An `ExportNames` that spells each folder as the first path taken in it spells it.
+
+    macOS and Windows write `a/photo_2.jpg` into a folder `A/` already there: spelt once, a folder
+    holds the same files whatever the system, and labels.json and the XMLs name them as archived. A
+    file named like a folder taken before is numbered.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        # Each folder of the paths taken, by its key, as first spelt
+        self._folders: dict[str, str] = {}
+
+    def take(
+        self, path: str, external_id: str, exists: Optional[Callable[[str], bool]] = None
+    ) -> str:
+        """`ExportNames.take`, `path` in the folders as first spelt."""
+        folder, name = os.path.split(path)
+        return super().take(
+            os.path.join(self._folder(folder), name),
+            external_id,
+            lambda taken: _key(taken) in self._folders or (exists is not None and exists(taken)),
+        )
+
+    def _folder(self, folder: str) -> str:
+        parent, name = os.path.split(folder)
+        if not name:
+            return folder
+        spelt = os.path.join(self._folder(parent), name)
+        return self._folders.setdefault(_key(spelt), spelt)
+
+
+def _key(path: str) -> str:
+    """`path` as macOS and Windows tell files apart: case aside, in one Unicode form."""
+    return unicodedata.normalize("NFC", os.path.normpath(path)).casefold()
+
+
 def keep_only_images(images_folder: Path, images: set[Path]) -> None:
     """Remove the downloaded media no label file describes: a frame without a shape, a native
     video once cut, the image of an asset without a label.
@@ -164,7 +227,7 @@ class AbstractExporter(ABC):  # pylint: disable=too-many-instance-attributes
         self.ontology_version: OntologyVersionFilter = export_params.ontology_version
         self.ontology_versions = OntologyVersions()
         # The names of the files the export gave, taken in the assets' order once downloaded
-        self.names = ExportNames()
+        self.names = ArchiveNames()
 
         self.project = kili.kili_api_gateway.get_project(
             self.project_id,

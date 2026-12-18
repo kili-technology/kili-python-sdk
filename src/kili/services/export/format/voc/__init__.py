@@ -18,9 +18,8 @@ from kili.services.export.exceptions import (
 )
 from kili.services.export.format.base import (
     AbstractExporter,
-    downloaded_name,
+    image_named_apart,
     keep_only_images,
-    moved,
 )
 from kili.utils.tqdm import tqdm
 
@@ -112,17 +111,17 @@ def _process_asset(
     """Write an asset's Pascal VOC files, as kili-formats lays them out, each naming the image it
     describes.
 
-    An image asset's downloaded image is moved to a name apart from the `names` the export gave,
-    and its XMLs are named apart too, after that image once it is numbered: numbered apart, an XML
-    could have the name of another asset's image. A video's frames and XMLs keep the names
-    kili-formats gives them, the ones video_meta.json lists.
+    An image asset's image is named apart from the `names` the export gave, moved there once
+    downloaded, and its XMLs are named apart too, after that image once it is numbered: numbered
+    apart, an XML could have the name of another asset's image. A video's frames and XMLs keep the
+    names kili-formats gives them, the ones video_meta.json lists.
 
     Return the downloaded images they describe, and the names of the video's frames.
     """
     external_id = asset["externalId"]
     taken = names if project_input_type != "VIDEO" else None
     if taken is not None and images_folder is not None:
-        asset = _image_named_apart(asset, images_folder, taken)
+        asset = image_named_apart(asset, images_folder, taken)
     content = Path(str(asset["content"]))
     # Downloaded, a video's jsonContent is its frames' paths; a big image's, its tile layers
     frames = (
@@ -151,7 +150,7 @@ def _process_asset(
     files = asset_label_files(asset, project_input_type, valid_jobs, len(frames), json_interface)
     for file in files:
         if file.frame is None:
-            image_name = external_id
+            image_name = asset["externalId"]
             if content.is_file():
                 images.add(content)
                 # Its path in the images folder, as the app names it: an external id holding a
@@ -176,22 +175,3 @@ def _process_asset(
         filepath.parent.mkdir(parents=True, exist_ok=True)
         filepath.write_text(f"{annotations}\n", encoding="utf8", newline="")
     return images, sorted({file.image for file in files if file.frame is not None})
-
-
-def _image_named_apart(asset: dict, images_folder: Path, names: ExportNames) -> dict:
-    """The asset, its downloaded image moved to the name apart `names` gives it.
-
-    A numbered image becomes the asset's external id, which its XMLs are named after.
-    """
-    content = Path(str(asset["content"]))
-    if not content.is_file():
-        return asset
-    plain = images_folder / downloaded_name(content, asset["externalId"])
-    content = moved(content, Path(names.take(str(plain), asset["externalId"])))
-    if content == plain:
-        return {**asset, "content": str(content)}
-    return {
-        **asset,
-        "content": str(content),
-        "externalId": content.relative_to(images_folder).as_posix(),
-    }

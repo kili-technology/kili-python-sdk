@@ -329,3 +329,111 @@ def test_an_asset_a_later_page_returns_again_is_exported_once(
     images = folder / ("data" if fmt == "coco" else "images")
     assert sorted(path.name for path in images.iterdir()) == ["case.jpg", "photo.jpg"]
     assert _named_apart(folder) == []
+
+
+def _held(archive: Path, fmt: str) -> dict[int, bytes]:
+    """Each asset's box, by its index, with the archive's entry its label file names."""
+    held = {}
+    with ZipFile(archive) as zip_file:
+        entries = set(zip_file.namelist())
+        pairs = []
+        if fmt == "coco":
+            coco = json.loads(zip_file.read("labels.json"))
+            file_names = {image["id"]: image["file_name"] for image in coco["images"]}
+            pairs = [
+                (annotation["bbox"][0], file_names[annotation["image_id"]])
+                for annotation in coco["annotations"]
+            ]
+        else:
+            for xml in (entry for entry in entries if entry.endswith(".xml")):
+                root = ET.fromstring(zip_file.read(xml))
+                x = float(root.findtext("object/bndbox/xmin") or "")
+                pairs.append((x, f"images/{root.findtext('filename')}"))
+        for x, image in pairs:
+            assert image in entries, image
+            held[_index(x)] = zip_file.read(image)
+    return held
+
+
+@pytest.mark.parametrize("fmt", ["coco", "pascal_voc"])
+def test_folders_differing_only_by_case_are_archived_as_one(
+    mocker: pytest_mock.MockerFixture, tmp_path: Path, fmt: str
+):
+    # macOS and Windows write a/photo.jpg into A/: labels.json and the XMLs name each image as
+    # archived, whichever system exports
+    external_ids = ["A/photo.jpg", "a/photo.jpg", "a/other.jpg"]
+    assets = [_asset(index, external_id) for index, external_id in enumerate(external_ids)]
+
+    folder = _export(mocker, tmp_path, fmt, assets)
+
+    assert _held(tmp_path / "export.zip", fmt) == {
+        index: external_id.encode() for index, external_id in enumerate(external_ids)
+    }
+    images = folder / ("data" if fmt == "coco" else "images")
+    assert sorted(path.name for path in images.iterdir()) == ["A"]
+
+
+@pytest.mark.parametrize("fmt", ["coco", "pascal_voc"])
+def test_an_image_named_like_another_asset_s_folder_is_numbered(
+    mocker: pytest_mock.MockerFixture, tmp_path: Path, fmt: str
+):
+    external_ids = ["photo.jpg/crop.jpg", "photo.jpg"]
+    assets = [_asset(index, external_id) for index, external_id in enumerate(external_ids)]
+
+    _export(mocker, tmp_path, fmt, assets)
+
+    assert _held(tmp_path / "export.zip", fmt) == {
+        index: external_id.encode() for index, external_id in enumerate(external_ids)
+    }
+
+
+def test_yolo_refuses_an_image_named_like_another_asset_s_folder(
+    mocker: pytest_mock.MockerFixture, tmp_path: Path
+):
+    # YOLO pairs an image with the label file of its name: it cannot be numbered alone
+    assets = [_asset(0, "photo.jpg/crop.jpg"), _asset(1, "photo.jpg")]
+
+    with pytest.raises(FileExistsError, match="photo.jpg, the folder of another asset"):
+        _export(mocker, tmp_path, "yolo", assets)
+
+
+def test_pascal_voc_names_an_image_left_at_its_url_apart(
+    mocker: pytest_mock.MockerFixture, tmp_path: Path
+):
+    # photo is saved as photo.jpg; the big image photo.jpg, tiled, is not downloaded
+    assets = [_asset(0, "photo"), {**_asset(1, "photo.jpg"), "content": ""}]
+
+    folder = _export(mocker, tmp_path, "pascal_voc", assets)
+
+    filenames = {}
+    for xml in (folder / "labels").iterdir():
+        root = ET.parse(xml).getroot()
+        filenames[_index(float(root.findtext("object/bndbox/xmin") or ""))] = (
+            xml.name,
+            root.findtext("filename"),
+        )
+    assert filenames == {0: ("photo.xml", "photo.jpg"), 1: ("photo_2.jpg.xml", "photo_2.jpg")}
+    assert _named_apart(folder) == ["- photo.jpg: photo", "- photo_2.jpg: photo.jpg"]
+
+
+def test_pascal_voc_without_assets_names_each_image_apart(
+    mocker: pytest_mock.MockerFixture, tmp_path: Path
+):
+    assets = [_asset(index, external_id) for index, external_id in enumerate(EXTERNAL_IDS)]
+
+    folder = _export(mocker, tmp_path, "pascal_voc", assets, with_assets=False)
+
+    filenames = {}
+    for xml in (folder / "labels").iterdir():
+        root = ET.parse(xml).getroot()
+        filenames[_index(float(root.findtext("object/bndbox/xmin") or ""))] = root.findtext(
+            "filename"
+        )
+    # As labels.json names them in COCO
+    assert [filenames[index] for index in range(len(EXTERNAL_IDS))] == [
+        "photo",
+        "photo.jpg",
+        "photo.png",
+        "case.jpg",
+        "case_2.JPG",
+    ]

@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from kili_formats import convert_from_kili_to_coco_format
-from kili_formats.layout import exported_jobs, one_asset_per_label, safe_path
+from kili_formats.layout import exported_jobs, one_asset_per_label
 from kili_formats.types import Job
 
 from kili.domain.ontology import JobMLTask
@@ -14,7 +14,7 @@ from kili.services.export.exceptions import (
     NotCompatibleInputType,
     NotCompatibleOptions,
 )
-from kili.services.export.format.base import AbstractExporter, downloaded_name, moved
+from kili.services.export.format.base import AbstractExporter, image_named_apart
 from kili.services.export.types import CocoAnnotationModifier
 
 DATA_SUBDIR = "data"
@@ -80,20 +80,11 @@ class CocoExporter(AbstractExporter):
         self.logger.warning(output_filename)
 
     def _named_apart(self, asset: dict) -> dict:
-        # The asset, its image named apart from the other assets': once downloaded, moved to its
-        # name in the data folder; left at its URL, named after it in labels.json. A video's
-        # frames keep the names kili-formats gives them.
+        # The asset, its image named apart from the other assets' in the data folder, as
+        # labels.json names it. A video's frames keep the names kili-formats gives them.
         if self.project["inputType"] != "IMAGE":
             return asset
-        external_id = asset["externalId"]
-        media = Path(str(asset["content"]))
-        if media.is_file():
-            path = self.names.take(
-                str(self.images_folder / downloaded_name(media, external_id)), external_id
-            )
-            return {**asset, "content": str(moved(media, Path(path)))}
-        path = self.names.take(str(self.images_folder / safe_path(external_id)), external_id)
-        return {**asset, "externalId": Path(path).relative_to(self.images_folder).as_posix()}
+        return image_named_apart(asset, self.images_folder, self.names)
 
     def _save_assets_export(
         self,
