@@ -54,7 +54,9 @@ class ProjectClientMethods(BaseClientMethods):
             title: Title of the project.
             description: Description of the project.
             project_id: Identifier of the project to copy.
-            tags: Tags to add to the project. The tags must already exist in the organization.
+            tags: Tags to add to the project, by name. The tags must already exist in the
+                organization: a name that matches no tag, or several, raises a `ValueError`
+                before the project is created.
             compliance_tags: Compliance tags of the project.
                 Compliance tags are used to categorize projects based on the sensitivity of
                 the data being handled and the legal constraints associated with it.
@@ -100,6 +102,10 @@ class ProjectClientMethods(BaseClientMethods):
             For more detailed examples on how to create projects,
                 see [the recipe](https://docs.kili-technology.com/recipes/creating-a-project).
         """
+        # Resolved first: a tag name that matches no tag, or several, then creates nothing.
+        tag_use_cases = TagUseCases(self.kili_api_gateway)
+        tag_ids = tag_use_cases.get_tag_ids_from_labels(labels=tags) if tags is not None else None
+
         project_id = ProjectUseCases(self.kili_api_gateway).create_project(
             pixel_labeling=pixel_labeling,
             input_type=input_type,
@@ -111,9 +117,7 @@ class ProjectClientMethods(BaseClientMethods):
             from_demo_project=from_demo_project,
         )
 
-        if tags is not None:
-            tag_use_cases = TagUseCases(self.kili_api_gateway)
-            tag_ids = tag_use_cases.get_tag_ids_from_labels(labels=tags)
+        if tag_ids is not None:
             tag_use_cases.tag_project(
                 project_id=project_id, tag_ids=cast(ListOrTuple[TagId], tag_ids), disable_tqdm=True
             )
