@@ -159,6 +159,7 @@ job_object_detection_with_classification = {
 
 
 asset_image_1 = {
+    "id": "asset_image_1",
     "latestLabel": {
         "jsonResponse": job_object_detection,
         "author": {"firstname": "Jean-Pierre", "lastname": "Dupont"},
@@ -172,6 +173,7 @@ asset_image_1 = {
 
 
 asset_image_1_with_classification = {
+    "id": "asset_image_1_with_classification",
     "latestLabel": {
         "jsonResponse": job_object_detection_with_classification,
         "author": {"firstname": "Jean-Pierre", "lastname": "Dupont"},
@@ -183,6 +185,7 @@ asset_image_1_with_classification = {
 }
 
 asset_image_1_with_0_rotation = {
+    "id": "asset_image_1_with_0_rotation",
     "latestLabel": {
         "jsonResponse": job_object_detection_with_0_rotation,
         "author": {"firstname": "Jean-Pierre", "lastname": "Dupont"},
@@ -194,6 +197,7 @@ asset_image_1_with_0_rotation = {
 }
 
 asset_image_1_with_90_rotation = {
+    "id": "asset_image_1_with_90_rotation",
     "latestLabel": {
         "jsonResponse": job_object_detection_with_90_rotation,
         "author": {"firstname": "Jean-Pierre", "lastname": "Dupont"},
@@ -205,6 +209,7 @@ asset_image_1_with_90_rotation = {
 }
 
 asset_image_1_with_180_rotation = {
+    "id": "asset_image_1_with_180_rotation",
     "latestLabel": {
         "jsonResponse": job_object_detection_with_180_rotation,
         "author": {"firstname": "Jean-Pierre", "lastname": "Dupont"},
@@ -216,6 +221,7 @@ asset_image_1_with_180_rotation = {
 }
 
 asset_image_1_with_270_rotation = {
+    "id": "asset_image_1_with_270_rotation",
     "latestLabel": {
         "jsonResponse": job_object_detection_with_270_rotation,
         "author": {"firstname": "Jean-Pierre", "lastname": "Dupont"},
@@ -227,6 +233,7 @@ asset_image_1_with_270_rotation = {
 }
 
 asset_image_1_without_annotation = {
+    "id": "asset_image_1_without_annotation",
     "latestLabel": {
         "jsonResponse": {},
         "author": {"firstname": "Jean-Pierre", "lastname": "Dupont"},
@@ -238,6 +245,7 @@ asset_image_1_without_annotation = {
 }
 
 asset_image_2 = {
+    "id": "asset_image_2",
     "latestLabel": {
         "jsonResponse": job_object_detection,
         "author": {"firstname": "Jean-Pierre", "lastname": "Dupont"},
@@ -249,6 +257,7 @@ asset_image_2 = {
 }
 
 asset_image_no_content = {
+    "id": "asset_image_no_content",
     "latestLabel": {
         "jsonResponse": job_object_detection,
         "author": {"firstname": "Jean-Pierre", "lastname": "Dupont"},
@@ -260,6 +269,7 @@ asset_image_no_content = {
 }
 
 asset_video = {
+    "id": "asset_video",
     "latestLabel": {
         "jsonResponse": {
             "0": job_object_detection,
@@ -274,6 +284,7 @@ asset_video = {
 }
 
 asset_video_content_no_json_content = {
+    "id": "asset_video_content_no_json_content",
     "latestLabel": {
         "jsonResponse": {
             "0": job_object_detection,
@@ -290,6 +301,7 @@ asset_video_content_no_json_content = {
 }
 
 asset_video_no_content_and_json_content = {
+    "id": "asset_video_no_content_and_json_content",
     "latestLabel": {
         "jsonResponse": {
             "0": job_object_detection,

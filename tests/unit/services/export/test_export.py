@@ -23,6 +23,7 @@ from kili.services.export.exceptions import (
 )
 from kili.services.export.format.kili import KiliExporter
 from kili.services.export.format.voc import VocExporter
+from kili.services.export.tools import fetch_assets
 from tests.fakes.fake_kili import (
     FakeKili,
     mocked_AssetQuery,
@@ -878,6 +879,28 @@ def test_export_with_asset_filter_kwargs(mocker):
     kili.kili_api_gateway.list_assets.assert_called_once_with(
         expected_where, expected_fields, expected_options
     )
+
+
+def test_fetch_assets_yields_an_asset_a_later_page_returns_again_once(mocker):
+    # Given an asset labelled between two pages, which shifts "b" onto the second one
+    kili = mocker.MagicMock()
+    kili.kili_api_gateway.list_assets.return_value = iter([{"id": "a"}, {"id": "b"}, {"id": "b"}])
+
+    # When
+    assets = fetch_assets(
+        kili,
+        project_id="p",
+        asset_ids=None,
+        export_type="latest_from_last_step",
+        label_type_in=None,
+        disable_tqdm=True,
+        download_media=False,
+        local_media_dir=None,
+        asset_filter_kwargs=None,
+    )
+
+    # Then
+    assert [asset["id"] for asset in assets] == ["a", "b"]
 
 
 def test_export_with_asset_filter_kwargs_unknown_arg(mocker, kili_api_gateway):

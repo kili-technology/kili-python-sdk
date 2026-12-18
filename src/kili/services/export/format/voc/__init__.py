@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from kili_formats import convert_from_kili_to_voc_format
-from kili_formats.layout import asset_label_files, exported_jobs
+from kili_formats.layout import ExportNames, asset_label_files, exported_jobs
 from kili_formats.media.image import get_frame_dimensions, get_image_dimensions
 from kili_formats.media.video import cut_video, get_video_dimensions
 from kili_formats.types import Job
@@ -16,12 +16,18 @@ from kili.services.export.exceptions import (
     NotCompatibleInputType,
     NotCompatibleOptions,
 )
-from kili.services.export.format.base import AbstractExporter, keep_only_images
+from kili.services.export.format.base import (
+    AbstractExporter,
+    image_named_apart,
+    keep_only_images,
+)
 from kili.utils.tqdm import tqdm
 
 
 class VocExporter(AbstractExporter):
     """Common code for VOC exporter."""
+
+    names_files_apart = True
 
     def _check_arguments_compatibility(self) -> None:
         """Check if the export label format is compatible with the export options."""
@@ -77,6 +83,7 @@ class VocExporter(AbstractExporter):
                 self.compatible_jobs,
                 self.project["jsonInterface"],
                 self.images_folder,
+                self.names,
             )
             images |= asset_images
             if frame_names:
@@ -86,7 +93,7 @@ class VocExporter(AbstractExporter):
             self.write_video_metadata_file(frames_by_asset, self.base_folder)
         if self.with_assets:
             keep_only_images(self.images_folder, images)
-        self.create_readme_kili_file(self.export_root_folder)
+        self.create_readme_kili_file(self.export_root_folder, self.names.readme_notes())
         self.make_archive(self.export_root_folder, output_filename)
 
         self.logger.warning(output_filename)
@@ -99,12 +106,22 @@ def _process_asset(
     valid_jobs: Sequence[str],
     json_interface: Optional[dict] = None,
     images_folder: Optional[Path] = None,
+    names: Optional[ExportNames] = None,
 ) -> tuple[set[Path], list[str]]:
     """Write an asset's Pascal VOC files, as kili-formats lays them out, each naming the image it
     describes.
 
+    An image asset's image is named apart from the `names` the export gave, moved there once
+    downloaded, and its XMLs are named apart too, after that image once it is numbered: numbered
+    apart, an XML could have the name of another asset's image. A video's frames and XMLs keep the
+    names kili-formats gives them, the ones video_meta.json lists.
+
     Return the downloaded images they describe, and the names of the video's frames.
     """
+    external_id = asset["externalId"]
+    taken = names if project_input_type != "VIDEO" else None
+    if taken is not None and images_folder is not None:
+        asset = image_named_apart(asset, images_folder, taken)
     content = Path(str(asset["content"]))
     # Downloaded, a video's jsonContent is its frames' paths; a big image's, its tile layers
     frames = (
@@ -152,6 +169,9 @@ def _process_asset(
             file.json_response, width, height, {"filename": image_name}, valid_jobs
         )
         filepath = labels_folder / f"{file.stem}.xml"
+        # An image asset's XML is named apart from the XMLs written, case aside: macOS and Windows
+        # extract `case.jpg.xml` and `case.JPG.xml` as one file
+        filepath = Path(taken.take(str(filepath), external_id)) if taken is not None else filepath
         filepath.parent.mkdir(parents=True, exist_ok=True)
         filepath.write_text(f"{annotations}\n", encoding="utf8", newline="")
     return images, sorted({file.image for file in files if file.frame is not None})
