@@ -425,11 +425,6 @@ class AbstractExporter(ABC):  # pylint: disable=too-many-instance-attributes
             )
 
             self._check_geotiff_export_compatibility(assets)
-            # Every image's folders, held before any image is named: none takes a folder's name
-            if self.names_files_apart and self.project["inputType"] == "IMAGE":
-                self.names.hold_folders(
-                    str(self.images_folder / safe_path(asset["externalId"])) for asset in assets
-                )
 
             if self.output_file is None:
                 return self.process(assets)
@@ -569,4 +564,15 @@ class AbstractExporter(ABC):  # pylint: disable=too-many-instance-attributes
                         ]
                         assets_in_format.append(asset)
 
+        self._hold_folders(assets_in_format)
         return AbstractExporter._filter_out_autosave_labels(assets_in_format)
+
+    def _hold_folders(self, assets: list[dict]) -> None:
+        # The folders of the images the export writes, held before any image is named: none takes
+        # a folder's name
+        if self.names_files_apart and self.project["inputType"] == "IMAGE":
+            self.names.hold_folders(
+                str(self.images_folder / safe_path(asset["externalId"]))
+                for asset in assets
+                if Path(str(asset["content"])).is_file()
+            )

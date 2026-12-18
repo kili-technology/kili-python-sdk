@@ -127,6 +127,7 @@ def _export(
     assets: list[dict],
     with_assets: bool = True,
     export_type: str = "latest",
+    include_sent_back_labels: Optional[bool] = None,
 ) -> Path:
     """Export `assets` as the API pages them, and extract the archive into `folder`.
 
@@ -151,6 +152,7 @@ def _export(
         layout="merged",
         with_assets=with_assets,
         export_type=export_type,  # type: ignore
+        include_sent_back_labels=include_sent_back_labels,
     )
     with ZipFile(archive) as zip_file:
         names = zip_file.namelist()
@@ -413,6 +415,30 @@ def test_yolo_refuses_an_image_named_like_another_asset_s_folder(
 
     with pytest.raises(FileExistsError, match="the folder of another asset's external id"):
         _export(mocker, tmp_path, "yolo", assets)
+
+
+@pytest.mark.parametrize("fmt", ["coco", "pascal_voc", "yolo"])
+@pytest.mark.parametrize("sent_back", [False, True])
+def test_an_image_keeps_its_name_beside_a_folder_the_export_writes_no_image_in(
+    mocker: pytest_mock.MockerFixture, tmp_path: Path, fmt: str, sent_back: bool
+):
+    # Left at its URL, or its label sent back and left out, photo.jpg/crop.jpg writes no folder
+    # photo.jpg
+    folder_asset = _asset(1, "photo.jpg/crop.jpg")
+    if sent_back:
+        folder_asset["latestLabel"]["isSentBackToQueue"] = True
+    else:
+        folder_asset["content"] = ""
+
+    folder = _export(
+        mocker,
+        tmp_path,
+        fmt,
+        [_asset(0, "photo.jpg"), folder_asset],
+        include_sent_back_labels=False,
+    )
+
+    assert _named_apart(folder) == []
 
 
 def test_yolo_exports_an_image_left_at_its_url_named_like_another_asset_s_folder(
