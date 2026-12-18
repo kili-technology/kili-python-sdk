@@ -26,7 +26,6 @@ from kili.services.export.exceptions import (
 from kili.services.export.format.base import (
     AbstractExporter,
     downloaded_name,
-    folder_made,
     keep_only_images,
 )
 from kili.utils.tqdm import tqdm
@@ -246,7 +245,7 @@ class YoloExporter(AbstractExporter):
         if (self.images_folder / name).resolve() == image.resolve():
             return image
         copy = self._copies_folder / name
-        if copy.is_dir() and image.is_file():
+        if self.names.holds_folder(str(self.images_folder / name)) and image.is_file():
             raise FileExistsError(
                 f"An asset's image would be exported as {name}, the folder of another asset's"
                 " external id: rename one of the two assets' external ids."
@@ -255,10 +254,11 @@ class YoloExporter(AbstractExporter):
         if not copy.exists():
             if not image.is_file():
                 return image
+            copy.parent.mkdir(parents=True, exist_ok=True)
             if file.stem == file.image:
-                shutil.move(image, folder_made(copy))
+                shutil.move(image, copy)
             else:
-                shutil.copyfile(image, folder_made(copy))
+                shutil.copyfile(image, copy)
         return self.images_folder / name
 
     @property

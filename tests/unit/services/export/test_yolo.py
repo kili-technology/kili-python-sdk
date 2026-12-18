@@ -8,12 +8,13 @@ from zipfile import ZipFile
 import pytest
 import pytest_mock
 from kili_formats import convert_from_kili_to_yolo_format
-from kili_formats.layout import ExportNames, YoloFolder, yolo_class_file
+from kili_formats.layout import YoloFolder, yolo_class_file
 
 from kili.adapters.http_client import HttpClient
 from kili.presentation.client.label import LabelClientMethods
 from kili.services.export import YoloExporter
 from kili.services.export.exceptions import NotCompatibleOptions
+from kili.services.export.format.base import ArchiveNames
 from kili.services.export.format.yolo import YoloExporter, _write_labels_to_file
 from kili.utils.tempfile import TemporaryDirectory
 from tests.fakes.fake_data import (
@@ -49,7 +50,7 @@ def _exporter(
     exporter.folders = {"": YoloFolder("detect", category_ids)}
     exporter.with_assets = with_assets
     exporter.content_repository = repository
-    exporter.names = ExportNames()
+    exporter.names = ArchiveNames()
     return exporter
 
 

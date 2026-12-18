@@ -373,40 +373,46 @@ def test_folders_differing_only_by_case_are_archived_as_one(
     assert sorted(path.name for path in images.iterdir()) == ["A"]
 
 
+# An image named like another asset's folder, whichever comes first, case aside, or once numbered
+FOLDER_AND_IMAGE = [
+    (["photo.jpg/crop.jpg", "photo.jpg"], ["- photo_2.jpg: photo.jpg"]),
+    (["photo.jpg", "photo.jpg/crop.jpg"], ["- photo_2.jpg: photo.jpg"]),
+    (["Photo.jpg", "photo.jpg/crop.jpg"], ["- Photo_2.jpg: Photo.jpg"]),
+    (
+        ["photo", "photo.jpg", "photo_2.jpg/crop.jpg"],
+        ["- photo.jpg: photo", "- photo_3.jpg: photo.jpg"],
+    ),
+]
+
+
 @pytest.mark.parametrize("fmt", ["coco", "pascal_voc"])
+@pytest.mark.parametrize(("external_ids", "named_apart"), FOLDER_AND_IMAGE)
 def test_an_image_named_like_another_asset_s_folder_is_numbered(
-    mocker: pytest_mock.MockerFixture, tmp_path: Path, fmt: str
+    mocker: pytest_mock.MockerFixture,
+    tmp_path: Path,
+    fmt: str,
+    external_ids: list[str],
+    named_apart: list[str],
 ):
-    external_ids = ["photo.jpg/crop.jpg", "photo.jpg"]
     assets = [_asset(index, external_id) for index, external_id in enumerate(external_ids)]
 
-    _export(mocker, tmp_path, fmt, assets)
+    folder = _export(mocker, tmp_path, fmt, assets)
 
     assert _held(tmp_path / "export.zip", fmt) == {
         index: external_id.encode() for index, external_id in enumerate(external_ids)
     }
+    assert _named_apart(folder) == named_apart
 
 
+@pytest.mark.parametrize("external_ids", [external_ids for external_ids, _ in FOLDER_AND_IMAGE])
 def test_yolo_refuses_an_image_named_like_another_asset_s_folder(
-    mocker: pytest_mock.MockerFixture, tmp_path: Path
+    mocker: pytest_mock.MockerFixture, tmp_path: Path, external_ids: list[str]
 ):
     # YOLO pairs an image with the label file of its name: it cannot be numbered alone
-    assets = [_asset(0, "photo.jpg/crop.jpg"), _asset(1, "photo.jpg")]
+    assets = [_asset(index, external_id) for index, external_id in enumerate(external_ids)]
 
-    with pytest.raises(FileExistsError, match="photo.jpg, the folder of another asset"):
+    with pytest.raises(FileExistsError, match="the folder of another asset's external id"):
         _export(mocker, tmp_path, "yolo", assets)
-
-
-@pytest.mark.parametrize("fmt", ["coco", "pascal_voc", "yolo"])
-def test_an_image_in_the_way_of_another_asset_s_folder_is_refused(
-    mocker: pytest_mock.MockerFixture, tmp_path: Path, fmt: str
-):
-    # Written first, photo.jpg leaves no folder photo.jpg for crop.jpg, whose two labels YOLO pairs
-    # each with a copy of it
-    assets = [_asset(0, "photo.jpg", label_count=1), _asset(1, "photo.jpg/crop.jpg", label_count=2)]
-
-    with pytest.raises(FileExistsError, match="crop.*jpg in photo.jpg, another asset's image"):
-        _export(mocker, tmp_path, fmt, assets, export_type="latest_from_last_step")
 
 
 def test_yolo_exports_an_image_left_at_its_url_named_like_another_asset_s_folder(

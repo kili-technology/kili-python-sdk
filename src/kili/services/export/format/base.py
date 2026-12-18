@@ -6,7 +6,7 @@ import os
 import shutil
 import unicodedata
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, Optional, Union
 
@@ -87,22 +87,11 @@ def downloaded_name(media: Path, external_id: str) -> str:
     return "/".join(media.parts[-len(safe_path(external_id).split("/")) :])
 
 
-def folder_made(path: Path) -> Path:
-    """`path`, its folder created: refused when a folder of it is another asset's image."""
-    image = next((folder for folder in path.parents if folder.is_file()), None)
-    if image is not None:
-        raise FileExistsError(
-            f"An asset's image would be exported as {path.name} in {image.name}, another asset's"
-            " image: rename one of the two assets' external ids."
-        )
-    path.parent.mkdir(parents=True, exist_ok=True)
-    return path
-
-
 def moved(media: Path, path: Path) -> Path:
     """`media` moved to `path`, its folder created."""
     if media.resolve() != path.resolve():
-        shutil.move(media, folder_made(path))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(media, path)
     return path
 
 
@@ -135,13 +124,22 @@ class ArchiveNames(ExportNames):
 
     macOS and Windows write `a/photo_2.jpg` into a folder `A/` already there: spelt once, a folder
     holds the same files whatever the system, and labels.json and the XMLs name them as archived. A
-    file named like a folder taken before is numbered.
+    file named like a folder held or taken is numbered.
     """
 
     def __init__(self) -> None:
         super().__init__()
-        # Each folder of the paths taken, by its key, as first spelt
+        # Each folder of the paths held or taken, by its key, as first spelt
         self._folders: dict[str, str] = {}
+
+    def hold_folders(self, paths: Iterable[str]) -> None:
+        """Takes the folders of `paths` ahead of any file, which is then named apart from them."""
+        for path in paths:
+            self._folder(os.path.dirname(path))
+
+    def holds_folder(self, path: str) -> bool:
+        """Whether `path` is a folder of a path held or taken."""
+        return _key(path) in self._folders
 
     def take(
         self, path: str, external_id: str, exists: Optional[Callable[[str], bool]] = None
@@ -427,6 +425,11 @@ class AbstractExporter(ABC):  # pylint: disable=too-many-instance-attributes
             )
 
             self._check_geotiff_export_compatibility(assets)
+            # Every image's folders, held before any image is named: none takes a folder's name
+            if self.names_files_apart and self.project["inputType"] == "IMAGE":
+                self.names.hold_folders(
+                    str(self.images_folder / safe_path(asset["externalId"])) for asset in assets
+                )
 
             if self.output_file is None:
                 return self.process(assets)
