@@ -1,4 +1,6 @@
-from kili.plugins import PluginCore
+from kili_events import LabelWorkflowCreatedDefaultEvent
+
+from kili.plugins import PluginCore, on_kili_event
 
 
 class PluginHandler(PluginCore):
@@ -17,8 +19,14 @@ class PluginHandler(PluginCore):
 
         return json_response
 
-    def on_submit(self, label: dict, asset_id: str) -> None:
-        """Dedicated handler for Submit action."""
+    @on_kili_event
+    def merge_consensus_labels(self, event: LabelWorkflowCreatedDefaultEvent) -> None:
+        """Called with every default label created in the project, as when a labeler submits."""
+        # The label this plugin creates below is a default label too: skip its event.
+        if event.user_id == self.kili.get_current_user(fields=["id"])["id"]:
+            return
+
+        asset_id = event.payload.asset_id
         project_id = self.project_id
 
         project_info = self.kili.projects(

@@ -16,3 +16,7 @@ https://console.cloud.google.com/*
 # Ignore Roboflow (the dataset page redirects to Universe, which returns 403 due to bot protection)
 https://public.roboflow.com/*
 https://universe.roboflow.com/*
+
+# How plugins work: a new page, live once the next release deploys the `latest` docs. The
+# notebooks and the plugins library README link to it by URL, like to the other pages.
+https://python-sdk-docs.kili-technology.com/latest/sdk/tutorials/plugins_guide/*
