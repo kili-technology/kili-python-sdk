@@ -103,13 +103,8 @@ class ProjectClientMethods(BaseClientMethods):
                 see [the recipe](https://docs.kili-technology.com/recipes/creating-a-project).
         """
         # Resolved first: a tag name that matches no tag, or several, then creates nothing.
-        # A name given twice is tagged once: the backend refuses the second tagging.
         tag_use_cases = TagUseCases(self.kili_api_gateway)
-        tag_ids = (
-            list(dict.fromkeys(tag_use_cases.get_tag_ids_from_labels(labels=tags)))
-            if tags is not None
-            else None
-        )
+        tag_ids = tag_use_cases.get_tag_ids_from_labels(labels=tags) if tags is not None else None
 
         project_id = ProjectUseCases(self.kili_api_gateway).create_project(
             pixel_labeling=pixel_labeling,
