@@ -654,7 +654,9 @@ class ProjectsNamespace(DomainNamespace):
             title: Title of the project.
             description: Description of the project.
             project_id: Identifier of the project to copy.
-            tags: Tags to add to the project. The tags must already exist in the organization.
+            tags: Tags to add to the project, by name. The tags must already exist in the
+                organization: a name that matches no tag, or several, raises a `ValueError`
+                before the project is created.
             compliance_tags: Compliance tags of the project.
                 Compliance tags are used to categorize projects based on the sensitivity of
                 the data being handled and the legal constraints associated with it.

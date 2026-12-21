@@ -60,6 +60,28 @@ def test_given_tag_ids_when_tagging_project_then_it_tags_the_project(
     assert applied_tags == ["tag1_id", "tag2_id"]
 
 
+def test_given_a_tag_id_given_twice_when_tagging_project_then_it_checks_the_tag_once(
+    kili_api_gateway: KiliAPIGateway,
+):
+    kili_api_gateway.check_tag.side_effect = lambda project_id, tag_id: tag_id
+    # Given
+    kili_api_gateway.list_tags_by_org.return_value = [{"id": "tag1_id", "label": "tag1"}]
+    kili_api_gateway.list_tags_by_project.return_value = []
+
+    # When
+    applied_tags = TagUseCases(kili_api_gateway).tag_project(
+        project_id=ProjectId("fake_proj_id"),
+        tag_ids=[TagId("tag1_id"), TagId("tag1_id")],
+        disable_tqdm=True,
+    )
+
+    # Then
+    assert applied_tags == ["tag1_id", "tag1_id"]
+    kili_api_gateway.check_tag.assert_called_once_with(
+        project_id=ProjectId("fake_proj_id"), tag_id=TagId("tag1_id")
+    )
+
+
 def test_when_untagging_project_then_it_removes_some_tags(kili_api_gateway: KiliAPIGateway):
     kili_api_gateway.uncheck_tag.side_effect = lambda project_id, tag_id: tag_id
     # Given

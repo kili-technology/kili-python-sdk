@@ -45,6 +45,8 @@ class TagUseCases(BaseUseCases):
                 ret_tags.append(
                     self._kili_api_gateway.check_tag(project_id=project_id, tag_id=tag_id)
                 )
+                # A tag given twice is checked once: the backend refuses the second check.
+                tags_of_project_ids.append(tag_id)
 
         return ret_tags
 
