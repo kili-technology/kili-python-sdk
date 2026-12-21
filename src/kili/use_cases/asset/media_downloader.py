@@ -31,6 +31,7 @@ def get_download_assets_function(
     fields: ListOrTuple[str],
     project_id: ProjectId,
     local_media_dir: Optional[str],
+    images_by_asset_dir: Optional[Path] = None,
 ) -> tuple[Optional[Callable], ListOrTuple[str]]:
     """Get the function to be called after each batch of asset query.
 
@@ -67,6 +68,7 @@ def get_download_assets_function(
             jsoncontent_field_added,
             input_type,
             kili_api_gateway.http_client,
+            images_by_asset_dir,
         ).download_assets,
         fields,
     )
@@ -83,12 +85,16 @@ class MediaDownloader:
         jsoncontent_field_added: bool,
         project_input_type: str,
         http_client: HttpClient,
+        images_by_asset_dir: Optional[Path] = None,
     ) -> None:
         self.local_media_dir = local_media_dir
         self.project_id = project_id
         self.jsoncontent_field_added = jsoncontent_field_added
         self.project_input_type = project_input_type
         self.http_client = http_client
+        # An image asset's media goes in its own folder there, named after the asset's id: two
+        # assets named alike never share a file, and an export then names each apart
+        self.images_by_asset_dir = images_by_asset_dir
 
         self.local_dir_path = (
             Path(self.local_media_dir)
@@ -178,8 +184,11 @@ class MediaDownloader:
                 )
 
         if str(asset["content"]).startswith("http"):
+            folder = self.local_dir_path
+            if self.images_by_asset_dir is not None and self.project_input_type == "IMAGE":
+                folder = self.images_by_asset_dir / asset["id"]
             asset["content"] = download_file(
-                asset["content"], asset["externalId"], self.local_dir_path, self.http_client
+                asset["content"], asset["externalId"], folder, self.http_client
             )
             return asset
 

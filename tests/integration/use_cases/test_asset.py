@@ -136,4 +136,5 @@ def test_given_query_parameters_I_can_query_assets_and_download_their_media(
         False,
         "IMAGE",
         kili_api_gateway.http_client,
+        None,
     )

@@ -14,7 +14,7 @@ from kili.services.export.exceptions import (
     NotCompatibleInputType,
     NotCompatibleOptions,
 )
-from kili.services.export.format.base import AbstractExporter
+from kili.services.export.format.base import AbstractExporter, image_named_apart
 from kili.services.export.types import CocoAnnotationModifier
 
 DATA_SUBDIR = "data"
@@ -22,6 +22,8 @@ DATA_SUBDIR = "data"
 
 class CocoExporter(AbstractExporter):
     """Common code for COCO exporter."""
+
+    names_files_apart = True
 
     def _check_arguments_compatibility(self) -> None:
         """Checks if the export label format is compatible with the export options."""
@@ -52,8 +54,9 @@ class CocoExporter(AbstractExporter):
     def process_and_save(self, assets: list[dict], output_filename: Path):
         """Extract formatted annotations from labels."""
         clean_assets = self._count_ontology_versions(self.preprocess_assets(assets))
+        named_assets = [self._named_apart(asset) for asset in clean_assets]
         # An asset with several labels is exported once per label, as the app exports it
-        expanded_assets = [copy for asset in clean_assets for copy in one_asset_per_label(asset)]
+        expanded_assets = [copy for asset in named_assets for copy in one_asset_per_label(asset)]
         try:
             self._save_assets_export(
                 expanded_assets,
@@ -71,10 +74,17 @@ class CocoExporter(AbstractExporter):
                 and video.is_file()
             ):
                 video.unlink()
-        self.create_readme_kili_file(self.export_root_folder)
+        self.create_readme_kili_file(self.export_root_folder, self.names.readme_notes())
         self.make_archive(self.export_root_folder, output_filename)
 
         self.logger.warning(output_filename)
+
+    def _named_apart(self, asset: dict) -> dict:
+        # The asset, its image named apart from the other assets' in the data folder, as
+        # labels.json names it. A video's frames keep the names kili-formats gives them.
+        if self.project["inputType"] != "IMAGE":
+            return asset
+        return image_named_apart(asset, self.images_folder, self.names)
 
     def _save_assets_export(
         self,

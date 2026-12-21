@@ -32,6 +32,7 @@ def mocked__project_assets(where, *_):
                     "jsonResponse": job_object_detection,
                     "author": {"firstname": "Jean-Pierre", "lastname": "Dupont"},
                 },
+                "id": "car_1",
                 "externalId": "car_1",
                 "content": "https://storage.googleapis.com/label-public-staging/car/car_1.jpg",
                 "jsonContent": "",
@@ -39,10 +40,10 @@ def mocked__project_assets(where, *_):
         ]
     else:
         return [
-            {"externalId": "asset1"},
-            {"externalId": "asset2"},
-            {"externalId": "asset3"},
-            {"externalId": "asset4"},
-            {"externalId": "asset5"},
-            {"externalId": "asset6"},
+            {"id": "asset1", "externalId": "asset1"},
+            {"id": "asset2", "externalId": "asset2"},
+            {"id": "asset3", "externalId": "asset3"},
+            {"id": "asset4", "externalId": "asset4"},
+            {"id": "asset5", "externalId": "asset5"},
+            {"id": "asset6", "externalId": "asset6"},
         ]
