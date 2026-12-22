@@ -49,6 +49,8 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
                 consensus can only be set on the labeling step of the first group.
             update_steps: List of steps to update in the project workflow, each given by its `id`,
                 or by its `name` with `group_name` when several groups use that name.
+                A field set to `None` is left unchanged, and a `consensus_coverage` of 0 keeps
+                consensus on: to turn it off, use `update_labeling_step_properties`.
             delete_steps: List of steps to delete from the project workflow, each given by its ID,
                 by its name, or as `{"name": ..., "group_name": ...}` when several groups use
                 that name.
@@ -326,8 +328,10 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
                 Required when several groups have a step with the same name.
             step_id: Id of the step to update. Exclusive with `step_name` and `group_name`.
             disable_consensus: Set to `True` to turn consensus off on this step. Exclusive with
-                `consensus_coverage` and `number_of_expected_labels_for_consensus`.
-                The assets already in consensus stay in it: remove them first if needed.
+                `consensus_coverage` and `number_of_expected_labels_for_consensus`, which are both
+                cleared: set both again to turn consensus back on.
+                The assets already in consensus stay in it: if needed, remove them first, which is
+                only possible before a labeler starts them.
 
         Returns:
             A dict with the updated step data (id, name).

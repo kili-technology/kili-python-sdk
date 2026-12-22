@@ -5,6 +5,7 @@ from kili.adapters.kili_api_gateway.kili_api_gateway import KiliAPIGateway
 from kili.adapters.kili_api_gateway.project_workflow.operations import (
     get_update_project_workflow_mutation,
 )
+from kili.domain_api.projects import WorkflowNamespace
 from kili.presentation.client.project_workflow import ProjectWorkflowClientMethods
 from kili.use_cases.project_workflow import ProjectWorkflowUseCases
 
@@ -525,4 +526,43 @@ def test_disable_consensus_clears_the_consensus_settings_of_the_step(
         "stepId": "step-label",
         "consensusCoverage": None,
         "numberOfExpectedLabelsForConsensus": None,
+    }
+
+
+@pytest.mark.parametrize(
+    ("properties", "sent"),
+    [
+        (
+            {"disable_consensus": True, "use_honeypot": False},
+            {
+                "consensusCoverage": None,
+                "numberOfExpectedLabelsForConsensus": None,
+                "useHoneypot": False,
+            },
+        ),
+        (
+            {"consensus_coverage": 0, "number_of_expected_labels_for_consensus": 2},
+            {"consensusCoverage": 0, "numberOfExpectedLabelsForConsensus": 2},
+        ),
+    ],
+)
+def test_the_domain_client_updates_a_labeling_step(
+    mocker: pytest_mock.MockerFixture, properties, sent
+):
+    kili = _client(mocker)
+    get_step = mocker.patch.object(
+        kili.kili_api_gateway, "get_step", return_value={"id": "step-label"}
+    )
+    execute = kili.kili_api_gateway.graphql_client.execute
+    execute.return_value = {"data": {"steps": [{"id": "step-label", "name": "Label"}]}}
+
+    WorkflowNamespace(kili).update_labeling_step(
+        "proj", step_name="Label", group_name="Team 1", **properties
+    )
+
+    assert {"Label", "Team 1"} <= {*get_step.call_args.args, *get_step.call_args.kwargs.values()}
+    assert execute.call_args.args[1]["input"] == {
+        "projectId": "proj",
+        "stepId": "step-label",
+        **sent,
     }
