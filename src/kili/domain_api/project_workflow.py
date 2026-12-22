@@ -4,6 +4,7 @@ from functools import cached_property
 from typing import TYPE_CHECKING, Any, List, Optional, Union
 
 from typeguard import typechecked
+from typing_extensions import LiteralString, deprecated
 
 from kili.domain.project import (
     ProjectId,
@@ -25,15 +26,30 @@ if TYPE_CHECKING:
     from kili.adapters.kili_api_gateway.kili_api_gateway import KiliAPIGateway
     from kili.client import Kili as KiliLegacy
 
-# What workflow.list answers, as the method client's get_steps does by default.
-STEP_FIELDS = (
-    "steps.type",
-    "steps.name",
-    "steps.id",
-    "steps.stepGroupId",
-    "steps.assignees.email",
-    "steps.assignees.id",
+WORKFLOW_LIST_DEPRECATION = (
+    "kili.projects.workflow.list() is deprecated and will be removed: use"
+    " kili.projects.workflow.steps.list() instead, which answers the same."
 )
+
+# The assignee methods kili.projects.workflow.steps replaces, and the message each warns with.
+ASSIGNEE_DEPRECATIONS: dict[str, LiteralString] = {
+    "add_reviewers": (
+        "kili.projects.workflow.add_reviewers() is deprecated and will be removed: use"
+        " kili.projects.workflow.steps.add_reviewers() instead, which takes the step as `step`."
+    ),
+    "remove_reviewers": (
+        "kili.projects.workflow.remove_reviewers() is deprecated and will be removed: use"
+        " kili.projects.workflow.steps.remove_reviewers() instead, which takes the step as `step`."
+    ),
+    "add_labelers": (
+        "kili.projects.workflow.add_labelers() is deprecated and will be removed: use"
+        " kili.projects.workflow.steps.add_labelers() instead, which takes the step as `step`."
+    ),
+    "remove_labelers": (
+        "kili.projects.workflow.remove_labelers() is deprecated and will be removed: use"
+        " kili.projects.workflow.steps.remove_labelers() instead, which takes the step as `step`."
+    ),
+}
 
 
 @for_all_methods(log_call_in_namespace("projects.workflow.groups"), exclude=["__init__"])
@@ -597,9 +613,12 @@ class WorkflowNamespace:
             delete_step_groups=delete_step_groups,
         )
 
+    @deprecated(WORKFLOW_LIST_DEPRECATION)
     @typechecked
     def list(self, project_id: str) -> list[dict[str, Any]]:
         """Get steps in a project workflow.
+
+        Deprecated: use `kili.projects.workflow.steps.list()`, which answers the same.
 
         Args:
             project_id: Id of the project.
@@ -607,8 +626,9 @@ class WorkflowNamespace:
         Returns:
             A list with the steps of the project workflow.
         """
-        return ProjectWorkflowUseCases(self._gateway).get_steps(ProjectId(project_id), STEP_FIELDS)
+        return WorkflowStepUseCases(self._gateway).list_steps(ProjectId(project_id))
 
+    @deprecated(ASSIGNEE_DEPRECATIONS["add_reviewers"])
     @typechecked
     def add_reviewers(
         self,
@@ -619,6 +639,9 @@ class WorkflowNamespace:
         step_id: Optional[str] = None,
     ) -> List[str]:
         """Add reviewers to a specific step.
+
+        Deprecated: use `kili.projects.workflow.steps.add_reviewers()`, which takes the
+        step as `step`.
 
         Args:
             project_id: Id of the project.
@@ -640,6 +663,7 @@ class WorkflowNamespace:
             step_id=step_id,
         )
 
+    @deprecated(ASSIGNEE_DEPRECATIONS["remove_reviewers"])
     @typechecked
     def remove_reviewers(
         self,
@@ -650,6 +674,9 @@ class WorkflowNamespace:
         step_id: Optional[str] = None,
     ) -> List[str]:
         """Remove reviewers from a specific step.
+
+        Deprecated: use `kili.projects.workflow.steps.remove_reviewers()`, which takes the
+        step as `step`.
 
         Args:
             project_id: Id of the project.
@@ -671,6 +698,7 @@ class WorkflowNamespace:
             step_id=step_id,
         )
 
+    @deprecated(ASSIGNEE_DEPRECATIONS["add_labelers"])
     @typechecked
     def add_labelers(
         self,
@@ -681,6 +709,9 @@ class WorkflowNamespace:
         step_id: Optional[str] = None,
     ) -> List[str]:
         """Add labelers to a specific labeling step.
+
+        Deprecated: use `kili.projects.workflow.steps.add_labelers()`, which takes the
+        step as `step`.
 
         Only the multi-group workflow supports assigning labelers to a step, and the target step
         must be a labeling step.
@@ -705,6 +736,7 @@ class WorkflowNamespace:
             step_id=step_id,
         )
 
+    @deprecated(ASSIGNEE_DEPRECATIONS["remove_labelers"])
     @typechecked
     def remove_labelers(
         self,
@@ -715,6 +747,9 @@ class WorkflowNamespace:
         step_id: Optional[str] = None,
     ) -> List[str]:
         """Remove labelers from a specific labeling step.
+
+        Deprecated: use `kili.projects.workflow.steps.remove_labelers()`, which takes the
+        step as `step`.
 
         Only the multi-group workflow supports removing labelers from a step, and the target step
         must be a labeling step. Removing a labeler also clears their asset-step assignments and
