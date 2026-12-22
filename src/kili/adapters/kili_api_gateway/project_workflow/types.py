@@ -49,7 +49,7 @@ class ProjectWorkflowDataKiliAPIGatewayInput:
     """ProjectWorkflow input data for Kili API Gateway."""
 
     enforce_step_separation: Optional[bool]
-    create_steps: Optional[list[WorkflowStepCreate]]
+    create_steps: Optional[Sequence[WorkflowStepCreate]]
     update_steps: Optional[Sequence[WorkflowStepUpdate]]
     # Step ids only: names are resolved to ids before the request is built.
     delete_steps: Optional[list[str]]
