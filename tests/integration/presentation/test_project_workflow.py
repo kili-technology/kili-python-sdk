@@ -508,3 +508,21 @@ def test_add_review_step_in_the_group_named(mocker: pytest_mock.MockerFixture):
     assert sent["stepGroupId"] == "grp-2"
     assert sent["sendBackStepId"] == "label-2"
     assert step["id"] == "final-2"
+
+
+def test_disable_consensus_clears_the_consensus_settings_of_the_step(
+    mocker: pytest_mock.MockerFixture,
+):
+    kili = _client(mocker)
+    mocker.patch.object(kili.kili_api_gateway, "get_step", return_value={"id": "step-label"})
+    execute = kili.kili_api_gateway.graphql_client.execute
+    execute.return_value = {"data": {"steps": [{"id": "step-label", "name": "Label"}]}}
+
+    kili.update_labeling_step_properties("proj", step_name="Label", disable_consensus=True)
+
+    assert execute.call_args.args[1]["input"] == {
+        "projectId": "proj",
+        "stepId": "step-label",
+        "consensusCoverage": None,
+        "numberOfExpectedLabelsForConsensus": None,
+    }

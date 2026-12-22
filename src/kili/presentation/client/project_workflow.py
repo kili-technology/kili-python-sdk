@@ -314,8 +314,9 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
             project_id: Id of the project.
             step_name: Name of the labeling step to update. Exclusive with `step_id`.
             consensus_coverage: Percentage of assets to be labeled for consensus (0-100).
-                At 0, no asset is picked automatically but consensus stays on: assets can still be
-                added to it by hand. To turn consensus off, use `disable_consensus`.
+                At 0, no asset is picked automatically, but assets can still be added to consensus
+                by hand, as long as the step expects at least 2 labels for consensus.
+                To turn consensus off, use `disable_consensus`.
                 In the multi-group workflow, consensus can only be set on the labeling step of
                 the first group.
             number_of_expected_labels_for_consensus: Number of expected labels for consensus.
@@ -326,6 +327,7 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
             step_id: Id of the step to update. Exclusive with `step_name` and `group_name`.
             disable_consensus: Set to `True` to turn consensus off on this step. Exclusive with
                 `consensus_coverage` and `number_of_expected_labels_for_consensus`.
+                The assets already in consensus stay in it: remove them first if needed.
 
         Returns:
             A dict with the updated step data (id, name).
