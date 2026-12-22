@@ -7,15 +7,18 @@ from typeguard import typechecked
 
 from kili.domain.project import (
     ProjectId,
-    WorkflowStepCreate,
     WorkflowStepDesignation,
-    WorkflowStepUpdate,
+    WorkflowStepGroupToCreate,
+    WorkflowStepGroupToUpdate,
+    WorkflowStepToCreate,
+    WorkflowStepToUpdate,
 )
 from kili.domain.types import ListOrTuple
 from kili.use_cases.project_workflow import ProjectWorkflowUseCases
 from kili.use_cases.project_workflow.helpers import required
 from kili.use_cases.project_workflow.step_groups import WorkflowStepGroupUseCases
 from kili.use_cases.project_workflow.steps import WorkflowStepUseCases
+from kili.use_cases.project_workflow.workflow_update import WorkflowUpdateUseCases
 from kili.utils.logcontext import for_all_methods, log_call_in_namespace
 
 if TYPE_CHECKING:
@@ -497,36 +500,101 @@ class WorkflowNamespace:
         self,
         project_id: str,
         enforce_step_separation: Optional[bool] = None,
-        create_steps: Optional[list[WorkflowStepCreate]] = None,
-        update_steps: Optional[list[WorkflowStepUpdate]] = None,
-        delete_steps: Optional[list[str | WorkflowStepDesignation]] = None,
+        create_steps: Optional[list[WorkflowStepToCreate]] = None,
+        update_steps: Optional[list[WorkflowStepToUpdate]] = None,
+        delete_steps: Optional[list[Union[str, WorkflowStepDesignation]]] = None,
+        create_step_groups: Optional[list[WorkflowStepGroupToCreate]] = None,
+        update_step_groups: Optional[list[WorkflowStepGroupToUpdate]] = None,
+        delete_step_groups: Optional[list[str]] = None,
     ) -> dict[str, Any]:
-        """Update properties of a project workflow.
+        """Change steps and step groups of a project workflow, all in one save.
+
+        Each change takes what the method making it alone takes: `steps.create()`,
+        `steps.update()`, `steps.delete()`, `groups.create()`, `groups.update()` and
+        `groups.delete()`. Use this method when changes must be saved together: the server checks
+        the whole workflow at each save, and refuses a state that one change alone would leave,
+        such as a group without its labeling step. It applies them in this order: step
+        deletions, group deletions, group updates, step updates, group creations with their
+        steps, step creations, and saves them all or none. The labeling interface settings of the
+        workflow (navigation, skip, automatic assignment) are changed with
+        `kili.projects.update_workflow_settings()`.
 
         Args:
             project_id: Id of the project.
             enforce_step_separation: Prevents the same user from being assigned to
                 multiple steps in the workflow for a same asset,
                 ensuring independent review and labeling processes
-            create_steps: List of steps to create in the project workflow. In the multi-group
-                workflow, each step gives the `step_group_id` of the group to create it in, and
-                consensus can only be set on the labeling step of the first group.
-            update_steps: List of steps to update in the project workflow, each given by its `id`,
-                or by its `name` with `group_name` when several groups use that name.
-            delete_steps: List of steps to delete from the project workflow, each given by its ID,
-                by its name, or as `{"name": ..., "group_name": ...}` when several groups use
-                that name.
+            create_steps: Steps to create, each with its `name`, `type` (`DEFAULT` or `REVIEW`),
+                `assignees` (emails), and its `group`, `sample_percentage`, `send_back_to_step`
+                or consensus. A `group` or a `send_back_to_step` can name one the call creates.
+            update_steps: Steps to update, each given by its `step` (id, name, or
+                `{"name": ..., "group_name": ...}`), with the properties to change: `name` is its
+                new name, `step_coverage` changes a review's percentage, and
+                `disable_consensus` turns a labeling step's consensus off, as in `steps.update()`.
+            delete_steps: Steps to delete, each given by its id, by its name, or as
+                `{"name": ..., "group_name": ...}`.
+            create_step_groups: Step groups to create after the last one, in the multi-group
+                workflow, each with its `name`, its `steps` (its labeling step, then at least one
+                review with its `sample_percentage`, as in `create_steps` without a group), and
+                optionally its `allowed_job_names`.
+            update_step_groups: Step groups to update, each given by its `group` (id or name),
+                with its new `name` or `allowed_job_names`.
+            delete_step_groups: Step groups to delete with their steps, each given by its id or
+                its name.
+
+        A key the change does not take is refused. The keys of `create_steps` and `update_steps`
+        that the method client takes still work, with a deprecation warning: see
+        `WorkflowStepToCreate` and `WorkflowStepToUpdate`.
 
         Returns:
             A dict with the changed properties which indicates if the mutation was successful,
                 else an error message.
+
+        Examples:
+            >>> kili.projects.workflow.update(
+            ...     project_id="my_project",
+            ...     create_step_groups=[
+            ...         {
+            ...             "name": "Experts",
+            ...             "steps": [
+            ...                 {
+            ...                     "type": "DEFAULT",
+            ...                     "name": "Expert labeling",
+            ...                     "assignees": ["expert@acme.com"],
+            ...                 },
+            ...                 {
+            ...                     "type": "REVIEW",
+            ...                     "name": "Expert review",
+            ...                     "assignees": ["lead@acme.com"],
+            ...                     "sample_percentage": 100,
+            ...                 },
+            ...             ],
+            ...         }
+            ...     ],
+            ...     create_steps=[
+            ...         {
+            ...             "type": "REVIEW",
+            ...             "name": "Audit",
+            ...             "assignees": ["lead@acme.com"],
+            ...             "group": "Experts",
+            ...             "sample_percentage": 10,
+            ...             "send_back_to_step": {
+            ...                 "name": "Expert labeling",
+            ...                 "group_name": "Experts",
+            ...             },
+            ...         }
+            ...     ],
+            ... )
         """
-        return ProjectWorkflowUseCases(self._gateway).update_project_workflow(
+        return WorkflowUpdateUseCases(self._gateway).update_workflow(
             project_id=ProjectId(project_id),
             enforce_step_separation=enforce_step_separation,
             create_steps=create_steps,
             update_steps=update_steps,
             delete_steps=delete_steps,
+            create_step_groups=create_step_groups,
+            update_step_groups=update_step_groups,
+            delete_step_groups=delete_step_groups,
         )
 
     @typechecked
