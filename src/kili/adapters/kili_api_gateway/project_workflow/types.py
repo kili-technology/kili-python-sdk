@@ -1,5 +1,6 @@
 """Types for the ProjectWorkflow-related Kili API gateway functions."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Optional, TypedDict
 
@@ -16,6 +17,14 @@ class StepToCreate(WorkflowStepCreate, total=False):
     """
 
     id: Optional[str]
+
+
+class StepToUpdate(WorkflowStepUpdate, total=False):
+    """A step to update, given by ids, honeypot included."""
+
+    use_honeypot: Optional[bool]
+    # True sends the consensus coverage and number of expected labels as null, turning it off.
+    disable_consensus: Optional[bool]
 
 
 class StepGroupToCreate(TypedDict, total=False):
@@ -41,7 +50,7 @@ class ProjectWorkflowDataKiliAPIGatewayInput:
 
     enforce_step_separation: Optional[bool]
     create_steps: Optional[list[WorkflowStepCreate]]
-    update_steps: Optional[list[WorkflowStepUpdate]]
+    update_steps: Optional[Sequence[WorkflowStepUpdate]]
     # Step ids only: names are resolved to ids before the request is built.
     delete_steps: Optional[list[str]]
     null_fields: frozenset[str] = frozenset()

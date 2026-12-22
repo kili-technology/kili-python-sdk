@@ -91,12 +91,17 @@ def update_step_mapper(
         "assignees": "assignees",
         "sendBackStepId": "send_back_step_id",
         "stepGroupId": "step_group_id",
+        "useHoneypot": "use_honeypot",
     }
-    return {
+    result = {
         gql_key: data[py_key]
         for gql_key, py_key in mapping.items()
         if py_key in data and (data[py_key] is not None or gql_key in null_fields)
     }
+    if data.get("disable_consensus"):
+        result["consensusCoverage"] = None
+        result["numberOfExpectedLabelsForConsensus"] = None
+    return result
 
 
 def add_review_step_input_mapper(data: AddReviewStepInput) -> dict:

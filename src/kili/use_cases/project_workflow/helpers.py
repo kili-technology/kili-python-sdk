@@ -1,6 +1,7 @@
 """Helpers shared by the project workflow use cases."""
 
-from typing import Optional, TypeVar
+from collections.abc import Mapping
+from typing import Optional, TypeVar, cast
 
 from kili.adapters.kili_api_gateway.project_workflow.common import get_assignees_to_add_ids
 from kili.domain.types import ListOrTuple
@@ -22,6 +23,23 @@ def check_percentage(name: str, value: int) -> None:
         raise ValueError(f"The parameter {name} must be between 0 and 100 (included).")
 
 
+def check_consensus_change(
+    disable_consensus: Optional[bool],
+    consensus_coverage: Optional[int],
+    number_of_expected_labels_for_consensus: Optional[int],
+) -> None:
+    """Refuse a consensus turned off and set in the same change, and a coverage out of range."""
+    if disable_consensus and (
+        consensus_coverage is not None or number_of_expected_labels_for_consensus is not None
+    ):
+        raise ValueError(
+            "The parameter disable_consensus cannot be used with consensus_coverage or"
+            " number_of_expected_labels_for_consensus."
+        )
+    if consensus_coverage is not None:
+        check_percentage("consensus_coverage", consensus_coverage)
+
+
 def assignee_ids_of(
     members: list[dict], emails: list[str], step_type: str, step_name: str
 ) -> list[str]:
@@ -38,6 +56,27 @@ def assignee_ids_of(
             + (", who is not a labeler" if step_type == "REVIEW" else "")
         )
     return ids
+
+
+def emails_by_id_of(members: list[dict]) -> dict[str, str]:
+    """The email of each project member, by user id."""
+    return {member["user"]["id"]: member["user"]["email"] for member in members}
+
+
+def with_assignee_emails(step: dict[str, object], emails_by_id: Mapping[str, str]) -> dict:
+    """The step a mutation answered, each of its assignees given its email.
+
+    A mutation is asked for the ids of the assignees only: the server answers their emails to a
+    query, but fails to load them in a mutation's answer.
+    """
+    assignees = cast(list[dict], step.get("assignees") or [])
+    return {
+        **step,
+        "assignees": [
+            {"id": assignee["id"], "email": emails_by_id.get(assignee["id"])}
+            for assignee in assignees
+        ],
+    }
 
 
 def fields_under(prefix: str, fields: ListOrTuple[str], method: str) -> tuple[str, ...]:
