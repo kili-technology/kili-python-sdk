@@ -1,7 +1,7 @@
 """Workflow namespaces of the projects domain, for the Kili Python SDK."""
 
 from functools import cached_property
-from typing import TYPE_CHECKING, Any, List, Optional
+from typing import TYPE_CHECKING, Any, List, Optional, Union
 
 from typeguard import typechecked
 
@@ -15,6 +15,7 @@ from kili.domain.types import ListOrTuple
 from kili.use_cases.project_workflow import ProjectWorkflowUseCases
 from kili.use_cases.project_workflow.helpers import required
 from kili.use_cases.project_workflow.step_groups import WorkflowStepGroupUseCases
+from kili.use_cases.project_workflow.steps import WorkflowStepUseCases
 from kili.utils.logcontext import for_all_methods, log_call_in_namespace
 
 if TYPE_CHECKING:
@@ -184,6 +185,281 @@ class WorkflowGroupsNamespace:
         )
 
 
+@for_all_methods(log_call_in_namespace("projects.workflow.steps"), exclude=["__init__"])
+class WorkflowStepsNamespace:
+    """Nested namespace for the steps of a project workflow.
+
+    A step is given by its id, by its name when no other step of the project has it, or as
+    `{"name": ..., "group_name": ...}`. `create()` creates reviews only: a labeling step is created
+    with its group, by `kili.projects.workflow.groups.create()`. A step's assignees are changed with
+    `add_reviewers()`, `add_labelers()` and their `remove_` pairs.
+    """
+
+    def __init__(self, gateway: "KiliAPIGateway") -> None:
+        """Initialize the steps namespace.
+
+        Args:
+            gateway: The KiliAPIGateway instance for API operations
+        """
+        self._gateway = gateway
+
+    @typechecked
+    def list(
+        self, project_id: str, fields: Optional[ListOrTuple[str]] = None
+    ) -> list[dict[str, Any]]:
+        """List the steps of a project workflow.
+
+        Args:
+            project_id: Id of the project.
+            fields: The fields of each step to answer. By default: `id`, `name`, `type`
+                (`DEFAULT` for a labeling step, or `REVIEW`), `stepGroupId`, `assignees.id`,
+                `assignees.email`, `sendBackStepId`, `useHoneypot`, `consensusCoverage` and
+                `numberOfExpectedLabelsForConsensus`. A review's percentage, `stepCoverage`, is
+                refused: it belongs to the Sampling transition into the review.
+
+        Returns:
+            One dict per step, with the fields asked.
+
+        Examples:
+            >>> kili.projects.workflow.steps.list(
+            ...     project_id="my_project", fields=["name", "type", "sendBackStepId"]
+            ... )
+        """
+        return WorkflowStepUseCases(self._gateway).list_steps(ProjectId(project_id), fields)
+
+    @typechecked
+    def create(
+        self,
+        project_id: str,
+        name: str,
+        assignees: List[str],
+        sample_percentage: int,
+        group: Optional[str] = None,
+        send_back_to_step: Optional[Union[str, WorkflowStepDesignation]] = None,
+        use_honeypot: Optional[bool] = None,
+    ) -> dict[str, Any]:
+        """Create a review at the end of its group.
+
+        The review samples `sample_percentage` % of the assets completing the last step of its
+        group; the others go on as before. This method creates reviews only: a labeling step is
+        created with its group, by `kili.projects.workflow.groups.create()`.
+
+        Args:
+            project_id: Id of the project.
+            name: Name of the review, unique in its group.
+            assignees: Emails of the project members to assign to the review. Labelers cannot
+                review: they are left out, with a warning.
+            sample_percentage: Percentage of the assets the review samples, from 0 to 100.
+            group: Id or name of the group to add the review to, in the multi-group workflow.
+                Required when the project has several groups.
+            send_back_to_step: The step to send the review's rejected assets back to, by id, by
+                name, or as `{"name": ..., "group_name": ...}`.
+            use_honeypot: Whether the review uses honeypot. One step of the project at most does.
+
+        Returns:
+            The created review: its `id`, `name`, `type`, `stepGroupId` and `assignees`, each
+                with its `id` and `email`.
+
+        Examples:
+            >>> kili.projects.workflow.steps.create(
+            ...     project_id="my_project",
+            ...     name="Second review",
+            ...     assignees=["reviewer@acme.com"],
+            ...     sample_percentage=20,
+            ...     group="Experts",
+            ... )
+        """
+        return WorkflowStepUseCases(self._gateway).create_step(
+            ProjectId(project_id),
+            name=name,
+            assignees=assignees,
+            sample_percentage=sample_percentage,
+            group=group,
+            send_back_to_step=send_back_to_step,
+            use_honeypot=use_honeypot,
+        )
+
+    @typechecked
+    def update(
+        self,
+        project_id: str,
+        step: Union[str, WorkflowStepDesignation],
+        name: Optional[str] = None,
+        consensus_coverage: Optional[int] = None,
+        number_of_expected_labels_for_consensus: Optional[int] = None,
+        use_honeypot: Optional[bool] = None,
+        send_back_to_step: Optional[Union[str, WorkflowStepDesignation]] = None,
+        disable_consensus: bool = False,
+    ) -> dict[str, Any]:
+        """Update the properties of a step, in one call.
+
+        A property that does not fit the step's type is refused. Two are changed elsewhere: the
+        assignees, by `add_reviewers()`, `add_labelers()` and their `remove_` pairs, and a
+        review's percentage, by
+        `kili.projects.workflow.update(update_steps=[{"step": step, "step_coverage": 30}])`.
+
+        Args:
+            project_id: Id of the project.
+            step: The step, by id, by name, or as `{"name": ..., "group_name": ...}`.
+            name: New name of the step, unique in its group.
+            consensus_coverage: For a labeling step: percentage of the assets labeled for
+                consensus, from 0 to 100. Only on the labeling step of the first group. At 0, no
+                asset is picked automatically, but assets can still be added to consensus by
+                hand: to turn consensus off, use `disable_consensus`.
+            number_of_expected_labels_for_consensus: For a labeling step: the number of labels
+                each consensus asset gets.
+            use_honeypot: Whether the step uses honeypot. One step of the project at most does.
+            send_back_to_step: For a review: the step to send its rejected assets back to, by
+                id, by name, or as `{"name": ..., "group_name": ...}`.
+            disable_consensus: For a labeling step: `True` turns consensus off, clearing its
+                coverage and number of expected labels; set both again to turn it back on. Not
+                with `consensus_coverage` or `number_of_expected_labels_for_consensus`. The
+                assets already in consensus stay in it.
+
+        Returns:
+            The updated step: its `id`, `name`, `type`, `stepGroupId` and `assignees`, each with
+                its `id` and `email`.
+
+        Examples:
+            >>> kili.projects.workflow.steps.update(
+            ...     project_id="my_project",
+            ...     step={"name": "Review", "group_name": "Experts"},
+            ...     name="Expert review",
+            ...     send_back_to_step={"name": "Labeling", "group_name": "Experts"},
+            ... )
+        """
+        return WorkflowStepUseCases(self._gateway).update_step(
+            ProjectId(project_id),
+            step,
+            name=name,
+            consensus_coverage=consensus_coverage,
+            number_of_expected_labels_for_consensus=number_of_expected_labels_for_consensus,
+            use_honeypot=use_honeypot,
+            send_back_to_step=send_back_to_step,
+            disable_consensus=disable_consensus,
+        )
+
+    @typechecked
+    def delete(self, project_id: str, step: Union[str, WorkflowStepDesignation]) -> dict[str, str]:
+        """Delete a step, wherever it is in its group.
+
+        The server refuses a deletion that leaves a group without its labeling step or without a
+        review: delete the group with `kili.projects.workflow.groups.delete()` instead.
+
+        Args:
+            project_id: Id of the project.
+            step: The step, by id, by name, or as `{"name": ..., "group_name": ...}`.
+
+        Returns:
+            A dict with the `id` of the deleted step.
+
+        Examples:
+            >>> kili.projects.workflow.steps.delete(project_id="my_project", step="Second review")
+        """
+        return WorkflowStepUseCases(self._gateway).delete_step(ProjectId(project_id), step)
+
+    @typechecked
+    def add_reviewers(
+        self, project_id: str, step: Union[str, WorkflowStepDesignation], emails: List[str]
+    ) -> List[str]:
+        """Add reviewers to a review step.
+
+        An email that is not an activated member of the project, or a labeler's, is not added, with
+        a warning.
+
+        Args:
+            project_id: Id of the project.
+            step: The review, by id, by name, or as `{"name": ..., "group_name": ...}`.
+            emails: Emails of the reviewers to add.
+
+        Returns:
+            The emails added.
+
+        Examples:
+            >>> kili.projects.workflow.steps.add_reviewers(
+            ...     project_id="my_project", step="Audit", emails=["lead@acme.com"]
+            ... )
+        """
+        return WorkflowStepUseCases(self._gateway).add_reviewers(
+            ProjectId(project_id), step, emails
+        )
+
+    @typechecked
+    def remove_reviewers(
+        self, project_id: str, step: Union[str, WorkflowStepDesignation], emails: List[str]
+    ) -> List[str]:
+        """Remove reviewers from a review step.
+
+        Args:
+            project_id: Id of the project.
+            step: The review, by id, by name, or as `{"name": ..., "group_name": ...}`.
+            emails: Emails of the reviewers to remove.
+
+        Returns:
+            The emails removed.
+
+        Examples:
+            >>> kili.projects.workflow.steps.remove_reviewers(
+            ...     project_id="my_project", step="Audit", emails=["lead@acme.com"]
+            ... )
+        """
+        return WorkflowStepUseCases(self._gateway).remove_reviewers(
+            ProjectId(project_id), step, emails
+        )
+
+    @typechecked
+    def add_labelers(
+        self, project_id: str, step: Union[str, WorkflowStepDesignation], emails: List[str]
+    ) -> List[str]:
+        """Add labelers to a labeling step, in the multi-group workflow.
+
+        An email that is not an activated member of the project is not added, with a warning.
+
+        Args:
+            project_id: Id of the project.
+            step: The labeling step, by id, by name, or as `{"name": ..., "group_name": ...}`.
+            emails: Emails of the labelers to add.
+
+        Returns:
+            The emails added.
+
+        Examples:
+            >>> kili.projects.workflow.steps.add_labelers(
+            ...     project_id="my_project",
+            ...     step={"name": "Labeling", "group_name": "Experts"},
+            ...     emails=["expert@acme.com"],
+            ... )
+        """
+        return WorkflowStepUseCases(self._gateway).add_labelers(ProjectId(project_id), step, emails)
+
+    @typechecked
+    def remove_labelers(
+        self, project_id: str, step: Union[str, WorkflowStepDesignation], emails: List[str]
+    ) -> List[str]:
+        """Remove labelers from a labeling step, in the multi-group workflow.
+
+        Removing a labeler also clears their assignments and queue on that step.
+
+        Args:
+            project_id: Id of the project.
+            step: The labeling step, by id, by name, or as `{"name": ..., "group_name": ...}`.
+            emails: Emails of the labelers to remove.
+
+        Returns:
+            The emails removed.
+
+        Examples:
+            >>> kili.projects.workflow.steps.remove_labelers(
+            ...     project_id="my_project",
+            ...     step={"name": "Labeling", "group_name": "Experts"},
+            ...     emails=["expert@acme.com"],
+            ... )
+        """
+        return WorkflowStepUseCases(self._gateway).remove_labelers(
+            ProjectId(project_id), step, emails
+        )
+
+
 @for_all_methods(log_call_in_namespace("projects.workflow"), exclude=["__init__"])
 class WorkflowNamespace:
     """Nested namespace for project workflow operations."""
@@ -197,6 +473,15 @@ class WorkflowNamespace:
         """
         self._client = client
         self._gateway = gateway if gateway is not None else client.kili_api_gateway
+
+    @cached_property
+    def steps(self) -> WorkflowStepsNamespace:
+        """Access the steps of the workflow: `kili.projects.workflow.steps`.
+
+        Returns:
+            WorkflowStepsNamespace instance for step operations
+        """
+        return WorkflowStepsNamespace(self._gateway)
 
     @cached_property
     def groups(self) -> WorkflowGroupsNamespace:
