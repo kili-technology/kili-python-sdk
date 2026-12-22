@@ -257,8 +257,6 @@ class WorkflowNamespace:
                 consensus can only be set on the labeling step of the first group.
             update_steps: List of steps to update in the project workflow, each given by its `id`,
                 or by its `name` with `group_name` when several groups use that name.
-                A field set to `None` is left unchanged, and a `consensus_coverage` of 0 keeps
-                consensus on: to turn it off, use `update_labeling_step`.
             delete_steps: List of steps to delete from the project workflow, each given by its ID,
                 by its name, or as `{"name": ..., "group_name": ...}` when several groups use
                 that name.
@@ -286,62 +284,6 @@ class WorkflowNamespace:
             A list with the steps of the project workflow.
         """
         return self._client.get_steps(project_id=project_id)
-
-    @typechecked
-    def update_labeling_step(
-        self,
-        project_id: str,
-        step_name: Optional[str] = None,
-        consensus_coverage: Optional[int] = None,
-        number_of_expected_labels_for_consensus: Optional[int] = None,
-        use_honeypot: Optional[bool] = None,
-        group_name: Optional[str] = None,
-        step_id: Optional[str] = None,
-        disable_consensus: Optional[bool] = None,
-    ) -> dict[str, Any]:
-        """Update properties of a labeling step.
-
-        Args:
-            project_id: Id of the project.
-            step_name: Name of the labeling step to update. Exclusive with `step_id`.
-            consensus_coverage: Percentage of assets to be labeled for consensus (0-100).
-                At 0, no asset is picked automatically, but assets can still be added to consensus
-                by hand, as long as the step expects at least 2 labels for consensus.
-                To turn consensus off, use `disable_consensus`.
-                In the multi-group workflow, consensus can only be set on the labeling step of
-                the first group.
-            number_of_expected_labels_for_consensus: Number of expected labels for consensus.
-            use_honeypot: Whether to use honeypot on this step.
-            group_name: Name of the group containing the step named `step_name`, in the multi-group
-                workflow.
-                Required when several groups have a step with the same name.
-            step_id: Id of the step to update. Exclusive with `step_name` and `group_name`.
-            disable_consensus: Set to `True` to turn consensus off on this step. Exclusive with
-                `consensus_coverage` and `number_of_expected_labels_for_consensus`, which are both
-                cleared: set both again to turn consensus back on.
-                The assets already in consensus stay in it: if needed, remove them first, which is
-                only possible before a labeler starts them.
-
-        Returns:
-            A dict with the updated step data (id, name).
-
-        Examples:
-            >>> kili.projects.workflow.update_labeling_step(
-            ...     project_id="project_id",
-            ...     step_name="Label",
-            ...     disable_consensus=True,
-            ... )
-        """
-        return self._client.update_labeling_step_properties(
-            project_id=project_id,
-            step_name=step_name,
-            consensus_coverage=consensus_coverage,
-            number_of_expected_labels_for_consensus=number_of_expected_labels_for_consensus,
-            use_honeypot=use_honeypot,
-            group_name=group_name,
-            step_id=step_id,
-            disable_consensus=disable_consensus,
-        )
 
     @typechecked
     def add_reviewers(
