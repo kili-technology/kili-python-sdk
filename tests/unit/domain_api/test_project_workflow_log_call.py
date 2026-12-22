@@ -55,7 +55,7 @@ def _method_name_sent_by(gateway_method: MagicMock) -> list[str]:
         ("list", "get_steps", {}),
     ],
 )
-@pytest.mark.filterwarnings("ignore:kili.projects.workflow.list:DeprecationWarning")
+@pytest.mark.filterwarnings("ignore:kili.projects.workflow:DeprecationWarning")
 def test_a_workflow_method_sends_its_own_path(client, gateway, method, gateway_method, kwargs):
     sent = _method_name_sent_by(getattr(gateway, gateway_method))
 
@@ -76,6 +76,7 @@ def test_copy_from_project_sends_its_own_path(client, gateway):
     assert sent == ["projects.workflow.copy_from_project"]
 
 
+@pytest.mark.filterwarnings("ignore:kili.projects.workflow:DeprecationWarning")
 def test_an_assignee_method_still_requires_emails(client, gateway):
     with pytest.raises(ValueError, match="emails is required"):
         WorkflowNamespace(client, gateway).add_reviewers(project_id="project", step_name="Review")
