@@ -196,6 +196,18 @@ def test_update_labeling_step_properties(kili_api_gateway: KiliAPIGateway):
     }
 
 
+def test_disable_consensus_refuses_consensus_settings(kili_api_gateway: KiliAPIGateway):
+    with pytest.raises(ValueError, match="disable_consensus cannot be used with"):
+        ProjectWorkflowUseCases(kili_api_gateway).update_labeling_step_properties(
+            project_id="fake_proj_id",
+            step_id="step_1",
+            consensus_coverage=0,
+            disable_consensus=True,
+        )
+
+    kili_api_gateway.update_labeling_step_properties.assert_not_called()
+
+
 def test_update_review_step_properties(kili_api_gateway: KiliAPIGateway):
     # Given
     given_the_two_group_workflow(kili_api_gateway)

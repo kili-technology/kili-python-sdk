@@ -435,11 +435,19 @@ class ProjectWorkflowUseCases(BaseUseCases):
         use_honeypot: bool | None = None,
         group_name: str | None = None,
         step_id: str | None = None,
+        disable_consensus: bool | None = None,
     ) -> dict[str, object]:
         """Update properties of a labeling step."""
         if consensus_coverage and not 0 <= consensus_coverage <= 100:
             raise ValueError(
                 "The parameter consensus_coverage must be between 0 and 100 (included)."
+            )
+        if disable_consensus and (
+            consensus_coverage is not None or number_of_expected_labels_for_consensus is not None
+        ):
+            raise ValueError(
+                "The parameter disable_consensus cannot be used with consensus_coverage or"
+                " number_of_expected_labels_for_consensus."
             )
         step_id = self._kili_api_gateway.get_step(
             project_id, step_id=step_id, step_name=step_name, group_name=group_name
@@ -450,6 +458,7 @@ class ProjectWorkflowUseCases(BaseUseCases):
             consensus_coverage=consensus_coverage,
             number_of_expected_labels_for_consensus=number_of_expected_labels_for_consensus,
             use_honeypot=use_honeypot,
+            disable_consensus=disable_consensus,
         )
         return self._kili_api_gateway.update_labeling_step_properties(data)
 
