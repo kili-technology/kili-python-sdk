@@ -298,7 +298,9 @@ class KiliExporter(Exporter):
         for asset in assets:
             external_id = safe_path(asset.get("externalId", asset["id"])).replace(" ", "_")
             for job_name, answer in file_answers(asset):
-                file_name = f"{job_name}_{answer.get('fileName', answer['fileId'])}"
+                # the name of a file cannot climb out of the folder of its asset
+                name = safe_path(answer.get("fileName", answer["fileId"])) or answer["fileId"]
+                file_name = f"{job_name}_{name}"
                 url = read_annotation_file_url(
                     self.api, self.project.id, asset["id"], answer["fileId"]
                 )

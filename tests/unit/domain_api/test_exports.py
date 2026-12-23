@@ -704,6 +704,26 @@ def test_kili_puts_the_files_of_file_jobs_beside_the_labels(kili, api, mocker, t
     ]
 
 
+def test_the_file_of_a_file_job_whose_name_climbs_stays_in_the_folder_of_its_asset(
+    kili, api, mocker, tmp_path
+):
+    answer = {"REPORT": {"fileId": "file-1", "fileName": "../../../../report.pdf"}}
+    backend(api, [asset("image", [label(answer)])], jobs={"REPORT": FILE_JOB})
+    api.answer("annotationFileUrl", "https://storage.test/files/file-1")
+    Storage(mocker, kili, {"https://storage.test/files/file-1": (b"%PDF", "x/pdf")})
+    work = tmp_path / "work"
+    work.mkdir()
+    mocker.patch("tempfile.tempdir", str(work))
+
+    archive = kili.exports.kili("project-1", tmp_path / "export.zip")
+
+    assert members(archive)["labels/image/REPORT_report.pdf"] == b"%PDF"
+    file_path = exported(archive)["image"]["latestLabels"][0]["jsonResponse"]["REPORT"]["filePath"]
+    assert file_path == "labels/image/REPORT_report.pdf"
+    # nothing was written beside the folder the export works in
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["export.zip", "work"]
+
+
 def test_a_file_of_a_file_job_the_storage_does_not_hold_is_not_found(kili, api, mocker, tmp_path):
     answer = {"REPORT": {"fileId": "file-1", "fileName": "report.pdf"}}
     backend(api, [asset("image", [label(answer)])], jobs={"REPORT": FILE_JOB})
