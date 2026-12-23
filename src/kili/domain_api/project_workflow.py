@@ -277,7 +277,9 @@ class WorkflowStepsNamespace:
             group: Id or name of the group to add the review to, in the multi-group workflow.
                 Required when the project has several groups.
             send_back_to_step: The step to send the review's rejected assets back to, by id, by
-                name, or as `{"name": ..., "group_name": ...}`.
+                name, or as `{"name": ..., "group_name": ...}`: a step of its group from which the
+                transitions lead to it, or the labeling step of another group from which they lead
+                to its group.
             use_honeypot: Whether the review uses honeypot. One step of the project at most does.
             send_back_to_previous_step: Whether the review sends its rejected assets back to the
                 step each came from, which differs per asset where several steps lead to it. Not
@@ -339,7 +341,9 @@ class WorkflowStepsNamespace:
                 each consensus asset gets.
             use_honeypot: Whether the step uses honeypot. One step of the project at most does.
             send_back_to_step: For a review: the step to send its rejected assets back to, by
-                id, by name, or as `{"name": ..., "group_name": ...}`.
+                id, by name, or as `{"name": ..., "group_name": ...}`: a step of its group from
+                which the transitions lead to it, or the labeling step of another group from which
+                they lead to its group.
             disable_consensus: For a labeling step: `True` turns consensus off, clearing its
                 coverage and number of expected labels; set both again to turn it back on. Not
                 with `consensus_coverage` or `number_of_expected_labels_for_consensus`. The
