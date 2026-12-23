@@ -1,0 +1,55 @@
+# The type of the assets a project takes: which files can be imported in it, and how.
+query AssetImportProject($where: ProjectWhere!) {
+  projects(where: $where, first: 1, skip: 0) {
+    id
+    inputType
+  }
+}
+
+# Whether the license of the user's organization lets them upload the data of their machine.
+query AssetImportLicense {
+  viewer {
+    id
+    organization {
+      id
+      license {
+        uploadLocalData
+      }
+    }
+  }
+}
+
+# The external ids, among the ones given, that assets of the project already have.
+query ExistingAssetExternalIds($projectId: ID!, $externalIds: [String!]!) {
+  filterExistingAssets(projectID: $projectId, externalIDs: $externalIds)
+}
+
+# One URL per path of the bucket, to upload a file to.
+query AssetUploadUrls($filePaths: [String!]) {
+  createUploadBucketSignedUrls(filePaths: $filePaths)
+}
+
+mutation CreateAssets($data: AppendManyAssetsData!, $where: ProjectWhere!) {
+  appendManyAssets(data: $data, where: $where) {
+    id
+    externalId
+  }
+}
+
+# Hands the assets to the import service, which creates them once it has processed their files.
+mutation CreateAssetsAsynchronously(
+  $data: AppendManyAssetsAsynchronouslyData!
+  $where: ProjectWhere!
+) {
+  appendManyAssetsAsynchronously(data: $data, where: $where) {
+    id
+  }
+}
+
+# The notification of an asynchronous import tells when it ends.
+query AssetImportStatus($where: NotificationWhere!) {
+  notifications(where: $where, first: 1, skip: 0) {
+    id
+    status
+  }
+}

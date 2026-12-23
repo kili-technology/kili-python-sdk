@@ -1,0 +1,135 @@
+query CountAssets($where: AssetWhere!) {
+  countAssets(where: $where)
+}
+
+# What tells whether the files of the assets of a project can be downloaded, and which they are.
+query ProjectMediaSource($where: ProjectWhere!) {
+  projects(where: $where, first: 1, skip: 0) {
+    id
+    inputType
+    dataConnections {
+      id
+    }
+  }
+}
+
+mutation UpdateAssets($where: [AssetWhere!]!, $data: [AssetData!]!) {
+  updatePropertiesInAssets(where: $where, data: $data) {
+    id
+  }
+}
+
+mutation DeleteAssets($where: AssetWhere!) {
+  deleteAssets(where: $where) {
+    succeeded {
+      assetId
+      externalId
+    }
+    declined {
+      assetId
+      externalId
+    }
+    failed {
+      assetId
+      externalId
+      details
+    }
+  }
+}
+
+# Moves assets to the step that follows theirs.
+mutation AddAssetsToReview($where: AssetWhere!) {
+  addAssetsToReview(where: $where) {
+    succeeded {
+      assetId
+      externalId
+    }
+    declined {
+      assetId
+      externalId
+    }
+    failed {
+      assetId
+      externalId
+      details
+    }
+  }
+}
+
+mutation SendAssetsBackToQueue($where: AssetWhere!) {
+  sendAssetsBackToQueue(where: $where) {
+    succeeded {
+      assetId
+      externalId
+    }
+    declined {
+      assetId
+      externalId
+    }
+    failed {
+      assetId
+      externalId
+      details
+    }
+  }
+}
+
+mutation AssignAssets($where: AssetWhere!, $userIds: [String!]!) {
+  assignAssets(where: $where, userIds: $userIds) {
+    succeeded {
+      assetId
+      externalId
+    }
+    declined {
+      assetId
+      externalId
+    }
+    failed {
+      assetId
+      externalId
+      details
+    }
+  }
+}
+
+mutation SetAssetsPriority($where: AssetWhere!, $priority: Int!) {
+  setAssetsPriority(where: $where, priority: $priority) {
+    succeeded {
+      assetId
+      externalId
+    }
+    declined {
+      assetId
+      externalId
+    }
+    failed {
+      assetId
+      externalId
+      details
+    }
+  }
+}
+
+mutation SkipAsset($where: AssetWhere!, $reason: String!) {
+  skipAsset(where: $where, reason: $reason) {
+    id
+  }
+}
+
+mutation UnskipAsset($projectId: ID!, $assetId: ID!) {
+  unskipAsset(projectId: $projectId, assetId: $assetId)
+}
+
+mutation SetAssetConsensus(
+  $projectId: ID!
+  $isConsensus: Boolean!
+  $assetId: ID
+  $externalId: String
+) {
+  setAssetConsensus(
+    projectId: $projectId
+    isConsensus: $isConsensus
+    assetId: $assetId
+    externalId: $externalId
+  )
+}

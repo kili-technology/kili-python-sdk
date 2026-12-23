@@ -1,0 +1,82 @@
+fragment Project on Project {
+  id
+  title
+  description
+  instructions
+  inputType
+  jsonInterface
+  metadataProperties
+  geospatialSettings
+  complianceTags
+  workflowVersion
+  createdAt
+  updatedAt
+  archivedAt
+  starred
+  isAnonymized
+  author {
+    ...User
+  }
+  roles {
+    ...ProjectUser
+  }
+  steps {
+    ...ProjectWorkflowStep
+  }
+  stepGroups {
+    ...StepGroup
+  }
+  canNavigateBetweenAssets
+  canSkipAsset
+  shouldAutoAssign
+  enforceStepSeparation
+  useHoneyPot
+  minConsensusSize
+  consensusTotCoverage
+  reviewCoverage
+  consensusMark
+  honeypotMark
+  numberOfAssets
+  numberOfRemainingAssets
+  numberOfReviewedAssets
+  numberOfSkippedAssets
+  numberOfOpenIssues
+  numberOfSolvedIssues
+  numberOfOpenQuestions
+  numberOfSolvedQuestions
+}
+
+fragment ProjectWorkflowStep on ProjectWorkflowStep {
+  id
+  name
+  type
+  order
+  stepGroupId
+  sendBackStepId
+  consensusCoverage
+  numberOfExpectedLabelsForConsensus
+  stepCoverage
+  useHoneypot
+  createdAt
+  updatedAt
+  assignees {
+    ...User
+  }
+}
+
+fragment StepGroup on StepGroup {
+  id
+  name
+  order
+  allowedJobNames
+  steps {
+    ...ProjectWorkflowStep
+  }
+}
+
+fragment ProjectWorkflowSettings on ProjectWorkflowSettings {
+  enforceStepSeparation
+  steps {
+    ...ProjectWorkflowStep
+  }
+}

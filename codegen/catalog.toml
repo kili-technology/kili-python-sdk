@@ -1,0 +1,144 @@
+# What the catalog cannot say in GraphQL.
+
+# The root fields a selection built by the caller may start from, with the arguments the SDK
+# passes. Their result is read with the fragment of its type.
+[selectable.Query]
+assets = ["where", "first", "skip"]
+dataConnection = ["where"]
+dataConnections = ["where", "first", "skip"]
+dataIntegrations = ["where", "first", "skip"]
+issues = ["where", "first", "skip"]
+labels = ["where", "first", "skip"]
+listPlugins = []
+listTagsByOrg = []
+listTagsByProject = ["projectId"]
+organizations = ["where", "first", "skip"]
+projects = ["where", "first", "skip"]
+projectUsers = ["where", "first", "skip"]
+users = ["where", "first", "skip"]
+viewer = []
+
+# The fields of each input type the SDK may send. An input type an operation reaches must be
+# listed here, with at least its required fields.
+[inputs]
+AnnotationCreateInput = ["id", "chatItemId", "job", "path", "task", "values"]
+AnnotationLocalChanges = ["creates"]
+AnnotationValueCreateInput = ["id", "annotationId", "isPrediction", "value", "categories"]
+AppendLabelData = ["assetID", "jsonResponse", "modelName", "referencedLabelId", "annotationChanges"]
+AppendManyLabelsData = ["labelType", "labelsData", "overwrite", "stepId"]
+AppendManyAssetsData = [
+  "contentArray", "externalIDArray", "idArray", "isHoneypotArray", "jsonContentArray",
+  "jsonMetadataArray",
+]
+AppendManyAssetsAsynchronouslyData = [
+  "contentArray", "externalIDArray", "idArray", "jsonContentArray", "jsonMetadataArray",
+  "multiLayerContentArray", "uploadType",
+]
+MultiLayerContent = ["name", "url"]
+NotificationWhere = ["id"]
+ChatItemsWhere = ["assetId"]
+CheckedTagData = ["projectId", "tagId"]
+TagData = ["label", "color"]
+UpdateTagData = ["label"]
+ApiKeyWhere = ["key"]
+AssetData = ["externalId", "jsonMetadata", "priority"]
+AssetWhere = [
+  "id", "idIn", "idNotIn", "project",
+  "externalIdIn", "externalIdStrictlyIn",
+  "statusIn", "skipped",
+  "assigneeIn", "assigneeNotIn",
+  "consensusMarkGte", "consensusMarkLte",
+  "honeypotMarkGte", "honeypotMarkLte",
+  "inferenceMarkGte", "inferenceMarkLte",
+  "createdAtGte", "createdAtLte", "updatedAtGte", "updatedAtLte",
+  "metadata", "label", "issue",
+  "stepIdIn", "stepIdNotIn", "stepStatusIn", "stepStatusNotIn",
+  "stepIdAndStatusIn", "stepIdAndStatusNotIn",
+  "groupNameIn", "groupNameNotIn",
+]
+LabelWhere = [
+  "id", "idIn", "project", "asset", "user",
+  "typeIn", "authorIn",
+  "consensusMarkGte", "consensusMarkLte",
+  "honeypotMarkGte", "honeypotMarkLte",
+  "createdAt", "createdAtGte", "createdAtLte",
+  "search",
+  "labelerIn", "labelerNotIn", "reviewerIn", "reviewerNotIn",
+]
+DataConnectionComputeDifferencesPayload = ["blobPaths", "warnings", "contentTypes"]
+DataConnectionIdWhere = ["id"]
+DataConnectionInput = ["integrationId", "projectId", "selectedFolders", "prefix", "include", "exclude"]
+DataConnectionsWhere = ["projectId", "integrationId"]
+DataIntegrationData = [
+  "name", "platform", "status",
+  "allowedPaths", "allowedProjects", "includeRootFiles", "internalProcessingAuthorized",
+  "awsAccessPointARN", "awsRoleARN", "awsRoleExternalId",
+  "azureConnectionURL", "azureIsUsingServiceCredentials", "azureSASToken", "azureTenantId",
+  "gcpBucketName",
+  "s3AccessKey", "s3BucketName", "s3Endpoint", "s3Region", "s3SecretKey", "s3SessionToken",
+]
+DataIntegrationWhere = ["id", "name", "platform", "status"]
+IssueData = ["status"]
+IssueToCreate = ["type", "labelID", "assetId", "objectMid", "text"]
+IssueWhere = ["id", "project", "asset", "assetIn", "type", "status", "stepIdIn"]
+ProjectWhere = [
+  "id", "archived", "deleted", "organizationId", "searchQuery", "starred", "tagIds",
+  "updatedAtGte", "updatedAtLte",
+]
+ProjectData = [
+  "title", "description", "instructions", "jsonInterface", "metadataProperties",
+  "canNavigateBetweenAssets", "canSkipAsset", "shouldAutoAssign", "complianceTags", "archived",
+]
+ProjectUserWhere = ["id", "project", "user", "status", "deleted"]
+CreateProjectData = [
+  "title", "description", "inputType", "jsonInterface", "complianceTags", "fromDemoProject",
+  "pixelLabeling",
+]
+CopyProjectData = ["projectId", "shouldCopyAssets", "shouldCopyUsers"]
+CopyLabelsInput = ["srcAssetId", "dstAssetId", "projectId", "skipRebuilds"]
+AppendToRolesData = ["role", "userEmail"]
+RoleData = ["role"]
+UpdateProjectAnonymizationInput = ["id", "shouldAnonymize"]
+EditProjectWorkflowSettingsInput = ["projectId", "enforceStepSeparation", "steps"]
+EditProjectWorkflowSteps = ["creates", "updates", "deletes"]
+CreateProjectWorkflowStepInput = [
+  "name", "type", "assignees", "consensusCoverage", "numberOfExpectedLabelsForConsensus",
+  "stepCoverage", "sendBackStepId", "stepGroupId",
+]
+UpdateProjectWorkflowStepInput = [
+  "id", "name", "type", "assignees", "consensusCoverage", "numberOfExpectedLabelsForConsensus",
+  "stepCoverage", "sendBackStepId",
+]
+StepIdAndStatusInput = ["stepId", "status"]
+CreateUserData = ["email", "firstname", "lastname", "organizationRole", "password"]
+OrganizationMetricsAnalyticsWhere = [
+  "metrics", "organizationId", "projectId", "startDate", "endDate", "granularity",
+]
+OrganizationMetricsWhere = ["organizationId", "startDate", "endDate"]
+OrganizationProjectMetricsWhere = ["metrics", "organizationId", "searchQuery", "startDate", "endDate"]
+OrganizationWhere = ["id", "user"]
+UpdatePasswordData = ["oldPassword", "newPassword1", "newPassword2"]
+UserData = ["activated", "firstname", "lastname", "organizationId", "organizationRole"]
+UserWhere = ["id", "email", "organization"]
+ValidateDataDifferencesWhere = ["connectionId", "type"]
+ActivateOrDeactivatePluginWhere = ["pluginName", "projectId"]
+CreatePluginData = ["pluginName"]
+CreatePluginRunnerData = ["pluginName", "handlerTypes", "eventMatcher"]
+CreateWebhookData = ["pluginName", "webhookUrl", "header", "handlerTypes", "eventMatcher"]
+DeletePluginWhere = ["pluginName"]
+GenerateUpdateUrlData = ["pluginName"]
+GetPluginBuildErrorsData = ["pluginName", "createdAt", "limit", "skip"]
+GetPluginLogsData = ["projectId", "pluginName", "createdAt", "limit", "skip"]
+UpdatePluginRunnerData = ["pluginName", "handlerTypes", "eventMatcher"]
+UpdateWebhookData = ["pluginName", "webhookUrl", "header", "handlerTypes", "eventMatcher"]
+
+# The fields the SDK adds by itself to a selection made by the caller. The generation checks that
+# the schema has them; no selector is generated for them.
+[added_fields]
+Label = ["annotationsScalar"]
+
+# String fields that hold JSON: the result models give them parsed.
+[json_fields]
+Asset = ["jsonMetadata", "ocrMetadata"]
+Label = ["jsonResponse"]
+Project = ["jsonInterface"]
