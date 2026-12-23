@@ -103,6 +103,7 @@ class WorkflowUpdateUseCases(BaseUseCases):
         create_transitions: Optional[list[WorkflowTransitionToCreate]] = None,
         update_transitions: Optional[list[WorkflowTransitionToUpdate]] = None,
         delete_transitions: Optional[list[str]] = None,
+        keep_path_after_send_back: Optional[bool] = None,
     ) -> dict[str, object]:
         """Send the changes of one call in one editProjectWorkflowSettings, given by ids.
 
@@ -159,6 +160,7 @@ class WorkflowUpdateUseCases(BaseUseCases):
                     or None,
                     delete_step_groups=deleted_group_ids,
                     transitions=transitions,
+                    keep_path_after_send_back=keep_path_after_send_back,
                 ),
                 fields=[
                     "enforceStepSeparation",

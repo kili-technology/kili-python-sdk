@@ -698,6 +698,8 @@ class WorkflowNamespace:
               chain of steps per group, which only a user who `canEditTransitions` edits.
             - `canEditTransitions`: whether you can save transitions that route by conditions.
             - `enforceStepSeparation`.
+            - `keepPathAfterSendBack`: whether an asset sent back goes again through the steps
+              it went through, whatever its new label.
 
         Examples:
             >>> workflow = kili.projects.workflow.get(project_id="my_project")
@@ -719,6 +721,7 @@ class WorkflowNamespace:
         create_transitions: Optional[list[WorkflowTransitionToCreate]] = None,
         update_transitions: Optional[list[WorkflowTransitionToUpdate]] = None,
         delete_transitions: Optional[list[str]] = None,
+        keep_path_after_send_back: Optional[bool] = None,
     ) -> dict[str, Any]:
         """Change steps, step groups and transitions of a project workflow, all in one save.
 
@@ -784,6 +787,11 @@ class WorkflowNamespace:
             update_transitions: Stored transitions to change, as in
                 `kili.projects.workflow.transitions.update()`.
             delete_transitions: Ids of the stored transitions to delete.
+            keep_path_after_send_back: Whether an asset sent back goes again through the steps
+                it went through, whatever its new label. On, an asset completing a step it was
+                sent back through goes where it went from there last time, while a transition of
+                the step or of its group still leads there. Off, the default of a project, the
+                transitions decide again; a `SAMPLE` replays its draw either way.
 
         A key the change does not take is refused. The keys of `create_steps` and `update_steps`
         that the method client takes still work, with a deprecation warning: see
@@ -898,6 +906,7 @@ class WorkflowNamespace:
             create_transitions=create_transitions,
             update_transitions=update_transitions,
             delete_transitions=delete_transitions,
+            keep_path_after_send_back=keep_path_after_send_back,
         )
 
     @deprecated(WORKFLOW_LIST_DEPRECATION)
