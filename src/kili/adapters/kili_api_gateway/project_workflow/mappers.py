@@ -86,6 +86,9 @@ def update_labeling_step_properties_input_mapper(data: UpdateLabelingStepPropert
         result["numberOfExpectedLabelsForConsensus"] = data.number_of_expected_labels_for_consensus
     if data.use_honeypot is not None:
         result["useHoneypot"] = data.use_honeypot
+    if data.disable_consensus:
+        result["consensusCoverage"] = None
+        result["numberOfExpectedLabelsForConsensus"] = None
     return result
 
 

@@ -42,6 +42,7 @@ class UpdateLabelingStepPropertiesInput:
     consensus_coverage: int | None = None
     number_of_expected_labels_for_consensus: int | None = None
     use_honeypot: bool | None = None
+    disable_consensus: bool | None = None
 
 
 @dataclass
