@@ -7,3 +7,4 @@ exclude_lines =
 omit =
     src/kili/types.py
     src/kili/core/enums.py
+    src/kili/domain_api/graphql/generated/*

@@ -1,0 +1,10 @@
+query ProjectSteps($where: ProjectWhere!) {
+  projects(where: $where, first: 1, skip: 0) {
+    id
+    workflowVersion
+    steps {
+      id
+      name
+    }
+  }
+}

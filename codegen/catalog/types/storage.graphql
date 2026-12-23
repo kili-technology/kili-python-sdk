@@ -1,0 +1,52 @@
+fragment DataIntegration on DataIntegration {
+  id
+  name
+  platform
+  status
+  organizationId
+  createdAt
+  updatedAt
+  lastCheck
+  allowedPaths
+  allowedProjects
+  includeRootFiles
+  internalProcessingAuthorized
+  awsAccessPointARN
+  awsRoleARN
+  awsRoleExternalId
+  azureConnectionURL
+  azureIsUsingServiceCredentials
+  azureTenantId
+  gcpBucketName
+  s3BucketName
+  s3Endpoint
+  s3Region
+}
+
+fragment DataConnection on DataConnection {
+  id
+  projectId
+  dataIntegrationId
+  dataIntegration {
+    ...DataIntegration
+  }
+  lastCheck
+  numberOfAssets
+  selectedFolders
+  prefix
+  include
+  exclude
+  isChecking
+  isApplyingDataDifferences
+  dataDifferencesSummary {
+    ...DataDifferencesSummary
+  }
+}
+
+fragment DataDifferencesSummary on DataDifferencesSummary {
+  added
+  removed
+  total
+  warnings
+  error
+}

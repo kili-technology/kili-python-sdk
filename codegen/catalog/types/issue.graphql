@@ -1,0 +1,41 @@
+fragment Issue on Issue {
+  id
+  type
+  status
+  projectId
+  assetId
+  labelId
+  objectMid
+  stepId
+  authorIdUser
+  assigneeIdUser
+  createdAt
+  updatedAt
+  authorUser {
+    ...User
+  }
+  assigneeUser {
+    ...User
+  }
+  asset {
+    ...Asset
+  }
+  step {
+    ...ProjectWorkflowStep
+  }
+  comments {
+    ...Comment
+  }
+}
+
+fragment Comment on Comment {
+  id
+  issueId
+  text
+  authorIdUser
+  createdAt
+  updatedAt
+  authorUser {
+    ...User
+  }
+}

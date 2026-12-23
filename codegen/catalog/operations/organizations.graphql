@@ -1,0 +1,41 @@
+query CountOrganizations($where: OrganizationWhere!) {
+  countOrganizations(where: $where)
+}
+
+query OrganizationUsage($where: OrganizationMetricsAnalyticsWhere!) {
+  organizationMetricsAnalytics(where: $where) {
+    metric
+    total
+    details {
+      timestamp
+      value
+    }
+  }
+}
+
+query OrganizationUsageByProject(
+  $where: OrganizationProjectMetricsWhere!
+  $first: PageSize!
+  $skip: Int!
+) {
+  organizationMetricsAnalyticsByProject(where: $where, first: $first, skip: $skip) {
+    data {
+      projectId
+      projectTitle
+      isDeleted
+      metrics {
+        metric
+        total
+      }
+    }
+    totalCount
+  }
+}
+
+query OrganizationMetrics($where: OrganizationMetricsWhere!) {
+  organizationMetrics(where: $where) {
+    numberOfAnnotations
+    numberOfHours
+    numberOfLabeledAssets
+  }
+}

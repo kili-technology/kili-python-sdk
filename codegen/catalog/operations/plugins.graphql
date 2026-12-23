@@ -1,0 +1,78 @@
+# The plugins and the webhooks of the user's organization, to find one by its name.
+query OrganizationPlugins {
+  listPlugins {
+    id
+    name
+    projectIds
+    handlerTypes
+    eventMatcher
+    organizationId
+    createdAt
+    updatedAt
+  }
+}
+
+query PluginRunnerStatus($name: String!) {
+  getPluginRunnerStatus(name: $name)
+}
+
+query PluginLogs($data: GetPluginLogsData!) {
+  getPluginLogs(data: $data) {
+    content
+    logType
+    createdAt
+    pluginName
+    projectId
+    runId
+    metadata {
+      assetId
+      labelId
+    }
+  }
+}
+
+query PluginBuildErrors($data: GetPluginBuildErrorsData!) {
+  getPluginBuildErrors(data: $data) {
+    content
+    logType
+    createdAt
+    pluginName
+  }
+}
+
+# Both answer the signed URL the plugin's archive is uploaded to.
+mutation CreatePlugin($data: CreatePluginData!) {
+  createPlugin(data: $data)
+}
+
+mutation GeneratePluginUpdateUrl($data: GenerateUpdateUrlData!) {
+  generateUpdateUrl(data: $data)
+}
+
+mutation CreatePluginRunner($data: CreatePluginRunnerData!) {
+  createPluginRunner(data: $data)
+}
+
+mutation UpdatePluginRunner($data: UpdatePluginRunnerData!) {
+  updatePluginRunner(data: $data)
+}
+
+mutation ActivatePlugin($where: ActivateOrDeactivatePluginWhere!) {
+  activatePluginOnProject(where: $where)
+}
+
+mutation DeactivatePlugin($where: ActivateOrDeactivatePluginWhere!) {
+  deactivatePluginOnProject(where: $where)
+}
+
+mutation DeletePlugin($where: DeletePluginWhere!) {
+  deletePlugin(where: $where)
+}
+
+mutation CreateWebhook($data: CreateWebhookData!) {
+  createWebhook(data: $data)
+}
+
+mutation UpdateWebhook($data: UpdateWebhookData!) {
+  updateWebhook(data: $data)
+}

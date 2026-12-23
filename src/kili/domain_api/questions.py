@@ -1,263 +1,276 @@
-"""Questions domain namespace for the Kili Python SDK.
+"""Questions domain namespace for the Kili Python SDK."""
 
-This module provides a comprehensive interface for question-related operations
-including creation, querying, status management, and lifecycle operations.
-"""
-
-from collections.abc import Generator
+from collections.abc import Iterator, Sequence
 from itertools import repeat
-from typing import Any, List, Literal, Optional, TypedDict, overload
+from typing import List, Optional, Union, overload
 
 from typeguard import typechecked
-from typing_extensions import deprecated
 
-from kili.domain.asset import AssetExternalId, AssetId
-from kili.domain.issue import IssueId, IssueStatus
-from kili.domain.project import ProjectId
-from kili.domain.types import ListOrTuple
 from kili.domain_api.base import DomainNamespace
-from kili.domain_api.namespace_utils import get_available_methods
-from kili.presentation.client.helpers.common_validators import (
-    assert_all_arrays_have_same_size,
+from kili.domain_api.common.arguments import one_or_several
+from kili.domain_api.common.assets import resolve_asset_ids
+from kili.domain_api.common.issues import DEFAULT_ISSUE_FIELDS as DEFAULT_QUESTION_FIELDS
+from kili.domain_api.common.issues import (
+    IssueFilter,
+    IssueViewT,
+    create_issues,
+    fetch_issues,
+    issue_where,
+    set_issues_status,
 )
-from kili.use_cases.issue import IssueUseCases
-from kili.use_cases.question import QuestionToCreateUseCaseInput, QuestionUseCases
+from kili.domain_api.common.listing import list_objects, read_objects
+from kili.domain_api.graphql.generated.custom_fields import IssueSelector
+from kili.domain_api.graphql.generated.enums import IssueStatus, IssueType
+from kili.domain_api.graphql.generated.fragments import Issue
+from kili.domain_api.graphql.generated.input_types import IssueToCreate
+
+__all__ = ["DEFAULT_QUESTION_FIELDS", "QuestionFilter", "QuestionsNamespace"]
+
+# A question is an issue of the type QUESTION: it is filtered as an issue is.
+QuestionFilter = IssueFilter
 
 
-class QuestionFilter(TypedDict, total=False):
-    """Filter options for querying questions.
+def _assets_and_texts(
+    asset_ids: Optional[Sequence[str]],
+    asset_external_ids: Optional[Sequence[str]],
+    texts: Optional[Sequence[Optional[str]]],
+) -> None:
+    """Check the assets and the texts of the questions to create, before any request.
 
-    Attributes:
-        asset_id: Id of the asset whose returned questions are associated to.
-        asset_id_in: List of Ids of assets whose returned questions are associated to.
-        status: Status of the questions to return (e.g., 'OPEN', 'SOLVED', 'CANCELLED').
-        step_id_in: Ids of the steps the returned questions were raised in.
-        step_name_in: Names of the project's current steps the returned questions were raised in, on a
-            project with the multi-step or multi-group workflow; a step removed from the workflow is
-            filtered by its id, with `step_id_in`. Exclusive with `step_id_in`.
+    Raises:
+        ValueError: no asset is given, ids and external ids are both given, or the arrays
+            have different lengths.
     """
-
-    asset_id: Optional[str]
-    asset_id_in: Optional[list[str]]
-    status: Optional[IssueStatus]
-    step_id_in: Optional[list[str]]
-    step_name_in: Optional[list[str]]
+    if asset_ids is not None and asset_external_ids is not None:
+        raise ValueError(
+            "Give the assets by their ids or by their external ids, not both at the same time."
+        )
+    assets = asset_ids if asset_ids is not None else asset_external_ids
+    if not assets:
+        raise ValueError(
+            "Give the assets to ask questions on: `asset_id`, `asset_id_array`,"
+            " `asset_external_id` or `asset_external_id_array`."
+        )
+    if texts is not None and len(texts) != len(assets):
+        raise ValueError("All arrays should have the same length")
 
 
 class QuestionsNamespace(DomainNamespace):
-    """Questions domain namespace providing question-related operations.
+    """The questions of a project: what a labeler asks on an asset.
 
-    This namespace provides access to all question-related functionality
-    including creating, updating, querying, and managing questions.
-
-    The namespace provides the following main operations:
-    - list(): Query and list questions
-    - count(): Count questions matching filters
-    - create(): Create new questions
-    - cancel(): Cancel questions (set status to CANCELLED)
-    - open(): Open questions (set status to OPEN)
-    - solve(): Solve questions (set status to SOLVED)
+    A question is an issue of the type `QUESTION`: it is read as an `Issue` object, with the
+    fields of `IssueFields`. The issues reviewers raise on labels are apart, in `kili.issues`.
 
     Examples:
         >>> kili = Kili()
-        >>> # List questions
         >>> questions = kili.questions.list(project_id="my_project")
-
-        >>> # Count questions
-        >>> count = kili.questions.count(project_id="my_project")
-
-        >>> # Create questions
-        >>> result = kili.questions.create(
-        ...     project_id="my_project",
-        ...     asset_id_array=["asset_123"],
-        ...     text_array=["What is the classification?"]
+        >>> kili.questions.count(project_id="my_project")
+        >>> created = kili.questions.create(
+        ...     project_id="my_project", asset_id_array=["asset_123"], text_array=["Is it a car?"]
         ... )
-
-        >>> # Solve questions
-        >>> kili.questions.solve(question_ids=["question_123"])
-
-        >>> # Cancel questions
-        >>> kili.questions.cancel(question_ids=["question_456"])
+        >>> kili.questions.solve(question_ids=[question.id for question in created])
     """
 
-    def __init__(self, client, gateway):
+    def __init__(self, client) -> None:
         """Initialize the questions namespace.
 
         Args:
             client: The Kili client instance
-            gateway: The KiliAPIGateway instance for API operations
         """
-        super().__init__(client, gateway, "questions")
+        super().__init__(client, "questions")
 
-    @deprecated(
-        "'questions' is a namespace, not a callable method. "
-        "Use kili.questions.list() or other available methods instead."
-    )
-    def __call__(self, *args, **kwargs):
-        """Raise a helpful error when namespace is called like a method.
+    @overload
+    def list(
+        self,
+        project_id: str,
+        *,
+        fields: Optional[Sequence[IssueSelector]] = None,
+        first: Optional[int] = None,
+        skip: int = 0,
+        disable_tqdm: Optional[bool] = None,
+        filter: Optional[QuestionFilter] = None,
+    ) -> list[Issue]:
+        ...
 
-        This provides guidance to users migrating from the legacy API
-        where questions were accessed via kili.questions(...) to the new domain API
-        where they use kili.questions.list(...) or other methods.
-        """
-        available_methods = get_available_methods(self)
-        methods_str = ", ".join(f"kili.{self._domain_name}.{m}()" for m in available_methods)
-        raise TypeError(
-            f"'{self._domain_name}' is a namespace, not a callable method. "
-            f"The legacy API 'kili.{self._domain_name}(...)' has been replaced with the domain API.\n"
-            f"Available methods: {methods_str}\n"
-            f"Example: kili.{self._domain_name}.list(...)"
-        )
+    @overload
+    def list(
+        self,
+        project_id: str,
+        *,
+        view: type[IssueViewT],
+        first: Optional[int] = None,
+        skip: int = 0,
+        disable_tqdm: Optional[bool] = None,
+        filter: Optional[QuestionFilter] = None,
+    ) -> List[IssueViewT]:
+        ...
 
     @typechecked
     def list(
         self,
         project_id: str,
-        fields: ListOrTuple[str] = (
-            "id",
-            "createdAt",
-            "status",
-            "type",
-            "assetId",
-            "comments.authorIdUser",
-            "comments.createdAt",
-            "comments.id",
-            "comments.text",
-        ),
+        *,
+        fields: Optional[Sequence[IssueSelector]] = None,
+        view: Optional[type[IssueViewT]] = None,
         first: Optional[int] = None,
         skip: int = 0,
         disable_tqdm: Optional[bool] = None,
         filter: Optional[QuestionFilter] = None,
-    ) -> list[dict]:
-        """Get a list of questions that match a set of criteria.
+    ) -> Union[List[Issue], List[IssueViewT]]:
+        """Get the questions of a project that match a set of criteria.
+
+        !!! Info "Issues vs Questions"
+            This method returns only questions. For issues, use `kili.issues.list()` instead.
 
         Args:
-            project_id: Project ID the question belongs to.
-            fields: All the fields to request among the possible fields for the questions.
-                See [the documentation](https://api-docs.kili-technology.com/types/objects/issue)
-                for all possible fields.
+            project_id: Id of the project the questions belong to.
+            fields: The fields to fetch, among `IssueFields`. By default: the id, the date of
+                creation, the status, the type, the asset id and the comments.
+            view: A view of the questions, an `IssueView`, which lists the fields to fetch: the
+                questions are returned as instances of it. Exclusive with `fields`.
             first: Maximum number of questions to return.
-            skip: Number of questions to skip (they are ordered by their date of creation, first to last).
+            skip: Number of questions to skip (they are ordered by their date of creation,
+                first to last).
             disable_tqdm: If `True`, the progress bar will be disabled.
-            filter: Optional dictionary to filter questions. See `QuestionFilter` for available filter options.
+            filter: The questions to keep. See `QuestionFilter`.
 
         Returns:
-            A list of question objects represented as `dict`.
+            The questions, with the fields asked for. Reading another field raises
+            `FieldNotSelectedError`.
 
         Examples:
-            >>> # List all questions in a project
             >>> questions = kili.questions.list(project_id="my_project")
 
-            >>> # List questions for specific assets with author info
+            >>> # Open questions of two assets, with the email of their author
             >>> questions = kili.questions.list(
             ...     project_id="my_project",
-            ...     filter={"asset_id_in": ["asset_1", "asset_2"]},
-            ...     fields=["id", "status", "author.email"]
+            ...     filter={"asset_id_in": ["asset_1", "asset_2"], "status": IssueStatus.OPEN},
+            ...     fields=[
+            ...         IssueFields.id,
+            ...         IssueFields.status,
+            ...         IssueFields.author_user().fields(UserFields.email),
+            ...     ],
             ... )
+            >>> questions[0].author_user.email
 
-            >>> # List only open questions
-            >>> open_questions = kili.questions.list(
-            ...     project_id="my_project",
-            ...     filter={"status": "OPEN"}
+            >>> # The questions asked in a step, as a view
+            >>> class Question(IssueView):
+            ...     id: str
+            ...     status: IssueStatus
+            ...     asset_id: str
+            >>> questions = kili.questions.list(
+            ...     project_id="my_project", filter={"step_name_in": ["Labeling"]}, view=Question
             ... )
         """
-        filter_kwargs: dict[str, Any] = dict(filter or {})
-        # Force issue_type to QUESTION
-        filter_kwargs["issue_type"] = "QUESTION"
-        return self._client.issues(
-            as_generator=False,
-            disable_tqdm=disable_tqdm,
+        rows = fetch_issues(
+            self._api,
+            self._client.http_client,
+            issue_where(self._api, project_id, filter, IssueType.QUESTION),
             fields=fields,
+            view=view,
             first=first,
-            project_id=project_id,
             skip=skip,
-            **filter_kwargs,
+            with_progress=True,
+            disable_tqdm=self._disable_tqdm(disable_tqdm),
+            description="Retrieving questions",
         )
+        return list_objects(rows, Issue, view)
+
+    @overload
+    def list_as_generator(
+        self,
+        project_id: str,
+        *,
+        fields: Optional[Sequence[IssueSelector]] = None,
+        first: Optional[int] = None,
+        skip: int = 0,
+        filter: Optional[QuestionFilter] = None,
+    ) -> Iterator[Issue]:
+        ...
+
+    @overload
+    def list_as_generator(
+        self,
+        project_id: str,
+        *,
+        view: type[IssueViewT],
+        first: Optional[int] = None,
+        skip: int = 0,
+        filter: Optional[QuestionFilter] = None,
+    ) -> Iterator[IssueViewT]:
+        ...
 
     @typechecked
     def list_as_generator(
         self,
         project_id: str,
-        fields: ListOrTuple[str] = (
-            "id",
-            "createdAt",
-            "status",
-            "type",
-            "assetId",
-        ),
+        *,
+        fields: Optional[Sequence[IssueSelector]] = None,
+        view: Optional[type[IssueViewT]] = None,
         first: Optional[int] = None,
         skip: int = 0,
-        disable_tqdm: Optional[bool] = None,
         filter: Optional[QuestionFilter] = None,
-    ) -> Generator[dict, None, None]:
-        """Get a generator of questions that match a set of criteria.
+    ) -> Union[Iterator[Issue], Iterator[IssueViewT]]:
+        """Iterate over the questions of a project that match a set of criteria.
+
+        The questions are fetched page after page, as the iteration goes: nothing is requested
+        before the first one is read, apart from the steps `step_name_in` names.
+
+        !!! Info "Issues vs Questions"
+            This method returns only questions. For issues, use
+            `kili.issues.list_as_generator()` instead.
 
         Args:
-            project_id: Project ID the question belongs to.
-            fields: All the fields to request among the possible fields for the questions.
-                See [the documentation](https://api-docs.kili-technology.com/types/objects/issue)
-                for all possible fields.
+            project_id: Id of the project the questions belong to.
+            fields: The fields to fetch, among `IssueFields`. By default: the id, the date of
+                creation, the status, the type, the asset id and the comments.
+            view: A view of the questions, an `IssueView`, which lists the fields to fetch: the
+                questions are returned as instances of it. Exclusive with `fields`.
             first: Maximum number of questions to return.
-            skip: Number of questions to skip (they are ordered by their date of creation, first to last).
-            disable_tqdm: If `True`, the progress bar will be disabled.
-            filter: Optional dictionary to filter questions. See `QuestionFilter` for available filter options.
+            skip: Number of questions to skip (they are ordered by their date of creation,
+                first to last).
+            filter: The questions to keep. See `QuestionFilter`.
 
         Returns:
-            A generator yielding question objects represented as `dict`.
+            An iterator over the questions, with the fields asked for.
 
         Examples:
-            >>> # Get questions as generator
-            >>> for question in kili.questions.list_as_generator(project_id="my_project"):
-            ...     print(question["id"])
-
-            >>> # Filter by status
             >>> for question in kili.questions.list_as_generator(
-            ...     project_id="my_project",
-            ...     filter={"status": "OPEN"}
+            ...     project_id="my_project", filter={"status": IssueStatus.OPEN}
             ... ):
-            ...     print(question["id"])
+            ...     print(question.id)
         """
-        filter_kwargs: dict[str, Any] = dict(filter or {})
-        # Force issue_type to QUESTION
-        filter_kwargs["issue_type"] = "QUESTION"
-        return self._client.issues(
-            as_generator=True,
-            disable_tqdm=disable_tqdm,
+        rows = fetch_issues(
+            self._api,
+            self._client.http_client,
+            issue_where(self._api, project_id, filter, IssueType.QUESTION),
             fields=fields,
+            view=view,
             first=first,
-            project_id=project_id,
             skip=skip,
-            **filter_kwargs,
+            with_progress=False,
+            disable_tqdm=True,
+            description="Retrieving questions",
         )
+        return read_objects(rows, Issue, view)
 
     @typechecked
     def count(self, project_id: str, filter: Optional[QuestionFilter] = None) -> int:
-        """Count and return the number of questions with the given constraints.
+        """Count the questions of a project that match a set of criteria.
 
         Args:
-            project_id: Project ID the question belongs to.
-            filter: Optional dictionary to filter questions. See `QuestionFilter` for available filter options.
+            project_id: Id of the project the questions belong to.
+            filter: The questions to count. See `QuestionFilter`.
 
         Returns:
-            The number of questions that match the given constraints.
+            The number of questions that match.
 
         Examples:
-            >>> # Count all questions in a project
-            >>> count = kili.questions.count(project_id="my_project")
-
-            >>> # Count open questions for specific assets
-            >>> count = kili.questions.count(
-            ...     project_id="my_project",
-            ...     filter={"asset_id_in": ["asset_1", "asset_2"], "status": "OPEN"}
-            ... )
+            >>> kili.questions.count(project_id="my_project")
+            >>> kili.questions.count(project_id="my_project", filter={"status": IssueStatus.OPEN})
         """
-        filter_kwargs: dict[str, Any] = dict(filter or {})
-        # Force issue_type to QUESTION
-        filter_kwargs["issue_type"] = "QUESTION"
-        return self._client.count_issues(
-            project_id=project_id,
-            **filter_kwargs,
-        )
+        where = issue_where(self._api, project_id, filter, IssueType.QUESTION)
+        return self._api.operations.count_issues(where).count_issues
 
     @overload
     def create(
@@ -266,7 +279,7 @@ class QuestionsNamespace(DomainNamespace):
         project_id: str,
         asset_id: str,
         text: Optional[str] = None,
-    ) -> List[dict[Literal["id"], str]]:
+    ) -> List[Issue]:
         ...
 
     @overload
@@ -276,7 +289,7 @@ class QuestionsNamespace(DomainNamespace):
         project_id: str,
         asset_external_id: str,
         text: Optional[str] = None,
-    ) -> List[dict[Literal["id"], str]]:
+    ) -> List[Issue]:
         ...
 
     @overload
@@ -286,7 +299,7 @@ class QuestionsNamespace(DomainNamespace):
         project_id: str,
         asset_id_array: List[str],
         text_array: Optional[List[Optional[str]]] = None,
-    ) -> List[dict[Literal["id"], str]]:
+    ) -> List[Issue]:
         ...
 
     @overload
@@ -296,7 +309,7 @@ class QuestionsNamespace(DomainNamespace):
         project_id: str,
         asset_external_id_array: List[str],
         text_array: Optional[List[Optional[str]]] = None,
-    ) -> List[dict[Literal["id"], str]]:
+    ) -> List[Issue]:
         ...
 
     @typechecked
@@ -310,87 +323,78 @@ class QuestionsNamespace(DomainNamespace):
         asset_external_id_array: Optional[List[str]] = None,
         text: Optional[str] = None,
         text_array: Optional[List[Optional[str]]] = None,
-    ) -> List[dict[Literal["id"], str]]:
-        """Create questions for the specified assets.
+    ) -> List[Issue]:
+        """Create questions on assets.
+
+        The assets are given by their ids, or by their external ids, not both. Give one
+        question with `asset_id` or `asset_external_id`, and `text`, or several with the
+        `_array` arguments, which then have the same length.
 
         Args:
             project_id: Id of the project.
-            asset_id: Id of the asset to add a question to.
-            asset_id_array: List of Ids of the assets to add questions to.
-            asset_external_id: External id of the asset to add a question to.
-            asset_external_id_array: List of external ids of the assets to add questions to.
-            text: Text to associate to the question.
-            text_array: List of texts to associate to the questions.
+            asset_id: Id of the asset to ask a question on.
+            asset_id_array: Ids of the assets to ask a question on.
+            asset_external_id: External id of the asset to ask a question on.
+            asset_external_id_array: External ids of the assets to ask a question on.
+            text: Text of the question.
+            text_array: For each asset, the text of its question.
 
         Returns:
-            A list of dictionaries with the `id` key of the created questions.
+            The created questions, in the order given, with their `id`.
 
         Raises:
-            ValueError: If the input arrays have different sizes.
+            ValueError: no asset is given, ids and external ids are both given, the arguments
+                of one question are given with `_array` arguments, or the arrays have
+                different lengths.
+            NotFound: an external id is the one of no asset of the project.
+            MutationOutcomeUnknownError: a batch of questions failed without telling whether it
+                was applied. Its `index` is the position of the first question of that batch.
 
         Examples:
-            >>> # Create single question by asset ID
-            >>> result = kili.questions.create(
+            >>> question = kili.questions.create(
+            ...     project_id="my_project", asset_id="asset_123", text="Is it a car or a truck?"
+            ... )[0]
+            >>> questions = kili.questions.create(
             ...     project_id="my_project",
-            ...     asset_id="asset_123",
-            ...     text="What is the classification?"
-            ... )
-
-            >>> # Create single question by external ID
-            >>> result = kili.questions.create(
-            ...     project_id="my_project",
-            ...     asset_external_id="my_asset_001",
-            ...     text="Is this correct?"
-            ... )
-
-            >>> # Create multiple questions
-            >>> result = kili.questions.create(
-            ...     project_id="my_project",
-            ...     asset_id_array=["asset_123", "asset_456"],
-            ...     text_array=["Question 1", "Question 2"]
+            ...     asset_external_id_array=["image_1.jpg", "image_2.jpg"],
+            ...     text_array=["Is it a car or a truck?", "What is hidden behind the tree?"],
             ... )
         """
-        # Convert singular to plural
-        if asset_id is not None:
-            asset_id_array = [asset_id]
-        if asset_external_id is not None:
-            asset_external_id_array = [asset_external_id]
-        if text is not None:
-            text_array = [text]
-
-        assert_all_arrays_have_same_size([asset_id_array, asset_external_id_array, text_array])
-        assert (
-            asset_id_array is not None or asset_external_id_array is not None
-        ), "Either asset_id_array or asset_external_id_array must be provided"
-
-        questions = [
-            QuestionToCreateUseCaseInput(
-                text=text_item,
-                asset_id=AssetId(asset_id_item) if asset_id_item else None,
-                asset_external_id=(
-                    AssetExternalId(asset_external_id_item) if asset_external_id_item else None
-                ),
-            )
-            for (text_item, asset_id_item, asset_external_id_item) in zip(
-                text_array or repeat(None),
-                asset_id_array or repeat(None),
-                asset_external_id_array or repeat(None),
-                strict=False,
-            )
-        ]
-
-        question_use_cases = QuestionUseCases(self._gateway)
-        question_ids = question_use_cases.create_questions(
-            project_id=ProjectId(project_id), questions=questions
+        if any(value is not None for value in (asset_id, asset_external_id, text)):
+            if any(
+                value is not None for value in (asset_id_array, asset_external_id_array, text_array)
+            ):
+                raise ValueError(
+                    "Give one question, with `asset_id` or `asset_external_id` and `text`, or"
+                    " several, with the `_array` arguments: not both."
+                )
+            asset_id_array = None if asset_id is None else [asset_id]
+            asset_external_id_array = None if asset_external_id is None else [asset_external_id]
+            text_array = None if text is None else [text]
+        _assets_and_texts(asset_id_array, asset_external_id_array, text_array)
+        asset_ids = resolve_asset_ids(
+            self._api, asset_id_array, asset_external_id_array, project_id
         )
-        return [{"id": question_id} for question_id in question_ids]
+        questions = [
+            IssueToCreate(type_=IssueType.QUESTION, asset_id=asset, text=question_text)
+            for asset, question_text in zip(asset_ids, text_array or repeat(None), strict=False)
+        ]
+        return create_issues(
+            self._api,
+            project_id,
+            questions,
+            disable_tqdm=self._disable_tqdm(None),
+            description="Creating questions",
+        )
 
     @overload
-    def cancel(self, *, question_id: str) -> List[dict[str, Any]]:
+    def cancel(self, *, question_id: str, disable_tqdm: Optional[bool] = None) -> List[Issue]:
         ...
 
     @overload
-    def cancel(self, *, question_ids: List[str]) -> List[dict[str, Any]]:
+    def cancel(
+        self, *, question_ids: List[str], disable_tqdm: Optional[bool] = None
+    ) -> List[Issue]:
         ...
 
     @typechecked
@@ -399,67 +403,35 @@ class QuestionsNamespace(DomainNamespace):
         *,
         question_id: Optional[str] = None,
         question_ids: Optional[List[str]] = None,
-    ) -> List[dict[str, Any]]:
-        """Cancel questions by setting their status to CANCELLED.
-
-        This method provides a more intuitive interface than the generic `update_issue_status`
-        method by specifically handling the cancellation of questions with proper status transition
-        validation.
+        disable_tqdm: Optional[bool] = None,
+    ) -> List[Issue]:
+        """Cancel questions: give them the status `CANCELLED`.
 
         Args:
-            question_id: Question ID to cancel.
-            question_ids: List of question IDs to cancel.
+            question_id: Id of the question to cancel.
+            question_ids: Ids of the questions to cancel.
+            disable_tqdm: If `True`, the progress bar will be disabled.
 
         Returns:
-            List of dictionaries with the results of the status updates.
+            The questions, in the order given, with their `id` and `status`.
 
         Raises:
-            ValueError: If any question ID is invalid or status transition is not allowed.
+            ValueError: no question is given.
 
         Examples:
-            >>> # Cancel single question
-            >>> result = kili.questions.cancel(question_id="question_123")
-
-            >>> # Cancel multiple questions
-            >>> result = kili.questions.cancel(
-            ...     question_ids=["question_123", "question_456", "question_789"]
-            ... )
+            >>> kili.questions.cancel(question_id="question_123")
+            >>> kili.questions.cancel(question_ids=["question_123", "question_456"])
         """
-        # Convert singular to plural
-        if question_id is not None:
-            question_ids = [question_id]
-
-        assert question_ids is not None, "question_ids must be provided"
-
-        issue_use_cases = IssueUseCases(self._gateway)
-        results = []
-
-        for question_id_item in question_ids:
-            try:
-                result = issue_use_cases.update_issue_status(
-                    issue_id=IssueId(question_id_item), status="CANCELLED"
-                )
-                results.append(
-                    {"id": question_id_item, "status": "CANCELLED", "success": True, **result}
-                )
-            except (ValueError, TypeError, RuntimeError) as e:
-                results.append(
-                    {
-                        "id": question_id_item,
-                        "status": "CANCELLED",
-                        "success": False,
-                        "error": str(e),
-                    }
-                )
-
-        return results
+        return self._set_status(
+            question_id, question_ids, IssueStatus.CANCELLED, disable_tqdm, "Cancelling"
+        )
 
     @overload
-    def open(self, *, question_id: str) -> List[dict[str, Any]]:
+    def open(self, *, question_id: str, disable_tqdm: Optional[bool] = None) -> List[Issue]:
         ...
 
     @overload
-    def open(self, *, question_ids: List[str]) -> List[dict[str, Any]]:
+    def open(self, *, question_ids: List[str], disable_tqdm: Optional[bool] = None) -> List[Issue]:
         ...
 
     @typechecked
@@ -468,62 +440,35 @@ class QuestionsNamespace(DomainNamespace):
         *,
         question_id: Optional[str] = None,
         question_ids: Optional[List[str]] = None,
-    ) -> List[dict[str, Any]]:
-        """Open questions by setting their status to OPEN.
-
-        This method provides a more intuitive interface than the generic `update_issue_status`
-        method by specifically handling the opening/reopening of questions with proper status
-        transition validation.
+        disable_tqdm: Optional[bool] = None,
+    ) -> List[Issue]:
+        """Open questions again: give them the status `OPEN`.
 
         Args:
-            question_id: Question ID to open.
-            question_ids: List of question IDs to open.
+            question_id: Id of the question to open.
+            question_ids: Ids of the questions to open.
+            disable_tqdm: If `True`, the progress bar will be disabled.
 
         Returns:
-            List of dictionaries with the results of the status updates.
+            The questions, in the order given, with their `id` and `status`.
 
         Raises:
-            ValueError: If any question ID is invalid or status transition is not allowed.
+            ValueError: no question is given.
 
         Examples:
-            >>> # Open single question
-            >>> result = kili.questions.open(question_id="question_123")
-
-            >>> # Reopen multiple questions
-            >>> result = kili.questions.open(
-            ...     question_ids=["question_123", "question_456", "question_789"]
-            ... )
+            >>> kili.questions.open(question_id="question_123")
+            >>> kili.questions.open(question_ids=["question_123", "question_456"])
         """
-        # Convert singular to plural
-        if question_id is not None:
-            question_ids = [question_id]
-
-        assert question_ids is not None, "question_ids must be provided"
-
-        issue_use_cases = IssueUseCases(self._gateway)
-        results = []
-
-        for question_id_item in question_ids:
-            try:
-                result = issue_use_cases.update_issue_status(
-                    issue_id=IssueId(question_id_item), status="OPEN"
-                )
-                results.append(
-                    {"id": question_id_item, "status": "OPEN", "success": True, **result}
-                )
-            except (ValueError, TypeError, RuntimeError) as e:
-                results.append(
-                    {"id": question_id_item, "status": "OPEN", "success": False, "error": str(e)}
-                )
-
-        return results
+        return self._set_status(
+            question_id, question_ids, IssueStatus.OPEN, disable_tqdm, "Opening"
+        )
 
     @overload
-    def solve(self, *, question_id: str) -> List[dict[str, Any]]:
+    def solve(self, *, question_id: str, disable_tqdm: Optional[bool] = None) -> List[Issue]:
         ...
 
     @overload
-    def solve(self, *, question_ids: List[str]) -> List[dict[str, Any]]:
+    def solve(self, *, question_ids: List[str], disable_tqdm: Optional[bool] = None) -> List[Issue]:
         ...
 
     @typechecked
@@ -532,52 +477,44 @@ class QuestionsNamespace(DomainNamespace):
         *,
         question_id: Optional[str] = None,
         question_ids: Optional[List[str]] = None,
-    ) -> List[dict[str, Any]]:
-        """Solve questions by setting their status to SOLVED.
-
-        This method provides a more intuitive interface than the generic `update_issue_status`
-        method by specifically handling the resolution of questions with proper status transition
-        validation.
+        disable_tqdm: Optional[bool] = None,
+    ) -> List[Issue]:
+        """Solve questions: give them the status `SOLVED`.
 
         Args:
-            question_id: Question ID to solve.
-            question_ids: List of question IDs to solve.
+            question_id: Id of the question to solve.
+            question_ids: Ids of the questions to solve.
+            disable_tqdm: If `True`, the progress bar will be disabled.
 
         Returns:
-            List of dictionaries with the results of the status updates.
+            The questions, in the order given, with their `id` and `status`.
 
         Raises:
-            ValueError: If any question ID is invalid or status transition is not allowed.
+            ValueError: no question is given.
 
         Examples:
-            >>> # Solve single question
-            >>> result = kili.questions.solve(question_id="question_123")
-
-            >>> # Solve multiple questions
-            >>> result = kili.questions.solve(
-            ...     question_ids=["question_123", "question_456", "question_789"]
-            ... )
+            >>> kili.questions.solve(question_id="question_123")
+            >>> kili.questions.solve(question_ids=["question_123", "question_456"])
         """
-        # Convert singular to plural
-        if question_id is not None:
-            question_ids = [question_id]
+        return self._set_status(
+            question_id, question_ids, IssueStatus.SOLVED, disable_tqdm, "Solving"
+        )
 
-        assert question_ids is not None, "question_ids must be provided"
-
-        issue_use_cases = IssueUseCases(self._gateway)
-        results = []
-
-        for question_id_item in question_ids:
-            try:
-                result = issue_use_cases.update_issue_status(
-                    issue_id=IssueId(question_id_item), status="SOLVED"
-                )
-                results.append(
-                    {"id": question_id_item, "status": "SOLVED", "success": True, **result}
-                )
-            except (ValueError, TypeError, RuntimeError) as e:
-                results.append(
-                    {"id": question_id_item, "status": "SOLVED", "success": False, "error": str(e)}
-                )
-
-        return results
+    def _set_status(
+        self,
+        question_id: Optional[str],
+        question_ids: Optional[List[str]],
+        status: IssueStatus,
+        disable_tqdm: Optional[bool],
+        verb: str,
+    ) -> List[Issue]:
+        question_ids = one_or_several(question_id, question_ids, "question_id", "question_ids")
+        if question_ids is None:
+            raise ValueError("Give the questions: `question_id` or `question_ids`.")
+        return set_issues_status(
+            self._api,
+            question_ids,
+            status,
+            disable_tqdm=self._disable_tqdm(disable_tqdm),
+            description=f"{verb} questions",
+        )

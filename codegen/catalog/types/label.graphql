@@ -1,0 +1,27 @@
+fragment Label on Label {
+  id
+  assetId
+  projectId
+  authorId
+  author {
+    ...User
+  }
+  createdAt
+  labelType
+  jsonResponse
+  jsonResponseUrl
+  secondsToLabel
+  totalSecondsToLabel
+  modelName
+  numberOfAnnotations
+  honeypotMark
+  inferenceMark
+  reviewScore
+  isHoneypot
+  isLatestLabelForUser
+  isLatestDefaultLabelForUser
+  isLatestReviewLabelForUser
+  isLatestPredictionLabelForUser
+  isSentBackToQueue
+  version
+}

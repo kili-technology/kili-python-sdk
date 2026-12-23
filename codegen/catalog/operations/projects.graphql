@@ -1,0 +1,187 @@
+query CountProjects($where: ProjectWhere!) {
+  countProjects(where: $where)
+}
+
+mutation CreateProject($data: CreateProjectData!) {
+  createProject(data: $data) {
+    id
+  }
+}
+
+# Whether a project can be read: one that was just created is not at once.
+query ProjectIsReadable($where: ProjectWhere!) {
+  projects(where: $where, first: 1, skip: 0) {
+    id
+  }
+}
+
+# What a project created from another one takes from it.
+query ProjectTemplate($where: ProjectWhere!) {
+  projects(where: $where, first: 1, skip: 0) {
+    id
+    inputType
+    jsonInterface
+    instructions
+    geospatialSettings
+  }
+}
+
+mutation UpdateProjectInfo($data: ProjectData!, $where: ProjectWhere!) {
+  updatePropertiesInProject(data: $data, where: $where) {
+    id
+    title
+    description
+    instructions
+  }
+}
+
+mutation UpdateProjectInterface($data: ProjectData!, $where: ProjectWhere!) {
+  updatePropertiesInProject(data: $data, where: $where) {
+    id
+    jsonInterface
+  }
+}
+
+mutation UpdateProjectWorkflowSettings($data: ProjectData!, $where: ProjectWhere!) {
+  updatePropertiesInProject(data: $data, where: $where) {
+    id
+    canNavigateBetweenAssets
+    canSkipAsset
+    shouldAutoAssign
+  }
+}
+
+mutation UpdateProjectMetadataProperties($data: ProjectData!, $where: ProjectWhere!) {
+  updatePropertiesInProject(data: $data, where: $where) {
+    id
+    metadataProperties
+  }
+}
+
+mutation UpdateProjectComplianceTags($data: ProjectData!, $where: ProjectWhere!) {
+  updatePropertiesInProject(data: $data, where: $where) {
+    id
+    complianceTags
+  }
+}
+
+mutation UpdateProjectAnonymization($input: UpdateProjectAnonymizationInput!) {
+  updateProjectAnonymization(input: $input) {
+    id
+    isAnonymized
+  }
+}
+
+mutation SetProjectArchived($data: ProjectData!, $where: ProjectWhere!) {
+  updatePropertiesInProject(data: $data, where: $where) {
+    id
+    archivedAt
+  }
+}
+
+mutation DeleteProject($where: ProjectWhere!) {
+  deleteProjectAsynchronously(where: $where)
+}
+
+# What a copy needs to know of the project it copies.
+query ProjectCopySource($where: ProjectWhere!) {
+  projects(where: $where, first: 1, skip: 0) {
+    id
+    title
+    inputType
+    workflowVersion
+  }
+}
+
+# The cloud storages a project reads its assets from. Only the admins of the project read them.
+query ProjectDataConnections($where: ProjectWhere!) {
+  projects(where: $where, first: 1, skip: 0) {
+    id
+    dataConnections {
+      id
+    }
+  }
+}
+
+mutation CopyProject($data: CopyProjectData!) {
+  copyProject(data: $data)
+}
+
+mutation CopyLabels($data: CopyLabelsInput!) {
+  copyLabels(data: $data)
+}
+
+query CountProjectUsers($where: ProjectUserWhere!) {
+  countProjectUsers(where: $where)
+}
+
+mutation AddProjectUser($data: AppendToRolesData!, $where: ProjectWhere!) {
+  appendToRoles(data: $data, where: $where) {
+    id
+    roles {
+      id
+      role
+      user {
+        id
+        email
+      }
+    }
+  }
+}
+
+mutation UpdateProjectUser($data: RoleData!, $where: ProjectUserWhere!) {
+  updatePropertiesInRole(data: $data, where: $where) {
+    id
+    role
+    user {
+      id
+      email
+    }
+  }
+}
+
+mutation RemoveProjectUser($where: ProjectUserWhere!) {
+  deleteFromRoles(where: $where) {
+    id
+  }
+}
+
+# The workflow of a project: its steps with their assignees, its groups and its settings.
+query ProjectWorkflow($where: ProjectWhere!) {
+  projects(where: $where, first: 1, skip: 0) {
+    id
+    workflowVersion
+    enforceStepSeparation
+    steps {
+      id
+      name
+      type
+      stepGroupId
+      sendBackStepId
+      consensusCoverage
+      numberOfExpectedLabelsForConsensus
+      stepCoverage
+      assignees {
+        id
+        email
+      }
+    }
+    stepGroups {
+      id
+      name
+    }
+  }
+}
+
+# The steps come back with the fields every version of the API has: the others are read with
+# ProjectWorkflow, or by the caller with the fields of their choice.
+mutation EditProjectWorkflow($input: EditProjectWorkflowSettingsInput!) {
+  editProjectWorkflowSettings(input: $input) {
+    enforceStepSeparation
+    steps {
+      id
+      name
+      type
+    }
+  }
+}

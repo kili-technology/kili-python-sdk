@@ -1,214 +1,181 @@
 """Tags domain namespace for the Kili Python SDK."""
 
-from typing import List, Literal, Optional
+from collections.abc import Sequence
+from typing import List, Optional, TypeVar, Union, overload
 
 from typeguard import typechecked
-from typing_extensions import deprecated
 
-from kili.domain.project import ProjectId
-from kili.domain.tag import TagId
 from kili.domain.types import ListOrTuple
 from kili.domain_api.base import DomainNamespace
-from kili.domain_api.namespace_utils import get_available_methods
-from kili.use_cases.tag import TagUseCases
+from kili.domain_api.common.arguments import one_or_several
+from kili.domain_api.common.listing import list_objects, resolve_selection
+from kili.domain_api.common.tag_ids import tag_ids_of_labels
+from kili.domain_api.graphql.generated.custom_fields import TagFields, TagSelector
+from kili.domain_api.graphql.generated.custom_queries import Query
+from kili.domain_api.graphql.generated.fragments import Tag
+from kili.domain_api.graphql.generated.input_types import CheckedTagData, TagData, UpdateTagData
+from kili.domain_api.graphql.generated.views import TagView
+from kili.exceptions import MutationOutcomeUnknownError
+from kili.utils.tqdm import tqdm
+
+__all__ = ["DEFAULT_TAG_FIELDS", "TagsNamespace"]
+
+TagViewT = TypeVar("TagViewT", bound=TagView)
+
+DEFAULT_TAG_FIELDS: tuple[TagSelector, ...] = (
+    TagFields.id,
+    TagFields.organization_id,
+    TagFields.label,
+    TagFields.checked_for_projects,
+)
+
+
+def _each_once(tag_ids: Sequence[str]) -> list[tuple[int, str]]:
+    """Each tag id once, with the position it is first given at."""
+    first_positions: dict[str, int] = {}
+    for position, tag_id in enumerate(tag_ids):
+        first_positions.setdefault(tag_id, position)
+    return [(position, tag_id) for tag_id, position in first_positions.items()]
 
 
 class TagsNamespace(DomainNamespace):
-    """Tags domain namespace providing tag-related operations.
+    """The tags of your organization, and the projects they are assigned to.
 
-    This namespace provides access to all tag-related functionality
-    including creating, updating, querying, and managing tags and their assignments to projects.
-
-    The namespace provides the following main operations:
-    - list(): Query and list tags (organization-wide or project-specific)
-    - create(): Create new tags in the organization
-    - update(): Update existing tags
-    - delete(): Delete tags from the organization
-    - assign(): Assign tags to projects (replaces tag_project)
-    - unassign(): Remove tags from projects (replaces untag_project)
+    A tag belongs to the organization: every project of the organization can be given it. The
+    methods name a tag by its label.
 
     Examples:
         >>> kili = Kili()
-        >>> # List organization tags
-        >>> tags = kili.tags.list()
-
-        >>> # List project-specific tags
-        >>> project_tags = kili.tags.list(project_id="my_project")
-
-        >>> # Create a new tag
-        >>> result = kili.tags.create(name="important", color="#ff0000")
-
-        >>> # Update a tag
-        >>> kili.tags.update(tag_name="old_name", new_name="new_name")
-
-        >>> # Assign tags to a project
-        >>> kili.tags.assign(
-        ...     project_id="my_project",
-        ...     tags=["important", "reviewed"]
-        ... )
-
-        >>> # Remove tags from a project
-        >>> kili.tags.unassign(
-        ...     project_id="my_project",
-        ...     tags=["old_tag"]
-        ... )
-
-        >>> # Delete a tag
-        >>> kili.tags.delete(tag_name="unwanted")
+        >>> tag = kili.tags.create(name="important", color="#ff0000")
+        >>> kili.tags.assign(project_id="my_project", tags=["important"])
+        >>> kili.tags.list(project_id="my_project")
+        >>> kili.tags.update(tag_name="important", new_name="urgent")
+        >>> kili.tags.unassign(project_id="my_project", tag="urgent")
+        >>> kili.tags.delete(tag_name="urgent")
     """
 
-    def __init__(self, client, gateway):
+    def __init__(self, client) -> None:
         """Initialize the tags namespace.
 
         Args:
             client: The Kili client instance
-            gateway: The KiliAPIGateway instance for API operations
         """
-        super().__init__(client, gateway, "tags")
+        super().__init__(client, "tags")
 
-    @deprecated(
-        "'tags' is a namespace, not a callable method. "
-        "Use kili.tags.list() or other available methods instead."
-    )
-    def __call__(self, *args, **kwargs):
-        """Raise a helpful error when namespace is called like a method.
+    @overload
+    def list(
+        self,
+        project_id: Optional[str] = None,
+        *,
+        fields: Optional[Sequence[TagSelector]] = None,
+    ) -> list[Tag]:
+        ...
 
-        This provides guidance to users migrating from the legacy API
-        where tags were accessed via kili.tags(...) to the new domain API
-        where they use kili.tags.list(...) or other methods.
-        """
-        available_methods = get_available_methods(self)
-        methods_str = ", ".join(f"kili.{self._domain_name}.{m}()" for m in available_methods)
-        raise TypeError(
-            f"'{self._domain_name}' is a namespace, not a callable method. "
-            f"The legacy API 'kili.{self._domain_name}(...)' has been replaced with the domain API.\n"
-            f"Available methods: {methods_str}\n"
-            f"Example: kili.{self._domain_name}.list(...)"
-        )
+    @overload
+    def list(self, project_id: Optional[str] = None, *, view: type[TagViewT]) -> List[TagViewT]:
+        ...
 
     @typechecked
     def list(
         self,
         project_id: Optional[str] = None,
-        fields: Optional[ListOrTuple[str]] = None,
-    ) -> list[dict]:
-        """List tags from the organization or a specific project.
+        *,
+        fields: Optional[Sequence[TagSelector]] = None,
+        view: Optional[type[TagViewT]] = None,
+    ) -> Union[List[Tag], List[TagViewT]]:
+        """Get the tags of your organization, or the ones assigned to a project.
 
         Args:
-            project_id: If provided, returns tags assigned to this project.
-                If None, returns all organization tags.
-            fields: List of fields to return. If None, returns default fields.
-                See the API documentation for available fields.
+            project_id: Id of a project, to get the tags assigned to it. Without it, all the
+                tags of the organization are returned.
+            fields: The fields to fetch, among `TagFields`. By default: the id, the organization
+                id, the label and the ids of the projects the tag is assigned to.
+            view: A view of the tags, which lists the fields to fetch: the tags are returned as
+                instances of it. Exclusive with `fields`.
 
         Returns:
-            List of tags as dictionaries.
+            The tags, with the fields asked for. Reading another field raises
+            `FieldNotSelectedError`.
 
         Examples:
-            >>> # Get all organization tags
             >>> tags = kili.tags.list()
+            >>> tags[0].label
 
-            >>> # Get tags for a specific project
             >>> project_tags = kili.tags.list(project_id="my_project")
 
-            >>> # Get specific fields only
-            >>> tags = kili.tags.list(fields=["id", "label", "color"])
+            >>> tags = kili.tags.list(fields=[TagFields.id, TagFields.label, TagFields.color])
         """
-        if fields is None:
-            fields = ("id", "organizationId", "label", "checkedForProjects")
-
-        tag_use_cases = TagUseCases(self._gateway)
-        return (
-            tag_use_cases.get_tags_of_organization(fields=fields)
+        selection = resolve_selection(fields, view, DEFAULT_TAG_FIELDS)
+        root = (
+            Query.list_tags_by_org()
             if project_id is None
-            else tag_use_cases.get_tags_of_project(project_id=ProjectId(project_id), fields=fields)
+            else Query.list_tags_by_project(project_id=project_id)
         )
+        return list_objects(self._api.select(root.fields(*selection), "tags"), Tag, view)
 
     @typechecked
-    def create(
-        self,
-        name: str,
-        color: Optional[str] = None,
-    ) -> dict[Literal["id"], str]:
-        """Create a new tag in the organization.
+    def create(self, name: str, color: Optional[str] = None) -> Tag:
+        """Create a tag in your organization.
 
-        This operation is organization-wide.
-        The tag will be proposed for projects of the organization.
+        Every project of the organization can then be assigned it.
 
         Args:
-            name: Name of the tag to create.
-            color: Color of the tag to create. If not provided, a default color will be used.
+            name: Label of the tag.
+            color: Colour of the tag, as `#rrggbb`. Without it, Kili chooses one.
 
         Returns:
-            Dictionary with the ID of the created tag.
+            The tag, with its `id`, `label` and `color`.
+
+        Raises:
+            GraphQLError: the organization already has a tag of this label, or the colour is
+                not written as `#rrggbb`.
 
         Examples:
-            >>> # Create a simple tag
-            >>> result = kili.tags.create(name="reviewed")
-
-            >>> # Create a tag with a specific color
-            >>> result = kili.tags.create(name="important", color="#ff0000")
+            >>> tag = kili.tags.create(name="reviewed")
+            >>> tag = kili.tags.create(name="important", color="#ff0000")
+            >>> tag.id
         """
-        tag_use_cases = TagUseCases(self._gateway)
-        return tag_use_cases.create_tag(name, color)
+        created = self._api.operations.create_tag(TagData(label=name, color=color)).create_tag
+        return Tag.model_validate(created, from_attributes=True)
 
     @typechecked
-    def update(
-        self,
-        tag_name: str,
-        new_name: str,
-    ) -> dict[Literal["id"], str]:
-        """Update an existing tag.
-
-        This operation is organization-wide.
-        The tag will be updated for all projects of the organization.
+    def update(self, tag_name: str, new_name: str) -> Tag:
+        """Rename a tag of your organization, in all the projects it is assigned to.
 
         Args:
-            tag_name: Current name of the tag to update.
-            new_name: New name for the tag.
+            tag_name: Current label of the tag.
+            new_name: Its new label.
 
         Returns:
-            Dictionary with the ID of the updated tag.
+            The tag, with its `id`, `label` and `color`.
+
+        Raises:
+            ValueError: no tag of the organization, or several, have the label `tag_name`.
+            GraphQLError: the organization already has a tag of the label `new_name`.
 
         Examples:
-            >>> # Update tag by name
-            >>> result = kili.tags.update(tag_name="old_name", new_name="new_name")
+            >>> kili.tags.update(tag_name="important", new_name="urgent")
         """
-        tag_use_cases = TagUseCases(self._gateway)
-        resolved_tag_id = tag_use_cases.get_tag_ids_from_labels(labels=[tag_name])[0]
-
-        return {
-            "id": str(
-                tag_use_cases.update_tag(
-                    tag_id=resolved_tag_id, new_tag_name=new_name
-                ).updated_tag_id
-            )
-        }
+        tag_id = tag_ids_of_labels(self._api, [tag_name])[0]
+        result = self._api.operations.update_tag(tag_id, UpdateTagData(label=new_name))
+        return Tag.model_validate(result.update_tag.updated_tag, from_attributes=True)
 
     @typechecked
-    def delete(
-        self,
-        tag_name: str,
-    ) -> bool:
-        """Delete a tag from the organization.
+    def delete(self, tag_name: str) -> None:
+        """Delete a tag of your organization.
 
-        This operation is organization-wide.
-        The tag will no longer be proposed for projects of the organization.
-        If this tag is assigned to one or more projects, it will be unassigned.
+        The projects it is assigned to lose it.
 
         Args:
-            tag_name: Name of the tag to delete.
+            tag_name: Label of the tag to delete.
 
-        Returns:
-            True if the tag was successfully deleted.
+        Raises:
+            ValueError: no tag of the organization, or several, have this label.
 
         Examples:
-            >>> # Delete tag by name
-            >>> success = kili.tags.delete(tag_name="unwanted")
+            >>> kili.tags.delete(tag_name="unwanted")
         """
-        tag_use_cases = TagUseCases(self._gateway)
-        resolved_tag_id = tag_use_cases.get_tag_ids_from_labels(labels=[tag_name])[0]
-
-        return tag_use_cases.delete_tag(tag_id=resolved_tag_id)
+        self._api.operations.delete_tag(tag_ids_of_labels(self._api, [tag_name])[0])
 
     @typechecked
     def assign(
@@ -217,53 +184,53 @@ class TagsNamespace(DomainNamespace):
         tag: Optional[str] = None,
         tags: Optional[ListOrTuple[str]] = None,
         disable_tqdm: Optional[bool] = None,
-    ) -> List[dict[Literal["id"], str]]:
-        """Assign tags to a project.
+    ) -> List[Tag]:
+        """Assign tags of your organization to a project.
 
-        This method replaces the legacy tag_project method with a more intuitive name.
+        A tag the project already has is left as it is.
 
         Args:
-            project_id: ID of the project.
-            tag: Tag label to assign to the project.
-            tags: Sequence of tag labels to assign to the project.
-            disable_tqdm: Whether to disable the progress bar.
+            project_id: Id of the project.
+            tag: Label of the tag to assign.
+            tags: Labels of the tags to assign: give them or `tag`.
+            disable_tqdm: If `True`, the progress bar will be disabled.
 
         Returns:
-            List of dictionaries with the assigned tag IDs.
+            The tags, one per label given and in the same order, with their `id` and `label`.
 
         Raises:
-            ValueError: If neither tag nor tags is provided.
+            ValueError: no tag is given, `tag` is given with `tags`, or a label is the one of
+                no tag of the organization, or of several.
+            MutationOutcomeUnknownError: a request failed without telling whether it was
+                applied. Its `index` is the position, among the tags given, of the one it was
+                sent for: the project has the ones before it.
 
         Examples:
-            >>> # Assign single tag by name
-            >>> result = kili.tags.assign(
-            ...     project_id="my_project",
-            ...     tag="important"
-            ... )
-
-            >>> # Assign multiple tags by name
-            >>> result = kili.tags.assign(
-            ...     project_id="my_project",
-            ...     tags=["important", "reviewed"]
-            ... )
+            >>> kili.tags.assign(project_id="my_project", tag="important")
+            >>> tags = kili.tags.assign(project_id="my_project", tags=["important", "reviewed"])
+            >>> [tag.id for tag in tags]
         """
-        # Convert singular to plural
-        if tag is not None:
-            tags = [tag]
-
-        if tags is None:
+        labels = one_or_several(tag, tags, "tag", "tags")
+        if labels is None:
             raise ValueError("Either `tag` or `tags` must be provided.")
-
-        tag_use_cases = TagUseCases(self._gateway)
-        resolved_tag_ids = tag_use_cases.get_tag_ids_from_labels(labels=tags)
-
-        assigned_tag_ids = tag_use_cases.tag_project(
-            project_id=ProjectId(project_id),
-            tag_ids=resolved_tag_ids,
-            disable_tqdm=disable_tqdm,
-        )
-
-        return [{"id": str(tag_id)} for tag_id in assigned_tag_ids]
+        if len(labels) == 0:
+            return []
+        tag_ids = tag_ids_of_labels(self._api, labels)
+        project_tags = self._api.operations.project_tags(project_id).list_tags_by_project
+        already_assigned = {project_tag.id for project_tag in project_tags}
+        to_assign = [
+            (position, tag_id)
+            for position, tag_id in _each_once(tag_ids)
+            if tag_id not in already_assigned
+        ]
+        progress = tqdm(to_assign, desc="Tagging project", disable=self._disable_tqdm(disable_tqdm))
+        for position, tag_id in progress:
+            data = CheckedTagData(tag_id=tag_id, project_id=project_id)
+            try:
+                self._api.operations.assign_tag(data)
+            except MutationOutcomeUnknownError as err:
+                raise err.at_index(position) from err.cause
+        return [Tag(id=tag_id, label=label) for tag_id, label in zip(tag_ids, labels, strict=False)]
 
     @typechecked
     def unassign(
@@ -271,70 +238,67 @@ class TagsNamespace(DomainNamespace):
         project_id: str,
         tag: Optional[str] = None,
         tags: Optional[ListOrTuple[str]] = None,
-        all: Optional[bool] = None,  # pylint: disable=redefined-builtin
+        all: bool = False,  # pylint: disable=redefined-builtin
         disable_tqdm: Optional[bool] = None,
-    ) -> List[dict[Literal["id"], str]]:
+    ) -> List[Tag]:
         """Remove tags from a project.
 
-        This method replaces the legacy untag_project method with a more intuitive name.
+        The tags stay in the organization, and on its other projects.
 
         Args:
-            project_id: ID of the project.
-            tag: Tag label to remove from the project.
-            tags: Sequence of tag labels to remove from the project.
-            all: Whether to remove all tags from the project.
-            disable_tqdm: Whether to disable the progress bar.
+            project_id: Id of the project.
+            tag: Label of the tag to remove.
+            tags: Labels of the tags to remove: give them or `tag`.
+            all: `True` removes every tag of the project. Exclusive with `tag` and `tags`.
+            disable_tqdm: If `True`, the progress bar will be disabled.
 
         Returns:
-            List of dictionaries with the unassigned tag IDs.
+            The tags removed, with their `id` and `label`: one per label given and in the same
+            order, or every tag the project had with `all`.
 
         Raises:
-            ValueError: If exactly one of tag, tags, or all must be provided.
+            ValueError: none of `tag`, `tags` and `all` is given, `tag` is given with `tags`,
+                or tags are given with `all`;
+                a label is the one of no tag of the organization, or of several; or a tag is
+                not assigned to the project, in which case no tag is removed.
+            MutationOutcomeUnknownError: a request failed without telling whether it was
+                applied. Its `index` is the position, among the tags given or with `all` among
+                the tags of the project, of the one it was sent for: the ones before it were
+                removed.
 
         Examples:
-            >>> # Remove single tag by name
-            >>> result = kili.tags.unassign(
-            ...     project_id="my_project",
-            ...     tag="old_tag"
-            ... )
-
-            >>> # Remove multiple tags by name
-            >>> result = kili.tags.unassign(
-            ...     project_id="my_project",
-            ...     tags=["old_tag", "obsolete"]
-            ... )
-
-            >>> # Remove all tags from project
-            >>> result = kili.tags.unassign(
-            ...     project_id="my_project",
-            ...     all=True
-            ... )
+            >>> kili.tags.unassign(project_id="my_project", tag="important")
+            >>> kili.tags.unassign(project_id="my_project", tags=["important", "reviewed"])
+            >>> kili.tags.unassign(project_id="my_project", all=True)
         """
-        # Convert singular to plural
-        if tag is not None:
-            tags = [tag]
-
-        provided_args = sum([tags is not None, all is not None])
-        if provided_args != 1:
+        labels = one_or_several(tag, tags, "tag", "tags")
+        if (labels is not None) == all:
             raise ValueError("Exactly one of `tag`, `tags`, or `all` must be provided.")
-
-        tag_use_cases = TagUseCases(self._gateway)
-
-        if tags is not None:
-            resolved_tag_ids = tag_use_cases.get_tag_ids_from_labels(labels=tags)
-        elif all is not None:
-            project_tags = tag_use_cases.get_tags_of_project(
-                project_id=ProjectId(project_id), fields=("id",)
-            )
-            resolved_tag_ids = [TagId(tag["id"]) for tag in project_tags]
+        if labels is None:
+            project_tags = self._api.operations.project_tags(project_id).list_tags_by_project
+            removed = [Tag(id=assigned.id, label=assigned.label) for assigned in project_tags]
+        elif len(labels) == 0:
+            return []
         else:
-            # This should never happen due to validation above, but for safety
-            raise ValueError("Either `tags` or `all` must be provided.")
-
-        unassigned_tag_ids = tag_use_cases.untag_project(
-            project_id=ProjectId(project_id),
-            tag_ids=resolved_tag_ids,
-            disable_tqdm=disable_tqdm,
+            tag_ids = tag_ids_of_labels(self._api, labels)
+            project_tags = self._api.operations.project_tags(project_id).list_tags_by_project
+            assigned_ids = {assigned.id for assigned in project_tags}
+            for tag_id, label in zip(tag_ids, labels, strict=False):
+                if tag_id not in assigned_ids:
+                    raise ValueError(
+                        f"Tag `{label}` (id {tag_id}) not found in project with tag ids:"
+                        f" {sorted(assigned_ids)}"
+                    )
+            removed = [
+                Tag(id=tag_id, label=label) for tag_id, label in zip(tag_ids, labels, strict=False)
+            ]
+        to_remove = _each_once([removed_tag.id for removed_tag in removed])
+        progress = tqdm(
+            to_remove, desc="Untagging project", disable=self._disable_tqdm(disable_tqdm)
         )
-
-        return [{"id": str(tag_id)} for tag_id in unassigned_tag_ids]
+        for position, tag_id in progress:
+            try:
+                self._api.operations.unassign_tag(project_id, tag_id)
+            except MutationOutcomeUnknownError as err:
+                raise err.at_index(position) from err.cause
+        return removed

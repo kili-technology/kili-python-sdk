@@ -1,0 +1,25 @@
+fragment User on User {
+  id
+  email
+  firstname
+  lastname
+  activated
+  organizationId
+  organizationRole
+  status
+  isServiceAccount
+  lastSignIn
+  createdAt
+  updatedAt
+}
+
+fragment ProjectUser on ProjectUser {
+  id
+  role
+  activated
+  starred
+  status
+  user {
+    ...User
+  }
+}

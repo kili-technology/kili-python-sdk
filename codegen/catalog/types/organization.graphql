@@ -1,0 +1,31 @@
+fragment Organization on Organization {
+  id
+  name
+  createdAt
+  activeUsersCount
+  license {
+    ...License
+  }
+  users {
+    ...User
+  }
+}
+
+fragment License on License {
+  type
+  startDate
+  expiryDate
+  seats
+  countingMode
+  inputType
+  maxNumberOfAssets
+  maxNumberOfLabeledAssets
+  maxNumberOfAnnotations
+  maxNumberOfProjectUsers
+  contractedLabelingHours
+  allowOverage
+  uploadLocalData
+  uploadCloudData
+  enableSmartTools
+  canUsePlugins
+}

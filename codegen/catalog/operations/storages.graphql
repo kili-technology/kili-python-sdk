@@ -1,0 +1,117 @@
+query CountDataIntegrations($where: DataIntegrationWhere!) {
+  countDataIntegrations(where: $where)
+}
+
+# The API answers the creation with the location of the storage as it stores it, encrypted:
+# only the fields it answers in clear are selected.
+mutation CreateDataIntegration($data: DataIntegrationData!) {
+  createDataIntegration(data: $data) {
+    id
+    name
+    platform
+    status
+    allowedPaths
+    allowedProjects
+    includeRootFiles
+    internalProcessingAuthorized
+  }
+}
+
+mutation UpdateDataIntegration($data: DataIntegrationData!, $where: DataIntegrationWhere!) {
+  updatePropertiesInDataIntegration(data: $data, where: $where) {
+    id
+    name
+    platform
+    status
+    allowedPaths
+    allowedProjects
+    includeRootFiles
+    internalProcessingAuthorized
+    awsAccessPointARN
+    awsRoleARN
+    awsRoleExternalId
+    azureConnectionURL
+    azureIsUsingServiceCredentials
+    azureTenantId
+    gcpBucketName
+    s3BucketName
+    s3Endpoint
+    s3Region
+  }
+}
+
+mutation DeleteDataIntegration($where: DataIntegrationWhere!) {
+  deleteDataIntegration(where: $where)
+}
+
+mutation AddDataConnection($data: DataConnectionInput!) {
+  addDataConnection(data: $data) {
+    id
+    projectId
+    dataIntegrationId
+    selectedFolders
+    prefix
+    include
+    exclude
+  }
+}
+
+# What a synchronisation needs before it asks for a check: whether one already runs, and, for
+# the storages Kili cannot list itself, where the files are and which ones the connection keeps.
+query DataConnectionSource($where: DataConnectionIdWhere!) {
+  dataConnection(where: $where) {
+    id
+    projectId
+    isChecking
+    selectedFolders
+    prefix
+    include
+    exclude
+    dataIntegration {
+      id
+      platform
+      status
+      azureIsUsingServiceCredentials
+      azureSASToken
+      azureConnectionURL
+    }
+  }
+}
+
+mutation ComputeDataConnectionDifferences(
+  $where: DataConnectionIdWhere!
+  $data: DataConnectionComputeDifferencesPayload
+) {
+  computeDifferences(where: $where, data: $data) {
+    id
+  }
+}
+
+query DataConnectionIsChecking($where: DataConnectionIdWhere!) {
+  dataConnection(where: $where) {
+    id
+    isChecking
+  }
+}
+
+query DataConnectionDifferences($where: DataConnectionIdWhere!) {
+  dataConnection(where: $where) {
+    id
+    projectId
+    isChecking
+    numberOfAssets
+    dataDifferencesSummary {
+      added
+      removed
+      total
+      warnings
+      error
+    }
+  }
+}
+
+mutation ValidateDataConnectionDifferences($where: ValidateDataDifferencesWhere!) {
+  validateDataDifferences(where: $where) {
+    id
+  }
+}

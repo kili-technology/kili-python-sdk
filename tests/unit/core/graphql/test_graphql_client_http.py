@@ -84,6 +84,19 @@ def with_warning(handler: http.server.BaseHTTPRequestHandler) -> None:
     handler.wfile.write(body)
 
 
+def with_complexity(value: str) -> Callable[[http.server.BaseHTTPRequestHandler], None]:
+    def reply(handler: http.server.BaseHTTPRequestHandler) -> None:
+        body = json.dumps({"data": {"appendManyAssets": [{"id": "asset"}]}}).encode()
+        handler.send_response(200)
+        handler.send_header("Content-Type", "application/json")
+        handler.send_header("Content-Length", str(len(body)))
+        handler.send_header("x-complexity", value)
+        handler.end_headers()
+        handler.wfile.write(body)
+
+    return reply
+
+
 def slow(handler: http.server.BaseHTTPRequestHandler) -> None:
     time.sleep(1.5)  # longer than the client's read timeout: the mutation outcome is unknown
     ok(handler)
@@ -140,6 +153,17 @@ def test_the_warnings_of_a_response_are_shown(backend, client_for):
 
     with pytest.warns(UserWarning, match=r"^\[Kili SDK\] Use your personal account\.$"):
         client_for(endpoint).execute(MUTATION)
+
+
+def test_the_complexity_of_the_responses_is_summed_fractions_included(backend, client_for):
+    state, endpoint = backend
+    state.replies = [with_complexity("125"), with_complexity("2.75")]
+    client = client_for(endpoint)
+
+    client.execute(MUTATION)
+    client.execute(MUTATION)
+
+    assert client.complexity_consumed == 127.75
 
 
 def test_a_mutation_that_times_out_reaches_the_server_once(backend, client_for):
@@ -393,3 +417,80 @@ def test_a_failed_page_shrinks_the_pages_of_its_query_as_the_paginator_measured_
     client_for(endpoint).execute(PAGE_QUERY, {"first": 100, "skip": 100})
 
     assert pages.page_size(PAGE_QUERY, 100) == 50
+
+
+def test_a_page_that_names_its_size_apart_shrinks_the_page_budget(backend, client_for, mocker):
+    """A query built from selectors does not call its variable `first`."""
+    state, endpoint = backend
+    state.replies = [envoy_503(b"")]
+    pages = mocker.patch("kili.core.graphql.graphql_client.query_page_sizer")
+    query = "query assets($first_0: Int) { assets(first: $first_0) { id } }"
+
+    client_for(endpoint).execute(query, {"first_0": 100}, page_size=100)
+
+    pages.record_failure.assert_called_once_with(query, 100)
+
+
+def test_a_page_measured_under_a_name_shrinks_the_page_budget_under_it(backend, client_for, mocker):
+    state, endpoint = backend
+    state.replies = [envoy_503(b""), ok, envoy_503(b"")]
+    pages = mocker.patch("kili.core.graphql.graphql_client.query_page_sizer")
+    client = client_for(endpoint)
+
+    client.execute(PAGE_QUERY, {"first": 100, "skip": 0}, page_key="export_assets")
+    # the name is the one of its request only
+    client.execute(PAGE_QUERY, {"first": 50, "skip": 0})
+
+    assert pages.record_failure.call_args_list == [
+        mocker.call("export_assets", 100),
+        mocker.call(PAGE_QUERY, 50),
+    ]
+
+
+def test_a_query_sent_after_a_page_is_not_taken_for_a_page(backend, client_for, mocker):
+    state, endpoint = backend
+    state.replies = [ok, envoy_503(b"")]
+    pages = mocker.patch("kili.core.graphql.graphql_client.query_page_sizer")
+    client = client_for(endpoint)
+
+    client.execute(PAGE_QUERY, {"first": 100, "skip": 0})
+    client.execute("query { countAssets }")
+
+    pages.record_failure.assert_not_called()
+
+
+def test_a_client_that_does_not_fetch_the_schema_sends_only_its_queries(backend, tmp_path):
+    state, endpoint = backend
+    cache_dir = tmp_path / "schema-cache"
+
+    client = GraphQLClient(
+        endpoint=endpoint,
+        api_key="key",
+        client_name=GraphQLClientName.SDK_DOMAIN,
+        http_client=HttpClient(kili_endpoint=endpoint, api_key="key", verify=True),
+        graphql_schema_cache_dir=cache_dir,
+        fetch_schema=False,
+    )
+
+    assert state.bodies == []
+    assert not cache_dir.exists()
+
+    client.execute("query { countAssets }")
+
+    (body,) = state.bodies
+    assert "countAssets" in json.loads(body)["query"]
+
+
+def test_the_nulls_of_the_variables_are_sent_only_when_they_are_sent_as_given(backend, client_for):
+    state, endpoint = backend
+    client = client_for(endpoint)
+
+    def variables():
+        return {"where": {"id": "a"}, "data": {"priority": 3, "externalId": None}, "first": None}
+
+    client.execute("mutation { updateAsset }", variables())
+    client.execute("mutation { updateAsset }", variables(), variables_as_given=True)
+
+    cleaned, as_given = (json.loads(body)["variables"] for body in state.bodies)
+    assert cleaned == {"where": {"id": "a"}, "data": {"priority": 3}}
+    assert as_given == variables()

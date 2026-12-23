@@ -1,0 +1,48 @@
+query CountLabels($where: LabelWhere!) {
+  countLabels(where: $where)
+}
+
+mutation AppendManyLabels($data: AppendManyLabelsData!, $where: AssetWhere!) {
+  appendManyLabels(data: $data, where: $where) {
+    id
+    assetId
+  }
+}
+
+mutation DeleteLabels($ids: [ID!]!) {
+  deleteLabels(ids: $ids)
+}
+
+# Where to upload the file that answers a file job, and the id the answer names it by.
+mutation CreateAnnotationFileUpload($projectId: ID!, $assetId: ID!) {
+  createAnnotationFileUpload(projectId: $projectId, assetId: $assetId) {
+    fileId
+    uploadUrl
+  }
+}
+
+# The chat items of the conversation of an asset of an LLM project.
+query AssetChatItems($where: ChatItemsWhere!) {
+  chatItems(where: $where) {
+    id
+    externalId
+    role
+  }
+}
+
+# The steps of a project with their group, to find the step labels are created in.
+query ProjectStepsAndGroups($where: ProjectWhere!) {
+  projects(where: $where, first: 1, skip: 0) {
+    id
+    workflowVersion
+    steps {
+      id
+      name
+      stepGroupId
+    }
+    stepGroups {
+      id
+      name
+    }
+  }
+}

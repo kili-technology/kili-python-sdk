@@ -1,0 +1,5 @@
+query ApiKeyExpiry($where: ApiKeyWhere!) {
+  apiKeys(where: $where, first: 1, skip: 0) {
+    expiryDate
+  }
+}

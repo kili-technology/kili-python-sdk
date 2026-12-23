@@ -1,184 +1,301 @@
 """Organizations domain namespace for the Kili Python SDK."""
 
-import re
-import warnings
-from collections.abc import Generator
+from collections.abc import Iterator, Sequence
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Optional, TypedDict, TypeVar, Union, overload
 
 from typeguard import typechecked
 from typing_extensions import deprecated
 
-from kili.domain.organization import (
+from kili.domain_api.base import DomainNamespace
+from kili.domain_api.common.listing import list_objects, read_objects, resolve_selection
+from kili.domain_api.common.organization_usage import (
     USAGE_BY_PROJECT_METRICS,
     USAGE_METRICS,
-    MetricsGranularity,
-    OrganizationMetricName,
+    MetricTotal,
+    MetricUsage,
+    OrganizationMetrics,
+    ProjectUsage,
+    UsageDetail,
+    as_utc,
+    check_some_metric,
+    get_usage,
+    iterate_usage_by_project,
 )
-from kili.domain.types import ListOrTuple
-from kili.domain_api.base import DomainNamespace
-from kili.domain_api.namespace_utils import get_available_methods
-from kili.presentation.client.organization import ORGANIZATION_METRICS_DEPRECATION
+from kili.domain_api.common.user_validation import normalized_email
+from kili.domain_api.graphql.generated.custom_fields import (
+    OrganizationFields,
+    OrganizationSelector,
+)
+from kili.domain_api.graphql.generated.custom_queries import Query
+from kili.domain_api.graphql.generated.enums import Granularity, OrganizationMetricName
+from kili.domain_api.graphql.generated.fragments import Organization
+from kili.domain_api.graphql.generated.input_types import (
+    OrganizationMetricsAnalyticsWhere,
+    OrganizationMetricsWhere,
+    OrganizationProjectMetricsWhere,
+    OrganizationWhere,
+    UserWhere,
+)
+from kili.domain_api.graphql.generated.views import OrganizationView
+
+__all__ = [
+    "DEFAULT_ORGANIZATION_FIELDS",
+    "MetricTotal",
+    "MetricUsage",
+    "OrganizationFilter",
+    "OrganizationMetrics",
+    "OrganizationsNamespace",
+    "ProjectUsage",
+    "UsageDetail",
+]
+
+OrganizationViewT = TypeVar("OrganizationViewT", bound=OrganizationView)
+
+DEFAULT_ORGANIZATION_FIELDS: tuple[OrganizationSelector, ...] = (
+    OrganizationFields.id,
+    OrganizationFields.name,
+)
+
+
+class OrganizationFilter(TypedDict, total=False):
+    """The organizations to keep.
+
+    Attributes:
+        email: email of a user of the organization. Kili stores emails in lower case: the one
+            given is lowercased. The API refuses an email no user has.
+        organization_id: id of the organization.
+    """
+
+    email: Optional[str]
+    organization_id: Optional[str]
+
+
+def _organization_where(options: Optional[OrganizationFilter]) -> OrganizationWhere:
+    """The filter the API takes."""
+    options = options or {}
+    email = options.get("email")
+    return OrganizationWhere(
+        id=options.get("organization_id") or None,
+        user=UserWhere(email=normalized_email(email)) if email else None,
+    )
+
+
+def _usage_by_project_where(
+    metrics: Sequence[OrganizationMetricName],
+    start_date: Optional[datetime],
+    end_date: Optional[datetime],
+    search_query: Optional[str],
+    organization_id: Optional[str],
+) -> OrganizationProjectMetricsWhere:
+    """The filter the API takes for the usage per project.
+
+    Raises:
+        ValueError: `metrics` is empty.
+    """
+    check_some_metric(metrics)
+    return OrganizationProjectMetricsWhere(
+        metrics=list(metrics),
+        organization_id=organization_id or None,
+        start_date=as_utc(start_date),
+        end_date=as_utc(end_date),
+        search_query=search_query,
+    )
 
 
 class OrganizationsNamespace(DomainNamespace):
-    """Organizations domain namespace providing organization-related operations.
-
-    This namespace provides access to all organization-related functionality
-    including querying organizations, counting them, and accessing organization-level
-    analytics and metrics.
-
-    The namespace provides the following main operations:
-    - list(): Query and list organizations
-    - count(): Count organizations matching filters
-    - usage(): Get the usage metrics the Usage and license page shows
-    - usage_by_project(): Get them per project
-    - metrics(): Get organization-level analytics and metrics (deprecated)
+    """The organizations you can see, and what they use of their licence.
 
     Examples:
         >>> kili = Kili()
-        >>> # List all organizations
-        >>> organizations = kili.organizations.list()
-
-        >>> # Get specific organization by ID
-        >>> org = kili.organizations.list(organization_id="org_id", as_generator=False)
-
-        >>> # Count organizations
-        >>> count = kili.organizations.count()
-
-        >>> # Get organization metrics
-        >>> metrics = kili.organizations.metrics(
-        ...     organization_id="org_id",
-        ...     start_date=datetime(2024, 1, 1),
-        ...     end_date=datetime(2024, 12, 31)
-        ... )
+        >>> organization = kili.organizations.list()[0]
+        >>> kili.organizations.count()
+        >>> usage = kili.organizations.usage()
+        >>> projects = kili.organizations.usage_by_project(first=10)
     """
 
-    def __init__(self, client, gateway):
+    def __init__(self, client) -> None:
         """Initialize the organizations namespace.
 
         Args:
             client: The Kili client instance
-            gateway: The KiliAPIGateway instance for API operations
         """
-        super().__init__(client, gateway, "organizations")
+        super().__init__(client, "organizations")
 
-    @deprecated(
-        "'organizations' is a namespace, not a callable method. "
-        "Use kili.organizations.list() or other available methods instead."
-    )
-    def __call__(self, *args, **kwargs):
-        """Raise a helpful error when namespace is called like a method.
+    @overload
+    def list(
+        self,
+        *,
+        fields: Optional[Sequence[OrganizationSelector]] = None,
+        first: Optional[int] = None,
+        skip: int = 0,
+        disable_tqdm: Optional[bool] = None,
+        filter: Optional[OrganizationFilter] = None,
+    ) -> list[Organization]:
+        ...
 
-        This provides guidance to users migrating from the legacy API
-        where organizations were accessed via kili.organizations(...) to the new domain API
-        where they use kili.organizations.list(...) or other methods.
-        """
-        available_methods = get_available_methods(self)
-        methods_str = ", ".join(f"kili.{self._domain_name}.{m}()" for m in available_methods)
-        raise TypeError(
-            f"'{self._domain_name}' is a namespace, not a callable method. "
-            f"The legacy API 'kili.{self._domain_name}(...)' has been replaced with the domain API.\n"
-            f"Available methods: {methods_str}\n"
-            f"Example: kili.{self._domain_name}.list(...)"
-        )
+    @overload
+    def list(
+        self,
+        *,
+        view: type[OrganizationViewT],
+        first: Optional[int] = None,
+        skip: int = 0,
+        disable_tqdm: Optional[bool] = None,
+        filter: Optional[OrganizationFilter] = None,
+    ) -> List[OrganizationViewT]:
+        ...
 
     @typechecked
     def list(
         self,
-        email: Optional[str] = None,
-        organization_id: Optional[str] = None,
-        fields: ListOrTuple[str] = ("id", "name"),
+        *,
+        fields: Optional[Sequence[OrganizationSelector]] = None,
+        view: Optional[type[OrganizationViewT]] = None,
         first: Optional[int] = None,
         skip: int = 0,
         disable_tqdm: Optional[bool] = None,
-    ) -> list[dict]:
-        """Get a list of organizations that match a set of criteria.
+        filter: Optional[OrganizationFilter] = None,
+    ) -> Union[List[Organization], List[OrganizationViewT]]:
+        """Get the organizations that match a set of criteria.
 
         Args:
-            email: Email of a user of the organization
-            organization_id: Identifier of the organization
-            fields: All the fields to request among the possible fields for the organizations.
-                See the documentation for all possible fields.
+            fields: The fields to fetch, among `OrganizationFields`. By default: the id and the
+                name.
+            view: A view of the organizations, which lists the fields to fetch: the
+                organizations are returned as instances of it. Exclusive with `fields`.
             first: Maximum number of organizations to return.
-            skip: Number of skipped organizations (they are ordered by creation date)
-            disable_tqdm: If True, the progress bar will be disabled
+            skip: Number of organizations to skip (they are ordered by their date of creation).
+            disable_tqdm: If `True`, the progress bar will be disabled.
+            filter: The organizations to keep. See `OrganizationFilter`.
 
         Returns:
-            A list of organizations.
+            The organizations, with the fields asked for. Reading another field raises
+            `FieldNotSelectedError`.
 
         Examples:
-            >>> # List all organizations
             >>> organizations = kili.organizations.list()
+            >>> organizations[0].name
 
-            >>> # Get specific organization by ID
-            >>> org = kili.organizations.list(organization_id="org_id")
+            >>> # An organization, with the emails of its users and the end of its licence
+            >>> organization = kili.organizations.list(
+            ...     filter={"organization_id": "my_organization"},
+            ...     fields=[
+            ...         OrganizationFields.name,
+            ...         OrganizationFields.users().fields(UserFields.email),
+            ...         OrganizationFields.license().fields(LicenseFields.expiry_date),
+            ...     ],
+            ... )[0]
+            >>> organization.license.expiry_date
 
-            >>> # List organizations with user information
-            >>> orgs = kili.organizations.list(fields=['id', 'name', 'users.email'])
-
-            >>> # Filter by user email
-            >>> orgs = kili.organizations.list(email="user@example.com")
+            >>> # The organization of a user
+            >>> kili.organizations.list(filter={"email": "jane@example.com"})
         """
-        return self._client.organizations(
-            email=email,
-            organization_id=organization_id,
-            fields=fields,
+        where = _organization_where(filter)
+        selection = resolve_selection(fields, view, DEFAULT_ORGANIZATION_FIELDS)
+        rows = self._api.paginate(
+            Query.organizations(where=where, first=0, skip=0).fields(*selection),
+            "organizations",
             first=first,
             skip=skip,
-            disable_tqdm=disable_tqdm,
-            as_generator=False,
+            count=lambda: self._api.operations.count_organizations(where).count_organizations,
+            disable_tqdm=self._disable_tqdm(disable_tqdm),
+            description="Retrieving organizations",
         )
+        return list_objects(rows, Organization, view)
+
+    @overload
+    def list_as_generator(
+        self,
+        *,
+        fields: Optional[Sequence[OrganizationSelector]] = None,
+        first: Optional[int] = None,
+        skip: int = 0,
+        filter: Optional[OrganizationFilter] = None,
+    ) -> Iterator[Organization]:
+        ...
+
+    @overload
+    def list_as_generator(
+        self,
+        *,
+        view: type[OrganizationViewT],
+        first: Optional[int] = None,
+        skip: int = 0,
+        filter: Optional[OrganizationFilter] = None,
+    ) -> Iterator[OrganizationViewT]:
+        ...
 
     @typechecked
     def list_as_generator(
         self,
-        email: Optional[str] = None,
-        organization_id: Optional[str] = None,
-        fields: ListOrTuple[str] = ("id", "name"),
+        *,
+        fields: Optional[Sequence[OrganizationSelector]] = None,
+        view: Optional[type[OrganizationViewT]] = None,
         first: Optional[int] = None,
         skip: int = 0,
-        disable_tqdm: Optional[bool] = None,
-    ) -> Generator[dict, None, None]:
-        """Get a generator of organizations that match a set of criteria.
+        filter: Optional[OrganizationFilter] = None,
+    ) -> Union[Iterator[Organization], Iterator[OrganizationViewT]]:
+        """Iterate over the organizations that match a set of criteria.
+
+        The organizations are fetched page after page, as the iteration goes: nothing is
+        requested before the first one is read.
 
         Args:
-            email: Email of a user of the organization
-            organization_id: Identifier of the organization
-            fields: All the fields to request among the possible fields for the organizations.
-                See the documentation for all possible fields.
+            fields: The fields to fetch, among `OrganizationFields`. By default: the id and the
+                name.
+            view: A view of the organizations, which lists the fields to fetch: the
+                organizations are returned as instances of it. Exclusive with `fields`.
             first: Maximum number of organizations to return.
-            skip: Number of skipped organizations (they are ordered by creation date)
-            disable_tqdm: If True, the progress bar will be disabled
+            skip: Number of organizations to skip (they are ordered by their date of creation).
+            filter: The organizations to keep. See `OrganizationFilter`.
 
         Returns:
-            A generator yielding organizations.
+            An iterator over the organizations, with the fields asked for.
 
         Examples:
-            >>> # Get organizations as generator
-            >>> for org in kili.organizations.list_as_generator():
-            ...     print(org["name"])
+            >>> for organization in kili.organizations.list_as_generator():
+            ...     print(organization.name)
         """
-        return self._client.organizations(
-            email=email,
-            organization_id=organization_id,
-            fields=fields,
+        selection = resolve_selection(fields, view, DEFAULT_ORGANIZATION_FIELDS)
+        rows = self._api.paginate(
+            Query.organizations(where=_organization_where(filter), first=0, skip=0).fields(
+                *selection
+            ),
+            "organizations",
             first=first,
             skip=skip,
-            disable_tqdm=disable_tqdm,
-            as_generator=True,
+            disable_tqdm=True,
+            description="Retrieving organizations",
         )
+        return read_objects(rows, Organization, view)
+
+    @typechecked
+    def count(self, filter: Optional[OrganizationFilter] = None) -> int:
+        """Count the organizations that match a set of criteria.
+
+        Args:
+            filter: The organizations to count. See `OrganizationFilter`.
+
+        Returns:
+            The number of organizations that match.
+
+        Examples:
+            >>> kili.organizations.count()
+        """
+        where = _organization_where(filter)
+        return self._api.operations.count_organizations(where).count_organizations
 
     @typechecked
     def usage(
         self,
-        metrics: ListOrTuple[OrganizationMetricName] = USAGE_METRICS,
+        metrics: Sequence[OrganizationMetricName] = USAGE_METRICS,
         start_date: Optional[datetime] = None,
         end_date: Optional[datetime] = None,
-        granularity: Optional[MetricsGranularity] = None,
+        granularity: Optional[Granularity] = None,
         project_id: Optional[str] = None,
         organization_id: Optional[str] = None,
-    ) -> List[dict]:
+    ) -> List[MetricUsage]:
         """Get the usage metrics of your organization, as the Usage and license page shows them.
 
         Only organization admins can call it.
@@ -192,40 +309,49 @@ class OrganizationsNamespace(DomainNamespace):
             end_date: End of the period. Defaults to now. Usage is kept per UTC day: the day
                 `end_date` falls in counts in full, unless `end_date` is its midnight. A naive
                 datetime is read as UTC.
-            granularity: Size of the buckets of `details`: `DAY`, `WEEK`, `MONTH` or `YEAR` (the
-                default); `HOUR` gives days too. The page uses `DAY` for a month and `MONTH` for a
-                year.
+            granularity: Size of the buckets of the details: `DAY`, `WEEK`, `MONTH` or `YEAR`
+                (the default); `HOUR` gives days too. The page uses `DAY` for a month and `MONTH`
+                for a year.
             project_id: Restrict the metrics to this project.
             organization_id: Identifier of the organization, yours by default. Only Kili admins
                 can name another, and the default start date still follows your own licence.
 
         Returns:
-            One dictionary per metric with usage over the period: `metric`, its `total`, and its
-                `details`, one `{"timestamp", "value"}` per bucket and per project. A metric with
-                no usage is absent: read it as 0.
+            One `MetricUsage` per metric with usage over the period: the `metric`, its `total`,
+            and its `details`, one value per bucket and per project. A metric with no usage is
+            absent: read it as 0.
+
+        Raises:
+            ValueError: `metrics` is empty.
 
         Examples:
             >>> from datetime import datetime
-            >>> kili.organizations.usage(
-            ...     metrics=["LABELED_ASSETS", "LABELING_TIME"],
+            >>> usage = kili.organizations.usage(
+            ...     metrics=[
+            ...         OrganizationMetricName.LABELED_ASSETS,
+            ...         OrganizationMetricName.LABELING_TIME,
+            ...     ],
             ...     start_date=datetime(2026, 10, 1),
             ...     end_date=datetime(2026, 11, 1),
-            ...     granularity="DAY",
+            ...     granularity=Granularity.DAY,
             ... )
+            >>> {metric.metric: metric.total for metric in usage}
         """
-        return self._client.organization_usage(
-            metrics=metrics,
-            start_date=start_date,
-            end_date=end_date,
+        check_some_metric(metrics)
+        where = OrganizationMetricsAnalyticsWhere(
+            metrics=list(metrics),
+            organization_id=organization_id or None,
+            project_id=project_id or None,
+            start_date=as_utc(start_date),
+            end_date=as_utc(end_date),
             granularity=granularity,
-            project_id=project_id,
-            organization_id=organization_id,
         )
+        return get_usage(self._api, where)
 
     @typechecked
     def usage_by_project(
         self,
-        metrics: ListOrTuple[OrganizationMetricName] = USAGE_BY_PROJECT_METRICS,
+        metrics: Sequence[OrganizationMetricName] = USAGE_BY_PROJECT_METRICS,
         start_date: Optional[datetime] = None,
         end_date: Optional[datetime] = None,
         search_query: Optional[str] = None,
@@ -233,7 +359,7 @@ class OrganizationsNamespace(DomainNamespace):
         first: Optional[int] = None,
         skip: int = 0,
         disable_tqdm: Optional[bool] = None,
-    ) -> List[dict]:
+    ) -> List[ProjectUsage]:
         """Get the usage metrics per project, as the Usage and license page lists them.
 
         Only organization admins can call it. Projects come busiest first, ranked by the annotation
@@ -255,62 +381,67 @@ class OrganizationsNamespace(DomainNamespace):
                 licence.
             first: Maximum number of projects to return.
             skip: Number of projects to skip, in rank order.
-            disable_tqdm: If True, the progress bar will be disabled.
+            disable_tqdm: If `True`, the progress bar will be disabled.
 
         Returns:
-            A list of projects: `projectId`, `projectTitle`, `isDeleted`, and `metrics`, one
-                `{"metric", "total"}` per metric the project has usage for: a missing one is 0.
+            One `ProjectUsage` per project: its `project_id`, `project_title`, `is_deleted`, and
+            its `metrics`, the total of each metric the project has usage for: a missing one is 0.
+
+        Raises:
+            ValueError: `metrics` is empty.
 
         Examples:
-            >>> kili.organizations.usage_by_project(metrics=["LABELED_ASSETS"], first=2)
+            >>> projects = kili.organizations.usage_by_project(
+            ...     metrics=[OrganizationMetricName.LABELED_ASSETS], first=2
+            ... )
+            >>> projects[0].project_title, projects[0].metrics[0].total
         """
-        return self._client.organization_usage_by_project(
-            metrics=metrics,
-            start_date=start_date,
-            end_date=end_date,
-            search_query=search_query,
-            organization_id=organization_id,
-            first=first,
-            skip=skip,
-            disable_tqdm=disable_tqdm,
-            as_generator=False,
+        where = _usage_by_project_where(
+            metrics, start_date, end_date, search_query, organization_id
         )
+        projects = iterate_usage_by_project(
+            self._api, where, first=first, skip=skip, disable_tqdm=self._disable_tqdm(disable_tqdm)
+        )
+        return [*projects]
 
     @typechecked
     def usage_by_project_as_generator(
         self,
-        metrics: ListOrTuple[OrganizationMetricName] = USAGE_BY_PROJECT_METRICS,
+        metrics: Sequence[OrganizationMetricName] = USAGE_BY_PROJECT_METRICS,
         start_date: Optional[datetime] = None,
         end_date: Optional[datetime] = None,
         search_query: Optional[str] = None,
         organization_id: Optional[str] = None,
         first: Optional[int] = None,
         skip: int = 0,
-        disable_tqdm: Optional[bool] = None,
-    ) -> Generator[dict, None, None]:
-        """Get a generator of the usage metrics per project.
+    ) -> Iterator[ProjectUsage]:
+        """Iterate over the usage metrics per project.
 
-        See `usage_by_project()` for the arguments and what each project holds.
+        The projects are fetched page after page, as the iteration goes: nothing is requested
+        before the first one is read. See `usage_by_project()` for the arguments and what each
+        project holds.
 
         Returns:
-            A generator yielding projects.
+            An iterator over the projects.
+
+        Raises:
+            ValueError: `metrics` is empty.
+
+        Examples:
+            >>> for project in kili.organizations.usage_by_project_as_generator():
+            ...     print(project.project_title)
         """
-        return self._client.organization_usage_by_project(
-            metrics=metrics,
-            start_date=start_date,
-            end_date=end_date,
-            search_query=search_query,
-            organization_id=organization_id,
-            first=first,
-            skip=skip,
-            disable_tqdm=disable_tqdm,
-            as_generator=True,
+        where = _usage_by_project_where(
+            metrics, start_date, end_date, search_query, organization_id
         )
+        return iterate_usage_by_project(self._api, where, first=first, skip=skip, disable_tqdm=True)
 
     @deprecated(
         "kili.organizations.metrics() is deprecated and will be removed: use"
         " kili.organizations.usage() instead, which counts as the Usage and license page of the"
-        " app does."
+        " app does.",
+        # the line that called the method, past the wrapper every method of a namespace has
+        stacklevel=2,
     )
     @typechecked
     def metrics(
@@ -318,65 +449,41 @@ class OrganizationsNamespace(DomainNamespace):
         organization_id: str,
         start_date: Optional[datetime] = None,
         end_date: Optional[datetime] = None,
-        fields: ListOrTuple[str] = (
-            "numberOfAnnotations",
-            "numberOfHours",
-            "numberOfLabeledAssets",
-        ),
-    ) -> dict:
-        """Get organization metrics and analytics.
-
-        This method provides access to organization-level analytics including
-        annotation counts, labeling hours, and labeled asset statistics.
+    ) -> OrganizationMetrics:
+        """Get what an organization labeled over a period.
 
         !!! warning "Deprecated"
             This method will be removed: use `kili.organizations.usage()` instead, which counts as
             the Usage and license page of the app does. Only organization admins can call it.
 
         Args:
-            organization_id: Identifier of the organization
-            start_date: Start date of the metrics computation. If None, uses current date.
-            end_date: End date of the metrics computation. If None, uses current date.
-            fields: Fields to request for the organization metrics. Available fields include:
-                - numberOfAnnotations: Total number of annotations
-                - numberOfHours: Total hours spent on labeling
-                - numberOfLabeledAssets: Total number of labeled assets
+            organization_id: Identifier of the organization.
+            start_date: Start of the period. Without it, the period has no start. A naive
+                datetime is read as UTC.
+            end_date: End of the period. Without it, the period has no end. A naive datetime is
+                read as UTC.
 
         Returns:
-            A dictionary containing the requested metrics of the organization.
+            The number of annotations, the hours of labeling and the number of labeled assets
+            of the organization over the period.
 
         Examples:
-            >>> # Get default metrics for organization
-            >>> metrics = kili.organizations.metrics(organization_id="org_id")
-
-            >>> # Get metrics for specific date range
             >>> from datetime import datetime
             >>> metrics = kili.organizations.metrics(
-            ...     organization_id="org_id",
-            ...     start_date=datetime(2024, 1, 1),
-            ...     end_date=datetime(2024, 12, 31)
+            ...     organization_id="my_organization",
+            ...     start_date=datetime(2026, 1, 1),
+            ...     end_date=datetime(2026, 12, 31),
             ... )
-
-            >>> # Get specific metrics
-            >>> metrics = kili.organizations.metrics(
-            ...     organization_id="org_id",
-            ...     fields=["numberOfAnnotations", "numberOfHours"]
-            ... )
-
-            >>> # Access specific metric values
-            >>> annotations_count = metrics["numberOfAnnotations"]
-            >>> hours_spent = metrics["numberOfHours"]
+            >>> metrics.number_of_labeled_assets
         """
-        # The legacy method warns in its own terms, already said above
-        with warnings.catch_warnings():
-            warnings.filterwarnings(
-                "ignore",
-                message=re.escape(ORGANIZATION_METRICS_DEPRECATION),
-                category=DeprecationWarning,
-            )
-            return self._client.organization_metrics(
-                organization_id=organization_id,
-                start_date=start_date,
-                end_date=end_date,
-                fields=fields,
-            )
+        where = OrganizationMetricsWhere(
+            organization_id=organization_id,
+            start_date=as_utc(start_date),
+            end_date=as_utc(end_date),
+        )
+        result = self._api.operations.organization_metrics(where).organization_metrics
+        return OrganizationMetrics(
+            number_of_annotations=result.number_of_annotations,
+            number_of_hours=result.number_of_hours,
+            number_of_labeled_assets=result.number_of_labeled_assets,
+        )
