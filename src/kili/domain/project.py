@@ -90,6 +90,7 @@ class WorkflowStepToCreate(TypedDict, total=False):
     group: Optional[str]
     sample_percentage: Optional[int]
     send_back_to_step: Optional[Union[str, WorkflowStepDesignation]]
+    send_back_to_previous_step: Optional[bool]
     consensus_coverage: Optional[int]
     number_of_expected_labels_for_consensus: Optional[int]
     id: Optional[str]
@@ -102,27 +103,28 @@ class WorkflowStepToUpdate(TypedDict, total=False):
     """A step to update with `kili.projects.workflow.update()`.
 
     It takes what `kili.projects.workflow.steps.update()` takes: `step` is the step, by id, by
-    name, or as `{"name": ..., "group_name": ...}`, and `name` is its new name. `step_coverage`
-    changes a review's percentage, `disable_consensus` turns consensus off, and `assignees`,
-    emails of project members, replace the step's.
+    name, or as `{"name": ..., "group_name": ...}`, and `name` is its new name. `disable_consensus`
+    turns consensus off, and `assignees`, emails of project members, replace the step's.
 
     Deprecated, still working: giving the step by `id`, or by `name` with `group_name`, for `step`;
-    and `send_back_step_id`, for `send_back_to_step`.
+    `send_back_step_id`, for `send_back_to_step`; and `step_coverage`, a review's percentage, for
+    the `SAMPLE` transition leading to the review, changed with `update_transitions`.
     """
 
     step: Union[str, WorkflowStepDesignation]
     name: Optional[str]
     assignees: Optional[list[str]]
-    step_coverage: Optional[int]
     consensus_coverage: Optional[int]
     number_of_expected_labels_for_consensus: Optional[int]
     disable_consensus: Optional[bool]
     use_honeypot: Optional[bool]
     send_back_to_step: Optional[Union[str, WorkflowStepDesignation]]
+    send_back_to_previous_step: Optional[bool]
     type: Optional[Literal["DEFAULT", "REVIEW"]]
     id: Optional[str]
     group_name: Optional[str]
     send_back_step_id: Optional[str]
+    step_coverage: Optional[int]
 
 
 class WorkflowStepGroupToCreate(TypedDict, total=False):
@@ -145,6 +147,53 @@ class WorkflowStepGroupToUpdate(TypedDict, total=False):
     group: Required[str]
     name: Optional[str]
     allowed_job_names: Optional[list[str]]
+
+
+class WorkflowTransitionCondition(TypedDict, total=False):
+    """What must hold for an asset to take a transition.
+
+    `type` is one of `ALWAYS`, `SAMPLE` (with its `percentage`), `CLASSIFICATION_INCLUDES` (with
+    its `job_name`, `categories`, and optionally a `quantifier`: `ANY`, `EVERY` or `MORE_THAN`
+    with a `value`) or `ANNOTATION_COUNT_GREATER_THAN` (with its `value`, and optionally a
+    `job_name`). Kili may add others.
+    """
+
+    type: Required[str]
+    percentage: Optional[int]
+    job_name: Optional[str]
+    categories: Optional[list[str]]
+    quantifier: Optional[str]
+    value: Optional[int]
+
+
+class WorkflowTransitionToCreate(TypedDict, total=False):
+    """A transition to create, from a step (`from_step`) or a group's end (`from_step_group`).
+
+    A step is given by its id, by its name, as `{"name": ..., "group_name": ...}`, or by the id
+    given to a step created in the same call; a group by its id or its name, or by the id given to
+    a group created in the same call. Without `to_step`, the asset leaves the workflow.
+    """
+
+    from_step: Union[str, WorkflowStepDesignation]
+    from_step_group: str
+    to_step: Optional[Union[str, WorkflowStepDesignation]]
+    priority: Required[int]
+    condition: Required[WorkflowTransitionCondition]
+
+
+class WorkflowTransitionToUpdate(TypedDict, total=False):
+    """A stored transition to change, given by its id: its priority and its condition.
+
+    A transition keeps its source and target: given, `from_step`, `from_step_group` and `to_step`
+    must name the ones it has. To change them, delete it and create another.
+    """
+
+    id: Required[str]
+    priority: Optional[int]
+    condition: Optional[WorkflowTransitionCondition]
+    from_step: Union[str, WorkflowStepDesignation]
+    from_step_group: str
+    to_step: Optional[Union[str, WorkflowStepDesignation]]
 
 
 ComplianceTag = Literal["PHI", "PII"]

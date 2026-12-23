@@ -15,6 +15,7 @@ from kili.adapters.kili_api_gateway.asset.operations import (
     GQL_COUNT_ASSETS,
     GQL_CREATE_UPLOAD_BUCKET_SIGNED_URLS,
     GQL_FILTER_EXISTING_ASSETS,
+    GQL_MOVE_ASSETS_TO_STEP,
     get_assets_query,
 )
 from kili.adapters.kili_api_gateway.base import BaseOperationMixin
@@ -27,6 +28,7 @@ from kili.adapters.kili_api_gateway.label.common import get_annotation_fragment
 from kili.adapters.kili_api_gateway.project.common import get_project
 from kili.core.graphql.operations.asset.mutations import GQL_SET_ASSET_CONSENSUS
 from kili.domain.asset import AssetFilters, AssetId
+from kili.domain.asset.asset import AssetActionOutcome
 from kili.domain.project import ProjectId
 from kili.domain.types import ListOrTuple
 from kili.exceptions import NotFound
@@ -300,3 +302,19 @@ class AssetOperationMixin(BaseOperationMixin):
 
         result = self.graphql_client.execute(GQL_SET_ASSET_CONSENSUS, payload)
         return result["data"]
+
+    def move_assets_to_step(
+        self, asset_ids: ListOrTuple[AssetId], step_id: str
+    ) -> AssetActionOutcome:
+        """Send a GraphQL request calling moveAssetsToStep resolver, for every asset at once."""
+        # One call, not batches: the server checks every asset before moving any, so a refusal
+        # leaves every asset where it was.
+        result = self.graphql_client.execute(
+            GQL_MOVE_ASSETS_TO_STEP, {"stepId": step_id, "where": {"idIn": list(asset_ids)}}
+        )
+        outcome = result["data"]
+        return {
+            "declined": outcome["declined"],
+            "failed": outcome["failed"],
+            "succeeded": outcome["succeeded"],
+        }

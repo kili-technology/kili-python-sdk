@@ -1,5 +1,7 @@
 """Use cases of the steps of a project workflow, for the domain client."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Optional, Union
 
 from kili.adapters.kili_api_gateway.project_workflow.common import find_step, find_step_group
@@ -16,6 +18,7 @@ from kili.use_cases.project_workflow.helpers import (
     assignee_ids_of,
     check_consensus_change,
     check_percentage,
+    conditional_routing_required,
     emails_by_id_of,
     fields_under,
     find_by_id,
@@ -65,6 +68,7 @@ class WorkflowStepUseCases(BaseUseCases):
         group: Optional[str] = None,
         send_back_to_step: Optional[Union[str, WorkflowStepDesignation]] = None,
         use_honeypot: Optional[bool] = None,
+        send_back_to_previous_step: Optional[bool] = None,
     ) -> dict[str, object]:
         """Create a review at the end of its group, through addReviewStep.
 
@@ -72,24 +76,27 @@ class WorkflowStepUseCases(BaseUseCases):
         created with its group.
         """
         check_percentage("sample_percentage", sample_percentage)
+        _check_send_back(send_back_to_step, send_back_to_previous_step)
         context = self._kili_api_gateway.get_project_workflow_context(project_id)
         group_id = _group_id_for_new_step(context, group)
         send_back_step_id = (
             find_step(context, send_back_to_step)["id"] if send_back_to_step is not None else None
         )
         members = self._kili_api_gateway.list_activated_project_users(project_id)
-        result = self._kili_api_gateway.create_review_step(
-            AddReviewStepInput(
-                project_id=project_id,
-                step_name=name,
-                assignees=assignee_ids_of(members, assignees, "REVIEW", name),
-                step_coverage=sample_percentage,
-                use_honeypot=use_honeypot,
-                send_back_to_step=send_back_step_id,
-                step_group_id=group_id,
-            ),
-            fields=STEP_MUTATION_FIELDS,
-        )
+        with _previous_step_required(send_back_to_previous_step):
+            result = self._kili_api_gateway.create_review_step(
+                AddReviewStepInput(
+                    project_id=project_id,
+                    step_name=name,
+                    assignees=assignee_ids_of(members, assignees, "REVIEW", name),
+                    step_coverage=sample_percentage,
+                    use_honeypot=use_honeypot,
+                    send_back_to_step=send_back_step_id,
+                    step_group_id=group_id,
+                    send_back_to_previous_step=send_back_to_previous_step,
+                ),
+                fields=STEP_MUTATION_FIELDS,
+            )
         return with_assignee_emails(_new_step(result, name, group_id), emails_by_id_of(members))
 
     def update_step(
@@ -102,6 +109,7 @@ class WorkflowStepUseCases(BaseUseCases):
         use_honeypot: Optional[bool] = None,
         send_back_to_step: Optional[Union[str, WorkflowStepDesignation]] = None,
         disable_consensus: bool = False,
+        send_back_to_previous_step: Optional[bool] = None,
     ) -> dict[str, object]:
         """Update the properties of a step, refusing those that do not fit its type."""
         context = self._kili_api_gateway.get_project_workflow_context(
@@ -113,10 +121,17 @@ class WorkflowStepUseCases(BaseUseCases):
             or consensus_coverage is not None
             or number_of_expected_labels_for_consensus is not None
         )
-        if target.get("type") == "DEFAULT" and send_back_to_step is not None:
-            raise ValueError(
-                f"send_back_to_step is set on a review: step '{target['name']}' is a labeling step"
-            )
+        if target.get("type") == "DEFAULT":
+            for parameter, value in (
+                ("send_back_to_step", send_back_to_step),
+                ("send_back_to_previous_step", send_back_to_previous_step),
+            ):
+                if value is not None:
+                    raise ValueError(
+                        f"{parameter} is set on a review: step '{target['name']}' is a labeling"
+                        " step"
+                    )
+        _check_send_back(send_back_to_step, send_back_to_previous_step)
         if target.get("type") == "REVIEW" and has_consensus:
             raise ValueError(
                 f"Consensus is set on a labeling step: step '{target['name']}' is a review"
@@ -129,6 +144,7 @@ class WorkflowStepUseCases(BaseUseCases):
             and not has_consensus
             and use_honeypot is None
             and send_back_to_step is None
+            and send_back_to_previous_step is None
         ):
             raise ValueError("Give at least one property of the step to change")
 
@@ -144,17 +160,19 @@ class WorkflowStepUseCases(BaseUseCases):
                 if send_back_to_step is not None
                 else None
             ),
+            "send_back_to_previous_step": send_back_to_previous_step,
         }
-        result = self._kili_api_gateway.update_project_workflow(
-            project_id,
-            ProjectWorkflowDataKiliAPIGatewayInput(
-                enforce_step_separation=None,
-                create_steps=None,
-                update_steps=[update],
-                delete_steps=None,
-            ),
-            fields=STEP_MUTATION_FIELDS,
-        )
+        with _previous_step_required(send_back_to_previous_step):
+            result = self._kili_api_gateway.update_project_workflow(
+                project_id,
+                ProjectWorkflowDataKiliAPIGatewayInput(
+                    enforce_step_separation=None,
+                    create_steps=None,
+                    update_steps=[update],
+                    delete_steps=None,
+                ),
+                fields=STEP_MUTATION_FIELDS,
+            )
         # The step keeps its assignees: their emails are those the context answered.
         return with_assignee_emails(
             find_by_id(result.get("steps"), target["id"], "step"),
@@ -216,6 +234,26 @@ class WorkflowStepUseCases(BaseUseCases):
     def _step_id(self, project_id: ProjectId, step: Union[str, WorkflowStepDesignation]) -> str:
         context = self._kili_api_gateway.get_project_workflow_context(project_id)
         return str(find_step(context, step)["id"])
+
+
+def _check_send_back(
+    send_back_to_step: Optional[Union[str, WorkflowStepDesignation]],
+    send_back_to_previous_step: Optional[bool],
+) -> None:
+    if send_back_to_previous_step and send_back_to_step is not None:
+        raise ValueError(
+            "A review sends back to the step given in send_back_to_step, or to the step the asset"
+            " came from with send_back_to_previous_step: not both"
+        )
+
+
+@contextmanager
+def _previous_step_required(send_back_to_previous_step: Optional[bool]) -> Iterator[None]:
+    if send_back_to_previous_step is None:
+        yield
+        return
+    with conditional_routing_required("send_back_to_previous_step"):
+        yield
 
 
 def _group_id_for_new_step(context: dict, group: Optional[str]) -> Optional[str]:
