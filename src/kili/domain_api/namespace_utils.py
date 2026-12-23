@@ -16,7 +16,7 @@ def get_available_methods(instance: "Any") -> list[str]:
     - Private/protected methods (starting with _)
     - Special methods (like __init__, __call__)
     - Properties and cached_properties
-    - Methods inherited from parent classes (not defined in instance.__class__.__dict__)
+    - What every namespace inherits from its base class
 
     Args:
         instance: Any namespace instance to inspect
@@ -47,8 +47,13 @@ def get_available_methods(instance: "Any") -> list[str]:
         except AttributeError:
             continue
 
-        # Only include callable methods defined in this class
-        if callable(member) and name in target_class.__dict__:
+        # the methods of the namespace and of the classes it is made of, not of the base
+        defined_by_the_namespace = any(
+            name in vars(klass)
+            for klass in target_class.__mro__
+            if klass.__name__ != "DomainNamespace" and klass is not object
+        )
+        if callable(member) and defined_by_the_namespace:
             methods.append(name)
 
     return sorted(methods)

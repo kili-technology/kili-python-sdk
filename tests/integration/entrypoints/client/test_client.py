@@ -158,8 +158,10 @@ def test_given_an_outdated_sdk_version_on_saas_when_initializing_kili_client_the
 ):
     # Given
     mocker.patch("kili.client.is_api_key_valid", return_value=True)
+    mocker.patch("kili.client_domain.is_api_key_valid", return_value=True)
     mocker.patch.object(GraphQLClient, "_initizalize_graphql_client")
     mocker.patch.object(ApiKeyUseCases, "check_expiry_of_key_is_close")
+    mocker.patch.object(KiliDomain, "_warn_if_api_key_expires_soon")
     mocker.patch("kili.adapters.pypi.__version__", "1.0.0")
     mocker.patch("kili.adapters.pypi.get_latest_sdk_version_from_pypi", return_value="2.0.0")
 
