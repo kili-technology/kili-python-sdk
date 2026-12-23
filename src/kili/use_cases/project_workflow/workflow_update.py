@@ -59,7 +59,6 @@ _UPDATE_STEP_KEYS = (
     "step",
     "name",
     "assignees",
-    "step_coverage",
     "consensus_coverage",
     "number_of_expected_labels_for_consensus",
     "disable_consensus",
@@ -82,6 +81,12 @@ _DEPRECATED_UPDATE_STEP_KEYS = {
     "group_name": "step",
     "send_back_step_id": "send_back_to_step",
 }
+
+STEP_COVERAGE_DEPRECATION = (
+    "In kili.projects.workflow.update(), giving step_coverage in a step of update_steps is"
+    " deprecated and will be removed: change the percentage of the SAMPLE transition leading to"
+    " the review instead, with update_transitions or kili.projects.workflow.transitions.update()."
+)
 
 # The prefix of the id a group or a step the call creates has until another change names it.
 _UNNAMED = "\x00new-"
@@ -340,7 +345,11 @@ class _WorkflowCall:
     def step_to_update(self, update: WorkflowStepToUpdate) -> StepToUpdate:
         """The update, its step and its send back target given by id."""
         where = "a step of update_steps"
-        _check_keys(update, _UPDATE_STEP_KEYS, _DEPRECATED_UPDATE_STEP_KEYS, where)
+        _check_keys(
+            update, _UPDATE_STEP_KEYS, (*_DEPRECATED_UPDATE_STEP_KEYS, "step_coverage"), where
+        )
+        if update.get("step_coverage") is not None:
+            warnings.warn(STEP_COVERAGE_DEPRECATION, DeprecationWarning, stacklevel=2)
         step = update.get("step")
         if step is not None:
             _refuse_both(update, "step", "id", where)

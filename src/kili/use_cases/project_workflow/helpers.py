@@ -107,8 +107,8 @@ def fields_under(prefix: str, fields: ListOrTuple[str], method: str) -> tuple[st
     if any(field.rsplit(".", 1)[-1] == "stepCoverage" for field in fields):
         raise ValueError(
             f"{method} does not answer stepCoverage: a review's percentage belongs to the Sampling"
-            " transition into it, not to the step. The method client's get_steps still reads it,"
-            " as steps.stepCoverage."
+            " transition into it, not to the step: read it on the transitions, with"
+            " kili.projects.workflow.get()."
         )
     return tuple(f"{prefix}.{field}" for field in fields)
 

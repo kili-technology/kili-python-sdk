@@ -103,18 +103,17 @@ class WorkflowStepToUpdate(TypedDict, total=False):
     """A step to update with `kili.projects.workflow.update()`.
 
     It takes what `kili.projects.workflow.steps.update()` takes: `step` is the step, by id, by
-    name, or as `{"name": ..., "group_name": ...}`, and `name` is its new name. `step_coverage`
-    changes a review's percentage, `disable_consensus` turns consensus off, and `assignees`,
-    emails of project members, replace the step's.
+    name, or as `{"name": ..., "group_name": ...}`, and `name` is its new name. `disable_consensus`
+    turns consensus off, and `assignees`, emails of project members, replace the step's.
 
     Deprecated, still working: giving the step by `id`, or by `name` with `group_name`, for `step`;
-    and `send_back_step_id`, for `send_back_to_step`.
+    `send_back_step_id`, for `send_back_to_step`; and `step_coverage`, a review's percentage, for
+    the `SAMPLE` transition leading to the review, changed with `update_transitions`.
     """
 
     step: Union[str, WorkflowStepDesignation]
     name: Optional[str]
     assignees: Optional[list[str]]
-    step_coverage: Optional[int]
     consensus_coverage: Optional[int]
     number_of_expected_labels_for_consensus: Optional[int]
     disable_consensus: Optional[bool]
@@ -125,6 +124,7 @@ class WorkflowStepToUpdate(TypedDict, total=False):
     id: Optional[str]
     group_name: Optional[str]
     send_back_step_id: Optional[str]
+    step_coverage: Optional[int]
 
 
 class WorkflowStepGroupToCreate(TypedDict, total=False):

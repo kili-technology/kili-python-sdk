@@ -324,8 +324,8 @@ class WorkflowStepsNamespace:
 
         A property that does not fit the step's type is refused. Two are changed elsewhere: the
         assignees, by `add_reviewers()`, `add_labelers()` and their `remove_` pairs, and a
-        review's percentage, by
-        `kili.projects.workflow.update(update_steps=[{"step": step, "step_coverage": 30}])`.
+        review's percentage, by `kili.projects.workflow.transitions.update()` on the `SAMPLE`
+        transition leading to it.
 
         Args:
             project_id: Id of the project.
@@ -767,8 +767,9 @@ class WorkflowNamespace:
                 name one the call creates.
             update_steps: Steps to update, each given by its `step` (id, name, or
                 `{"name": ..., "group_name": ...}`), with the properties to change: `name` is its
-                new name, `step_coverage` changes a review's percentage, and
-                `disable_consensus` turns a labeling step's consensus off, as in `steps.update()`.
+                new name, and `disable_consensus` turns a labeling step's consensus off, as in
+                `steps.update()`. Its `step_coverage`, a review's percentage, is deprecated: change
+                the `SAMPLE` transition leading to the review, with `update_transitions`.
             delete_steps: Steps to delete, each given by its id, by its name, or as
                 `{"name": ..., "group_name": ...}`.
             create_step_groups: Step groups to create after the last one, in the multi-group

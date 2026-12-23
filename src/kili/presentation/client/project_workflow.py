@@ -60,6 +60,18 @@ WORKFLOW_DEPRECATIONS: dict[str, LiteralString] = {
         "rename_step is deprecated and will be removed: use"
         " kili.projects.workflow.steps.update(name=...) of kili.client_domain.Kili instead."
     ),
+    "get_steps": (
+        "get_steps is deprecated and will be removed: use kili.projects.workflow.steps.list() of"
+        " kili.client_domain.Kili instead, and kili.projects.workflow.get() for a review's"
+        " percentage, read on the SAMPLE transition leading to it."
+    ),
+    "update_review_step_properties": (
+        "update_review_step_properties is deprecated and will be removed: use"
+        " kili.projects.workflow.steps.update() of kili.client_domain.Kili instead,"
+        " steps.add_reviewers() and steps.remove_reviewers() for its assignees, and"
+        " kili.projects.workflow.transitions.update() for its percentage, on the SAMPLE"
+        " transition leading to it."
+    ),
 }
 
 DELETE_LAST_STEP_DEPRECATION = (
@@ -124,6 +136,7 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
             delete_steps=delete_steps,
         )
 
+    @deprecated(WORKFLOW_DEPRECATIONS["get_steps"])
     @typechecked
     def get_steps(
         self,
@@ -138,6 +151,9 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
         ),
     ) -> list[dict[str, Any]]:
         """Get steps in a project workflow.
+
+        Deprecated: use `kili.projects.workflow.steps.list()` of `kili.client_domain.Kili`, and
+        `kili.projects.workflow.get()` for a review's percentage, read on its `SAMPLE` transition.
 
         Args:
             project_id: Id of the project.
@@ -427,6 +443,7 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
             disable_consensus=disable_consensus,
         )
 
+    @deprecated(WORKFLOW_DEPRECATIONS["update_review_step_properties"])
     @typechecked
     def update_review_step_properties(
         self,
@@ -440,6 +457,11 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
         step_id: str | None = None,
     ) -> dict[str, Any]:
         """Update properties of a review step.
+
+        Deprecated: use `kili.projects.workflow.steps.update()` of `kili.client_domain.Kili`,
+        `steps.add_reviewers()` and `steps.remove_reviewers()` for the assignees, and
+        `kili.projects.workflow.transitions.update()` for the percentage, on the `SAMPLE`
+        transition leading to the review.
 
         Args:
             project_id: Id of the project.
