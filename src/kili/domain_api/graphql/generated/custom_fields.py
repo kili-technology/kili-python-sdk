@@ -29,7 +29,6 @@ from .custom_typing_fields import (
 
 
 class AssetFields(GraphQLField):
-    id = GraphQLLeafField("id", AssetGraphQLField)
     consensus_mark = GraphQLLeafField("consensusMark", AssetGraphQLField)
     content = GraphQLLeafField("content", AssetGraphQLField)
     created_at = GraphQLLeafField("createdAt", AssetGraphQLField)
@@ -41,12 +40,17 @@ class AssetFields(GraphQLField):
     duration = GraphQLLeafField("duration", AssetGraphQLField)
     external_id = GraphQLLeafField("externalId", AssetGraphQLField)
     honeypot_mark = GraphQLLeafField("honeypotMark", AssetGraphQLField)
+    id = GraphQLLeafField("id", AssetGraphQLField)
     inference_mark = GraphQLLeafField("inferenceMark", AssetGraphQLField)
     is_honeypot = GraphQLLeafField("isHoneypot", AssetGraphQLField)
-    is_used_for_consensus = GraphQLLeafField("isUsedForConsensus", AssetGraphQLField)
     is_to_review = GraphQLLeafField("isToReview", AssetGraphQLField)
+    is_used_for_consensus = GraphQLLeafField("isUsedForConsensus", AssetGraphQLField)
     json_content = GraphQLLeafField("jsonContent", AssetGraphQLField)
     json_metadata = GraphQLLeafField("jsonMetadata", AssetGraphQLField)
+
+    @classmethod
+    def labels(cls) -> "LabelFields":
+        return LabelFields("labels")
 
     @classmethod
     def latest_label(cls) -> "LabelFields":
@@ -78,10 +82,6 @@ class AssetFields(GraphQLField):
 
     updated_at = GraphQLLeafField("updatedAt", AssetGraphQLField)
 
-    @classmethod
-    def labels(cls) -> "LabelFields":
-        return LabelFields("labels")
-
     def fields(
         self,
         *subfields: Union[
@@ -104,16 +104,16 @@ class AssetFields(GraphQLField):
 
 class AssetActionOutputFields(GraphQLField):
     @classmethod
-    def succeeded(cls) -> "AssetRefFields":
-        return AssetRefFields("succeeded")
-
-    @classmethod
     def declined(cls) -> "AssetRefFields":
         return AssetRefFields("declined")
 
     @classmethod
     def failed(cls) -> "AssetFailureFields":
         return AssetFailureFields("failed")
+
+    @classmethod
+    def succeeded(cls) -> "AssetRefFields":
+        return AssetRefFields("succeeded")
 
     def fields(
         self,
@@ -132,8 +132,8 @@ class AssetActionOutputFields(GraphQLField):
 
 class AssetFailureFields(GraphQLField):
     asset_id = GraphQLLeafField("assetId", AssetFailureGraphQLField)
-    external_id = GraphQLLeafField("externalId", AssetFailureGraphQLField)
     details = GraphQLLeafField("details", AssetFailureGraphQLField)
+    external_id = GraphQLLeafField("externalId", AssetFailureGraphQLField)
 
     def fields(self, *subfields: AssetFailureGraphQLField) -> "AssetFailureFields":
         """Subfields should come from the AssetFailureFields class"""
@@ -165,9 +165,9 @@ class AssetWorkflowStepFields(GraphQLField):
     order = GraphQLLeafField("order", AssetWorkflowStepGraphQLField)
     skip_reason = GraphQLLeafField("skipReason", AssetWorkflowStepGraphQLField)
     status = GraphQLLeafField("status", AssetWorkflowStepGraphQLField)
-    step_id = GraphQLLeafField("stepId", AssetWorkflowStepGraphQLField)
     step_group_id = GraphQLLeafField("stepGroupId", AssetWorkflowStepGraphQLField)
     step_group_name = GraphQLLeafField("stepGroupName", AssetWorkflowStepGraphQLField)
+    step_id = GraphQLLeafField("stepId", AssetWorkflowStepGraphQLField)
     type_ = GraphQLLeafField("type", AssetWorkflowStepGraphQLField)
     updated_at = GraphQLLeafField("updatedAt", AssetWorkflowStepGraphQLField)
 
@@ -184,14 +184,14 @@ class AssetWorkflowStepFields(GraphQLField):
 
 
 class CommentFields(GraphQLField):
-    id = GraphQLLeafField("id", CommentGraphQLField)
+    author_id_user = GraphQLLeafField("authorIdUser", CommentGraphQLField)
 
     @classmethod
     def author_user(cls) -> "UserFields":
         return UserFields("authorUser")
 
-    author_id_user = GraphQLLeafField("authorIdUser", CommentGraphQLField)
     created_at = GraphQLLeafField("createdAt", CommentGraphQLField)
+    id = GraphQLLeafField("id", CommentGraphQLField)
     issue_id = GraphQLLeafField("issueId", CommentGraphQLField)
     text = GraphQLLeafField("text", CommentGraphQLField)
     updated_at = GraphQLLeafField("updatedAt", CommentGraphQLField)
@@ -213,16 +213,6 @@ class DataConnectionFields(GraphQLField):
     def data_differences_summary(cls) -> "DataDifferencesSummaryFields":
         return DataDifferencesSummaryFields("dataDifferencesSummary")
 
-    id = GraphQLLeafField("id", DataConnectionGraphQLField)
-    is_checking = GraphQLLeafField("isChecking", DataConnectionGraphQLField)
-    is_applying_data_differences = GraphQLLeafField(
-        "isApplyingDataDifferences", DataConnectionGraphQLField
-    )
-    last_check = GraphQLLeafField("lastCheck", DataConnectionGraphQLField)
-    number_of_assets = GraphQLLeafField("numberOfAssets", DataConnectionGraphQLField)
-    project_id = GraphQLLeafField("projectId", DataConnectionGraphQLField)
-    selected_folders = GraphQLLeafField("selectedFolders", DataConnectionGraphQLField)
-
     @classmethod
     def data_integration(cls) -> "DataIntegrationFields":
         return DataIntegrationFields("dataIntegration")
@@ -230,9 +220,18 @@ class DataConnectionFields(GraphQLField):
     data_integration_id = GraphQLLeafField(
         "dataIntegrationId", DataConnectionGraphQLField
     )
-    include = GraphQLLeafField("include", DataConnectionGraphQLField)
     exclude = GraphQLLeafField("exclude", DataConnectionGraphQLField)
+    id = GraphQLLeafField("id", DataConnectionGraphQLField)
+    include = GraphQLLeafField("include", DataConnectionGraphQLField)
+    is_applying_data_differences = GraphQLLeafField(
+        "isApplyingDataDifferences", DataConnectionGraphQLField
+    )
+    is_checking = GraphQLLeafField("isChecking", DataConnectionGraphQLField)
+    last_check = GraphQLLeafField("lastCheck", DataConnectionGraphQLField)
+    number_of_assets = GraphQLLeafField("numberOfAssets", DataConnectionGraphQLField)
     prefix = GraphQLLeafField("prefix", DataConnectionGraphQLField)
+    project_id = GraphQLLeafField("projectId", DataConnectionGraphQLField)
+    selected_folders = GraphQLLeafField("selectedFolders", DataConnectionGraphQLField)
 
     def fields(
         self,
@@ -253,10 +252,10 @@ class DataConnectionFields(GraphQLField):
 
 class DataDifferencesSummaryFields(GraphQLField):
     added = GraphQLLeafField("added", DataDifferencesSummaryGraphQLField)
+    error = GraphQLLeafField("error", DataDifferencesSummaryGraphQLField)
     removed = GraphQLLeafField("removed", DataDifferencesSummaryGraphQLField)
     total = GraphQLLeafField("total", DataDifferencesSummaryGraphQLField)
     warnings = GraphQLLeafField("warnings", DataDifferencesSummaryGraphQLField)
-    error = GraphQLLeafField("error", DataDifferencesSummaryGraphQLField)
 
     def fields(
         self, *subfields: DataDifferencesSummaryGraphQLField
@@ -271,7 +270,6 @@ class DataDifferencesSummaryFields(GraphQLField):
 
 
 class DataIntegrationFields(GraphQLField):
-    id = GraphQLLeafField("id", DataIntegrationGraphQLField)
     allowed_paths = GraphQLLeafField("allowedPaths", DataIntegrationGraphQLField)
     allowed_projects = GraphQLLeafField("allowedProjects", DataIntegrationGraphQLField)
     aws_access_point_arn = GraphQLLeafField(
@@ -290,6 +288,7 @@ class DataIntegrationFields(GraphQLField):
     azure_tenant_id = GraphQLLeafField("azureTenantId", DataIntegrationGraphQLField)
     created_at = GraphQLLeafField("createdAt", DataIntegrationGraphQLField)
     gcp_bucket_name = GraphQLLeafField("gcpBucketName", DataIntegrationGraphQLField)
+    id = GraphQLLeafField("id", DataIntegrationGraphQLField)
     include_root_files = GraphQLLeafField(
         "includeRootFiles", DataIntegrationGraphQLField
     )
@@ -300,11 +299,11 @@ class DataIntegrationFields(GraphQLField):
     name = GraphQLLeafField("name", DataIntegrationGraphQLField)
     organization_id = GraphQLLeafField("organizationId", DataIntegrationGraphQLField)
     platform = GraphQLLeafField("platform", DataIntegrationGraphQLField)
-    status = GraphQLLeafField("status", DataIntegrationGraphQLField)
-    updated_at = GraphQLLeafField("updatedAt", DataIntegrationGraphQLField)
     s3_bucket_name = GraphQLLeafField("s3BucketName", DataIntegrationGraphQLField)
     s3_endpoint = GraphQLLeafField("s3Endpoint", DataIntegrationGraphQLField)
     s3_region = GraphQLLeafField("s3Region", DataIntegrationGraphQLField)
+    status = GraphQLLeafField("status", DataIntegrationGraphQLField)
+    updated_at = GraphQLLeafField("updatedAt", DataIntegrationGraphQLField)
 
     def fields(
         self, *subfields: DataIntegrationGraphQLField
@@ -319,31 +318,29 @@ class DataIntegrationFields(GraphQLField):
 
 
 class IssueFields(GraphQLField):
-    id = GraphQLLeafField("id", IssueGraphQLField)
-
     @classmethod
     def asset(cls) -> "AssetFields":
         return AssetFields("asset")
 
     asset_id = GraphQLLeafField("assetId", IssueGraphQLField)
+    assignee_id_user = GraphQLLeafField("assigneeIdUser", IssueGraphQLField)
 
     @classmethod
     def assignee_user(cls) -> "UserFields":
         return UserFields("assigneeUser")
 
-    assignee_id_user = GraphQLLeafField("assigneeIdUser", IssueGraphQLField)
+    author_id_user = GraphQLLeafField("authorIdUser", IssueGraphQLField)
 
     @classmethod
     def author_user(cls) -> "UserFields":
         return UserFields("authorUser")
-
-    author_id_user = GraphQLLeafField("authorIdUser", IssueGraphQLField)
 
     @classmethod
     def comments(cls) -> "CommentFields":
         return CommentFields("comments")
 
     created_at = GraphQLLeafField("createdAt", IssueGraphQLField)
+    id = GraphQLLeafField("id", IssueGraphQLField)
     label_id = GraphQLLeafField("labelId", IssueGraphQLField)
     object_mid = GraphQLLeafField("objectMid", IssueGraphQLField)
     project_id = GraphQLLeafField("projectId", IssueGraphQLField)
@@ -377,7 +374,6 @@ class IssueFields(GraphQLField):
 
 
 class LabelFields(GraphQLField):
-    id = GraphQLLeafField("id", LabelGraphQLField)
     asset_id = GraphQLLeafField("assetId", LabelGraphQLField)
 
     @classmethod
@@ -387,23 +383,24 @@ class LabelFields(GraphQLField):
     author_id = GraphQLLeafField("authorId", LabelGraphQLField)
     created_at = GraphQLLeafField("createdAt", LabelGraphQLField)
     honeypot_mark = GraphQLLeafField("honeypotMark", LabelGraphQLField)
+    id = GraphQLLeafField("id", LabelGraphQLField)
     inference_mark = GraphQLLeafField("inferenceMark", LabelGraphQLField)
     is_honeypot = GraphQLLeafField("isHoneypot", LabelGraphQLField)
-    is_latest_label_for_user = GraphQLLeafField(
-        "isLatestLabelForUser", LabelGraphQLField
-    )
     is_latest_default_label_for_user = GraphQLLeafField(
         "isLatestDefaultLabelForUser", LabelGraphQLField
     )
-    is_latest_review_label_for_user = GraphQLLeafField(
-        "isLatestReviewLabelForUser", LabelGraphQLField
+    is_latest_label_for_user = GraphQLLeafField(
+        "isLatestLabelForUser", LabelGraphQLField
     )
     is_latest_prediction_label_for_user = GraphQLLeafField(
         "isLatestPredictionLabelForUser", LabelGraphQLField
     )
+    is_latest_review_label_for_user = GraphQLLeafField(
+        "isLatestReviewLabelForUser", LabelGraphQLField
+    )
     is_sent_back_to_queue = GraphQLLeafField("isSentBackToQueue", LabelGraphQLField)
-    json_response_url = GraphQLLeafField("jsonResponseUrl", LabelGraphQLField)
     json_response = GraphQLLeafField("jsonResponse", LabelGraphQLField)
+    json_response_url = GraphQLLeafField("jsonResponseUrl", LabelGraphQLField)
     label_type = GraphQLLeafField("labelType", LabelGraphQLField)
     model_name = GraphQLLeafField("modelName", LabelGraphQLField)
     number_of_annotations = GraphQLLeafField("numberOfAnnotations", LabelGraphQLField)
@@ -462,15 +459,15 @@ class LicenseFields(GraphQLField):
 
 
 class OrganizationFields(GraphQLField):
-    id = GraphQLLeafField("id", OrganizationGraphQLField)
     active_users_count = GraphQLLeafField("activeUsersCount", OrganizationGraphQLField)
+    created_at = GraphQLLeafField("createdAt", OrganizationGraphQLField)
+    id = GraphQLLeafField("id", OrganizationGraphQLField)
 
     @classmethod
     def license(cls) -> "LicenseFields":
         return LicenseFields("license")
 
     name = GraphQLLeafField("name", OrganizationGraphQLField)
-    created_at = GraphQLLeafField("createdAt", OrganizationGraphQLField)
 
     @classmethod
     def users(cls) -> "UserFields":
@@ -489,10 +486,10 @@ class OrganizationFields(GraphQLField):
 
 
 class PageResolutionFields(GraphQLField):
-    page_number = GraphQLLeafField("pageNumber", PageResolutionGraphQLField)
     height = GraphQLLeafField("height", PageResolutionGraphQLField)
-    width = GraphQLLeafField("width", PageResolutionGraphQLField)
+    page_number = GraphQLLeafField("pageNumber", PageResolutionGraphQLField)
     rotation = GraphQLLeafField("rotation", PageResolutionGraphQLField)
+    width = GraphQLLeafField("width", PageResolutionGraphQLField)
 
     def fields(self, *subfields: PageResolutionGraphQLField) -> "PageResolutionFields":
         """Subfields should come from the PageResolutionFields class"""
@@ -505,10 +502,10 @@ class PageResolutionFields(GraphQLField):
 
 
 class PluginFields(GraphQLField):
-    id = GraphQLLeafField("id", PluginGraphQLField)
     created_at = GraphQLLeafField("createdAt", PluginGraphQLField)
-    handler_types = GraphQLLeafField("handlerTypes", PluginGraphQLField)
     event_matcher = GraphQLLeafField("eventMatcher", PluginGraphQLField)
+    handler_types = GraphQLLeafField("handlerTypes", PluginGraphQLField)
+    id = GraphQLLeafField("id", PluginGraphQLField)
     name = GraphQLLeafField("name", PluginGraphQLField)
     organization_id = GraphQLLeafField("organizationId", PluginGraphQLField)
     project_ids = GraphQLLeafField("projectIds", PluginGraphQLField)
@@ -525,24 +522,7 @@ class PluginFields(GraphQLField):
 
 
 class ProjectFields(GraphQLField):
-    enforce_step_separation = GraphQLLeafField(
-        "enforceStepSeparation", ProjectGraphQLField
-    )
-
-    @classmethod
-    def steps(cls) -> "ProjectWorkflowStepFields":
-        return ProjectWorkflowStepFields("steps")
-
-    @classmethod
-    def step_groups(cls) -> "StepGroupFields":
-        return StepGroupFields("stepGroups")
-
-    @classmethod
-    def roles(cls) -> "ProjectUserFields":
-        return ProjectUserFields("roles")
-
-    starred = GraphQLLeafField("starred", ProjectGraphQLField)
-    id = GraphQLLeafField("id", ProjectGraphQLField)
+    archived_at = GraphQLLeafField("archivedAt", ProjectGraphQLField)
 
     @classmethod
     def author(cls) -> "UserFields":
@@ -559,8 +539,12 @@ class ProjectFields(GraphQLField):
     )
     created_at = GraphQLLeafField("createdAt", ProjectGraphQLField)
     description = GraphQLLeafField("description", ProjectGraphQLField)
+    enforce_step_separation = GraphQLLeafField(
+        "enforceStepSeparation", ProjectGraphQLField
+    )
     geospatial_settings = GraphQLLeafField("geospatialSettings", ProjectGraphQLField)
     honeypot_mark = GraphQLLeafField("honeypotMark", ProjectGraphQLField)
+    id = GraphQLLeafField("id", ProjectGraphQLField)
     input_type = GraphQLLeafField("inputType", ProjectGraphQLField)
     instructions = GraphQLLeafField("instructions", ProjectGraphQLField)
     is_anonymized = GraphQLLeafField("isAnonymized", ProjectGraphQLField)
@@ -568,9 +552,6 @@ class ProjectFields(GraphQLField):
     metadata_properties = GraphQLLeafField("metadataProperties", ProjectGraphQLField)
     min_consensus_size = GraphQLLeafField("minConsensusSize", ProjectGraphQLField)
     number_of_assets = GraphQLLeafField("numberOfAssets", ProjectGraphQLField)
-    number_of_skipped_assets = GraphQLLeafField(
-        "numberOfSkippedAssets", ProjectGraphQLField
-    )
     number_of_open_issues = GraphQLLeafField("numberOfOpenIssues", ProjectGraphQLField)
     number_of_open_questions = GraphQLLeafField(
         "numberOfOpenQuestions", ProjectGraphQLField
@@ -578,20 +559,37 @@ class ProjectFields(GraphQLField):
     number_of_remaining_assets = GraphQLLeafField(
         "numberOfRemainingAssets", ProjectGraphQLField
     )
+    number_of_reviewed_assets = GraphQLLeafField(
+        "numberOfReviewedAssets", ProjectGraphQLField
+    )
+    number_of_skipped_assets = GraphQLLeafField(
+        "numberOfSkippedAssets", ProjectGraphQLField
+    )
     number_of_solved_issues = GraphQLLeafField(
         "numberOfSolvedIssues", ProjectGraphQLField
     )
     number_of_solved_questions = GraphQLLeafField(
         "numberOfSolvedQuestions", ProjectGraphQLField
     )
-    number_of_reviewed_assets = GraphQLLeafField(
-        "numberOfReviewedAssets", ProjectGraphQLField
-    )
     review_coverage = GraphQLLeafField("reviewCoverage", ProjectGraphQLField)
+
+    @classmethod
+    def roles(cls) -> "ProjectUserFields":
+        return ProjectUserFields("roles")
+
     should_auto_assign = GraphQLLeafField("shouldAutoAssign", ProjectGraphQLField)
+    starred = GraphQLLeafField("starred", ProjectGraphQLField)
+
+    @classmethod
+    def step_groups(cls) -> "StepGroupFields":
+        return StepGroupFields("stepGroups")
+
+    @classmethod
+    def steps(cls) -> "ProjectWorkflowStepFields":
+        return ProjectWorkflowStepFields("steps")
+
     title = GraphQLLeafField("title", ProjectGraphQLField)
     updated_at = GraphQLLeafField("updatedAt", ProjectGraphQLField)
-    archived_at = GraphQLLeafField("archivedAt", ProjectGraphQLField)
     use_honey_pot = GraphQLLeafField("useHoneyPot", ProjectGraphQLField)
     workflow_version = GraphQLLeafField("workflowVersion", ProjectGraphQLField)
 
@@ -615,11 +613,11 @@ class ProjectFields(GraphQLField):
 
 
 class ProjectUserFields(GraphQLField):
-    id = GraphQLLeafField("id", ProjectUserGraphQLField)
     activated = GraphQLLeafField("activated", ProjectUserGraphQLField)
-    status = GraphQLLeafField("status", ProjectUserGraphQLField)
+    id = GraphQLLeafField("id", ProjectUserGraphQLField)
     role = GraphQLLeafField("role", ProjectUserGraphQLField)
     starred = GraphQLLeafField("starred", ProjectUserGraphQLField)
+    status = GraphQLLeafField("status", ProjectUserGraphQLField)
 
     @classmethod
     def user(cls) -> "UserFields":
@@ -662,27 +660,26 @@ class ProjectWorkflowSettingsFields(GraphQLField):
 
 
 class ProjectWorkflowStepFields(GraphQLField):
-    id = GraphQLLeafField("id", ProjectWorkflowStepGraphQLField)
-    step_group_id = GraphQLLeafField("stepGroupId", ProjectWorkflowStepGraphQLField)
-    type_ = GraphQLLeafField("type", ProjectWorkflowStepGraphQLField)
-    name = GraphQLLeafField("name", ProjectWorkflowStepGraphQLField)
-    send_back_step_id = GraphQLLeafField(
-        "sendBackStepId", ProjectWorkflowStepGraphQLField
-    )
-    step_coverage = GraphQLLeafField("stepCoverage", ProjectWorkflowStepGraphQLField)
-    number_of_expected_labels_for_consensus = GraphQLLeafField(
-        "numberOfExpectedLabelsForConsensus", ProjectWorkflowStepGraphQLField
-    )
-    consensus_coverage = GraphQLLeafField(
-        "consensusCoverage", ProjectWorkflowStepGraphQLField
-    )
-    order = GraphQLLeafField("order", ProjectWorkflowStepGraphQLField)
-
     @classmethod
     def assignees(cls) -> "UserFields":
         return UserFields("assignees")
 
+    consensus_coverage = GraphQLLeafField(
+        "consensusCoverage", ProjectWorkflowStepGraphQLField
+    )
     created_at = GraphQLLeafField("createdAt", ProjectWorkflowStepGraphQLField)
+    id = GraphQLLeafField("id", ProjectWorkflowStepGraphQLField)
+    name = GraphQLLeafField("name", ProjectWorkflowStepGraphQLField)
+    number_of_expected_labels_for_consensus = GraphQLLeafField(
+        "numberOfExpectedLabelsForConsensus", ProjectWorkflowStepGraphQLField
+    )
+    order = GraphQLLeafField("order", ProjectWorkflowStepGraphQLField)
+    send_back_step_id = GraphQLLeafField(
+        "sendBackStepId", ProjectWorkflowStepGraphQLField
+    )
+    step_coverage = GraphQLLeafField("stepCoverage", ProjectWorkflowStepGraphQLField)
+    step_group_id = GraphQLLeafField("stepGroupId", ProjectWorkflowStepGraphQLField)
+    type_ = GraphQLLeafField("type", ProjectWorkflowStepGraphQLField)
     updated_at = GraphQLLeafField("updatedAt", ProjectWorkflowStepGraphQLField)
     use_honeypot = GraphQLLeafField("useHoneypot", ProjectWorkflowStepGraphQLField)
 
@@ -713,10 +710,10 @@ class ResolutionFields(GraphQLField):
 
 
 class StepGroupFields(GraphQLField):
+    allowed_job_names = GraphQLLeafField("allowedJobNames", StepGroupGraphQLField)
     id = GraphQLLeafField("id", StepGroupGraphQLField)
     name = GraphQLLeafField("name", StepGroupGraphQLField)
     order = GraphQLLeafField("order", StepGroupGraphQLField)
-    allowed_job_names = GraphQLLeafField("allowedJobNames", StepGroupGraphQLField)
 
     @classmethod
     def steps(cls) -> "ProjectWorkflowStepFields":
@@ -735,11 +732,11 @@ class StepGroupFields(GraphQLField):
 
 
 class TagFields(GraphQLField):
-    id = GraphQLLeafField("id", TagGraphQLField)
-    organization_id = GraphQLLeafField("organizationId", TagGraphQLField)
-    color = GraphQLLeafField("color", TagGraphQLField)
-    label = GraphQLLeafField("label", TagGraphQLField)
     checked_for_projects = GraphQLLeafField("checkedForProjects", TagGraphQLField)
+    color = GraphQLLeafField("color", TagGraphQLField)
+    id = GraphQLLeafField("id", TagGraphQLField)
+    label = GraphQLLeafField("label", TagGraphQLField)
+    organization_id = GraphQLLeafField("organizationId", TagGraphQLField)
 
     def fields(self, *subfields: TagGraphQLField) -> "TagFields":
         """Subfields should come from the TagFields class"""
@@ -752,14 +749,14 @@ class TagFields(GraphQLField):
 
 
 class UserFields(GraphQLField):
-    id = GraphQLLeafField("id", UserGraphQLField)
     activated = GraphQLLeafField("activated", UserGraphQLField)
     created_at = GraphQLLeafField("createdAt", UserGraphQLField)
     email = GraphQLLeafField("email", UserGraphQLField)
     firstname = GraphQLLeafField("firstname", UserGraphQLField)
+    id = GraphQLLeafField("id", UserGraphQLField)
     is_service_account = GraphQLLeafField("isServiceAccount", UserGraphQLField)
-    lastname = GraphQLLeafField("lastname", UserGraphQLField)
     last_sign_in = GraphQLLeafField("lastSignIn", UserGraphQLField)
+    lastname = GraphQLLeafField("lastname", UserGraphQLField)
     organization_id = GraphQLLeafField("organizationId", UserGraphQLField)
     organization_role = GraphQLLeafField("organizationRole", UserGraphQLField)
     status = GraphQLLeafField("status", UserGraphQLField)

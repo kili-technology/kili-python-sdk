@@ -2,12 +2,13 @@
 
 import importlib
 import sys
+from copy import copy
 from pathlib import Path
 
 import pytest
 import toml
 from codegen.__main__ import generate
-from graphql import build_schema
+from graphql import DocumentNode, build_schema, parse, print_ast
 
 REPOSITORY = Path(__file__).parents[3]
 
@@ -225,8 +226,24 @@ Book = ["jsonNotes"]
 """
 
 
+def listed_backwards(schema: str) -> str:
+    """The same API, its types, their fields and the values of its enums in the reverse order."""
+    definitions = []
+    for definition in reversed(parse(schema).definitions):
+        reordered = copy(definition)
+        for members in ("fields", "values"):
+            if hasattr(reordered, members):
+                setattr(reordered, members, tuple(reversed(getattr(reordered, members))))
+        definitions.append(reordered)
+    return print_ast(DocumentNode(definitions=tuple(definitions)))
+
+
 def write_catalog(
-    directory: Path, types: str = TYPES, operations: str = OPERATIONS, config: str = CONFIG
+    directory: Path,
+    types: str = TYPES,
+    operations: str = OPERATIONS,
+    config: str = CONFIG,
+    schema: str = SCHEMA,
 ) -> dict:
     """Write a catalog and the schema it is checked against; return the generation's config."""
     catalog = directory / "catalog"
@@ -234,7 +251,7 @@ def write_catalog(
     (catalog / "types.graphql").write_text(types, encoding="utf-8")
     (catalog / "operations.graphql").write_text(operations, encoding="utf-8")
     (directory / "catalog.toml").write_text(config, encoding="utf-8")
-    (directory / "schema.graphql").write_text(SCHEMA, encoding="utf-8")
+    (directory / "schema.graphql").write_text(schema, encoding="utf-8")
     # the options of the real generation, on the toy's files
     options = toml.load(REPOSITORY / "pyproject.toml")["tool"]["ariadne-codegen"]
     del options["remote_schema_url"]

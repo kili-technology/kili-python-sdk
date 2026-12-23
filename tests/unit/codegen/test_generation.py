@@ -8,7 +8,7 @@ import pytest
 from codegen.__main__ import compare, generate
 
 from kili.domain_api.graphql.partial import FieldNotSelectedError, OpenEnum, PartialModel
-from tests.unit.codegen.conftest import write_catalog
+from tests.unit.codegen.conftest import SCHEMA, listed_backwards, write_catalog
 
 BOOK = {
     "id": "b1",
@@ -206,6 +206,17 @@ def test_the_check_tells_a_stale_package_from_a_current_one(tmp_path):
         "new.py: missing",
         "enums.py: differs",
     ]
+
+
+def test_the_package_does_not_follow_the_order_a_backend_lists_its_schema_in(tmp_path):
+    config = write_catalog(tmp_path / "one")
+    one = tmp_path / "one" / "toy_generated"
+    generate(config, one)
+    config = write_catalog(tmp_path / "other", schema=listed_backwards(SCHEMA))
+    other = tmp_path / "other" / "toy_generated"
+    generate(config, other)
+
+    assert compare(one, other) == []
 
 
 def test_a_generated_package_that_does_not_import_is_refused(tmp_path):

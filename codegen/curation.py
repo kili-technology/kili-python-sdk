@@ -8,21 +8,28 @@ The catalog is a set of GraphQL documents:
 The curated schema keeps the fields those documents select, the arguments they pass, and the
 fields of input types listed in the catalog configuration. Code generated from it cannot name
 anything else.
+
+Its types, their fields and the values of its enums are ordered by name: two backends that list one
+API in two orders give the same code.
 """
 
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from typing import TypeVar
 
 from graphql import (
     DirectiveDefinitionNode,
     DocumentNode,
     EnumTypeDefinitionNode,
+    EnumValueDefinitionNode,
+    FieldDefinitionNode,
     FieldNode,
     FragmentDefinitionNode,
     FragmentSpreadNode,
     GraphQLSchema,
     InputObjectTypeDefinitionNode,
+    InputValueDefinitionNode,
     InterfaceTypeDefinitionNode,
     ListTypeNode,
     NamedTypeNode,
@@ -317,7 +324,7 @@ def curate_schema(  # pylint: disable=too-many-branches
                 and implemented.name.value in interfaces
             ),
             directives=(),
-            fields=tuple(fields),
+            fields=_by_name(fields),
         )
 
     pending = sorted(reachable)
@@ -326,7 +333,14 @@ def curate_schema(  # pylint: disable=too-many-branches
         definition = definitions.get(type_name)
         if isinstance(definition, UnionTypeDefinitionNode):
             problems.append(f"{type_name} is a union, which the catalog does not support")
-        elif isinstance(definition, (EnumTypeDefinitionNode, ScalarTypeDefinitionNode)):
+        elif isinstance(definition, EnumTypeDefinitionNode):
+            kept[type_name] = EnumTypeDefinitionNode(
+                description=definition.description,
+                name=definition.name,
+                directives=definition.directives,
+                values=_by_name(definition.values),
+            )
+        elif isinstance(definition, ScalarTypeDefinitionNode):
             kept[type_name] = definition
         elif isinstance(definition, InputObjectTypeDefinitionNode):
             curated, nested = _curate_input(definition, input_fields, problems)
@@ -350,8 +364,16 @@ def curate_schema(  # pylint: disable=too-many-branches
         if isinstance(definition, DirectiveDefinitionNode)
         and definition.name.value in KEPT_DIRECTIVES
     ]
-    ordered = [kept[name] for name in definitions if name in kept]
+    ordered = [kept[name] for name in sorted(kept)]
     return build_ast_schema(DocumentNode(definitions=(*directives, *ordered)))
+
+
+_Named = TypeVar("_Named", FieldDefinitionNode, InputValueDefinitionNode, EnumValueDefinitionNode)
+
+
+def _by_name(definitions: Iterable[_Named]) -> tuple[_Named, ...]:
+    """Order definitions by name, whatever the order the backend lists them in."""
+    return tuple(sorted(definitions, key=lambda definition: definition.name.value))
 
 
 def _curate_input(
@@ -381,7 +403,7 @@ def _curate_input(
     )
     if required:
         problems.append(f"input type {type_name}: {', '.join(required)} is required, list it")
-    fields = tuple(f for f in definition.fields if f.name.value in listed)
+    fields = _by_name(f for f in definition.fields if f.name.value in listed)
     curated = InputObjectTypeDefinitionNode(
         description=definition.description,
         name=definition.name,

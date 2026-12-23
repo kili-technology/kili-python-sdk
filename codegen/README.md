@@ -62,6 +62,9 @@ generation keeps a number on the single letter it follows (`s3_bucket_name`, `co
 It also takes out of the selectors what the catalog does not make selectable
 (`codegen/selectable.py`).
 
+Types, their fields and the values of enums are generated in the order of their names, not in the
+order the API lists them: two Kili that serve one API give the same package.
+
 A generation writes beside the committed package, imports every module it wrote in an interpreter
 of its own, and only then replaces the package: a generation that fails leaves it as it was.
 
