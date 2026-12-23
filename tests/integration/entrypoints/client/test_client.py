@@ -24,7 +24,7 @@ from kili.use_cases.api_key import ApiKeyUseCases
 def test_no_api_key(mocker: pytest_mock.MockerFixture):
     """Test fail because no api key is found."""
     mocker.patch("kili.adapters.http_client.requests")
-    mocker.patch("kili.client.getpass.getpass", return_value="")
+    mocker.patch("kili.core.client_config.getpass.getpass", return_value="")
     with pytest.raises(AuthenticationFailed):
         _ = Kili()
 
@@ -88,9 +88,9 @@ def test_write_to_disk_without_permissions_not_crash(
 def test_given_env_without_api_key_when_initializing_kili_client_then_it_asks_for_api_key_getpass(
     mocker: pytest_mock.MockerFixture,
 ):
-    mocker.patch("kili.client.sys.stdin.isatty", return_value=True)
+    mocker.patch("kili.core.client_config.sys.stdin.isatty", return_value=True)
     mocker_getpass = mocker.patch(
-        "kili.client.getpass.getpass", return_value="fake_key_entered_by_user"
+        "kili.core.client_config.getpass.getpass", return_value="fake_key_entered_by_user"
     )
 
     # When
@@ -104,7 +104,7 @@ def test_given_env_without_api_key_when_initializing_kili_client_then_it_asks_fo
 def test_given_non_tti_env_without_api_key_when_initializing_kili_client_then_it_crash(
     mocker: pytest_mock.MockerFixture,
 ):
-    mocker.patch("kili.client.sys.stdin.isatty", return_value=False)
+    mocker.patch("kili.core.client_config.sys.stdin.isatty", return_value=False)
     with pytest.raises(AuthenticationFailed):
         _ = Kili()
 
