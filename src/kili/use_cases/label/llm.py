@@ -1,5 +1,6 @@
 """Labels of LLM static projects, which Kili stores as annotations on the chat items."""
 
+from typing import Optional
 from uuid import uuid4
 
 LLM_LABEL_LEVELS = {"completion", "round", "conversation"}
@@ -19,7 +20,9 @@ def to_llm_annotations(label: dict, chat_items: list[dict], jobs: dict) -> list[
     """The annotations to create for a label in the shape `kili.llm.export` returns.
 
     `completion[job][chat item externalId]` answers on that chat item, `round[job][index]` on the
-    round's user chat item, and `conversation[job]` on the conversation as a whole.
+    round's user chat item, and `conversation[job]` on the conversation as a whole. The answers to
+    the sub-jobs an answer opens are nested in it, under `children` by job, or under
+    `childrenByCategory` by picked category then job, which wins for a job that is in both.
     """
     chat_items_by_key = {item["id"]: item for item in chat_items}
     chat_items_by_key.update(
@@ -54,7 +57,6 @@ def to_llm_annotations(label: dict, chat_items: list[dict], jobs: dict) -> list[
         if key == "text":
             return {"value": value["text"]}
         # The labeling interface shows only its job's categories, and one on a single-choice job
-        # or a round or conversation one, which it renders as radios
         content = job.get("content", {})
         known = content.get("categories", {})
         for category in value["categories"]:
@@ -63,10 +65,73 @@ def to_llm_annotations(label: dict, chat_items: list[dict], jobs: dict) -> list[
                     f"Job '{job_name}' has no category {category!r}: its categories are"
                     f" {sorted(known)}."
                 )
-        single_choice = content.get("input") in SINGLE_CHOICE_INPUTS or job["level"] != "completion"
-        if single_choice and len(value["categories"]) > 1:
+        if content.get("input") in SINGLE_CHOICE_INPUTS and len(value["categories"]) > 1:
             raise ValueError(f"Job '{job_name}' takes one category, got {value['categories']!r}.")
         return {"categories": value["categories"]}
+
+    def sub_answers_of(job_name: str, value: dict) -> list[tuple[str, str, dict]]:
+        """The answers nested in one: the category that opens each, its sub-job and its value."""
+        children = value.get("children") or {}
+        by_category = value.get("childrenByCategory") or {}
+        if not (
+            isinstance(children, dict)
+            and isinstance(by_category, dict)
+            and all(isinstance(answers, dict) for answers in by_category.values())
+        ):
+            raise ValueError(
+                f"Job '{job_name}': expected 'children' to be {{sub-job: answer}} and"
+                " 'childrenByCategory' to be {category: {sub-job: answer}}."
+            )
+        nested: list[tuple[Optional[str], str, dict]] = [
+            (category, sub_job, answer)
+            for category, answers in by_category.items()
+            for sub_job, answer in answers.items()
+        ]
+        placed_jobs = {sub_job for _, sub_job, _ in nested}
+        nested += [
+            (None, sub_job, answer)
+            for sub_job, answer in children.items()
+            if sub_job not in placed_jobs
+        ]
+        categories = jobs[job_name].get("content", {}).get("categories", {})
+        opened = []
+        for category, sub_job, answer in nested:
+            if sub_job not in jobs:
+                raise ValueError(f"The project has no job '{sub_job}'.")
+            opening = [
+                pick
+                for pick in value.get("categories", [])
+                if category in (None, pick) and sub_job in (categories[pick].get("children") or [])
+            ]
+            if not opening:
+                raise ValueError(f"The answer to job '{job_name}' does not open job '{sub_job}'.")
+            opened += [(pick, sub_job, answer) for pick in opening]
+        return opened
+
+    def annotations_of(job_name: str, value, chat_item_id: Optional[str], path: list) -> list[dict]:
+        annotation_id = uuid4().hex
+        annotation = {
+            "id": annotation_id,
+            "chatItemId": chat_item_id,
+            "job": job_name,
+            "path": path,
+            "task": jobs[job_name]["mlTask"],
+            "values": [
+                {
+                    "id": annotation_id,
+                    "annotationId": annotation_id,
+                    "isPrediction": False,
+                    **answer_of(job_name, value),
+                }
+            ],
+        }
+        return [annotation] + [
+            sub_annotation
+            for category, sub_job, answer in sub_answers_of(job_name, value)
+            for sub_annotation in annotations_of(
+                sub_job, answer, chat_item_id, [*path, [annotation_id, category]]
+            )
+        ]
 
     annotations = []
     for level, answers in label.items():
@@ -85,22 +150,5 @@ def to_llm_annotations(label: dict, chat_items: list[dict], jobs: dict) -> list[
                 else [(place(level, key), value) for key, value in answer.items()]
             )
             for chat_item_id, value in placed:
-                annotation_id = uuid4().hex
-                annotations.append(
-                    {
-                        "id": annotation_id,
-                        "chatItemId": chat_item_id,
-                        "job": job_name,
-                        "path": [],
-                        "task": jobs[job_name]["mlTask"],
-                        "values": [
-                            {
-                                "id": annotation_id,
-                                "annotationId": annotation_id,
-                                "isPrediction": False,
-                                **answer_of(job_name, value),
-                            }
-                        ],
-                    }
-                )
+                annotations += annotations_of(job_name, value, chat_item_id, [])
     return annotations

@@ -7,11 +7,14 @@ from kili.use_cases.label.llm import to_llm_annotations
 from kili.use_cases.label.types import LabelToCreateUseCaseInput
 
 
-def classification(level, categories, input_type="radio"):
+def classification(level, categories, input_type="radio", **sub_jobs):
     return {
         "mlTask": "CLASSIFICATION",
         "level": level,
-        "content": {"input": input_type, "categories": {name: {} for name in categories}},
+        "content": {
+            "input": input_type,
+            "categories": {name: {"children": sub_jobs.get(name, [])} for name in categories},
+        },
     }
 
 
@@ -23,6 +26,11 @@ JOBS = {
     "ERRORS": classification("completion", ["MADE_UP", "RUDE"], "checkbox"),
     "TAGS": classification("conversation", ["P", "R"], "checkbox"),
     "ROUND_TAGS": classification("round", ["P", "R"], "checkbox"),
+    "ISSUES": classification(
+        "conversation", ["LATE", "WRONG", "RUDE"], "checkbox", LATE=["CAUSE"], WRONG=["CAUSE"]
+    ),
+    "CAUSE": classification(None, ["TOOL", "OTHER"], "checkbox", OTHER=["DETAIL"]),
+    "DETAIL": {"mlTask": "TRANSCRIPTION"},
     "NO_LEVEL": {"mlTask": "CLASSIFICATION", "content": {"categories": {"X": {}}}},
 }
 CHAT_ITEMS = [
@@ -48,6 +56,9 @@ LABEL = {
     },
     "round": {"ROUND": {"1": {"categories": ["NO"]}}},
 }
+
+
+TOOL = {"categories": ["TOOL"]}
 
 
 def answers(annotations):
@@ -101,8 +112,45 @@ def test_each_answer_lands_on_its_chat_item():
         ({"conversation": {"VERDICT": {"categories": ["bad"]}}}, "no category 'bad'"),
         ({"conversation": {"VERDICT": {"categories": "BAD"}}}, "expected an answer"),
         ({"conversation": {"VERDICT": {"categories": ["GOOD", "BAD"]}}}, "takes one category"),
-        ({"conversation": {"TAGS": {"categories": ["P", "R"]}}}, "takes one category"),
-        ({"round": {"ROUND_TAGS": {"0": {"categories": ["P", "R"]}}}}, "takes one category"),
+        (
+            {"conversation": {"ISSUES": {"categories": ["RUDE"], "children": {"CAUSE": TOOL}}}},
+            "answer to job 'ISSUES' does not open job 'CAUSE'",
+        ),
+        (
+            {
+                "conversation": {
+                    "ISSUES": {
+                        "categories": ["LATE"],
+                        "childrenByCategory": {"WRONG": {"CAUSE": TOOL}},
+                    }
+                }
+            },
+            "answer to job 'ISSUES' does not open job 'CAUSE'",
+        ),
+        (
+            {"conversation": {"ISSUES": {"categories": ["LATE"], "children": {"NOPE": TOOL}}}},
+            "no job 'NOPE'",
+        ),
+        (
+            {
+                "conversation": {
+                    "ISSUES": {"categories": ["LATE"], "children": {"CAUSE": {"text": "Tool"}}}
+                }
+            },
+            "'CAUSE' .*expected an answer",
+        ),
+        (
+            {"conversation": {"ISSUES": {"categories": ["LATE"], "children": ["CAUSE"]}}},
+            "'ISSUES': expected 'children' to be",
+        ),
+        (
+            {
+                "conversation": {
+                    "ISSUES": {"categories": ["LATE"], "childrenByCategory": {"LATE": 1}}
+                }
+            },
+            "'ISSUES': expected 'children' to be",
+        ),
         ({"round": {"NO_LEVEL": {"0": {"categories": ["X"]}}}}, "is a level-less job"),
         ({"conversation": {"WHY": {"text": 0.8}}}, "expected an answer"),
         ({"conversation": {"WHY": {"text": None}}}, "expected an answer"),
@@ -111,6 +159,97 @@ def test_each_answer_lands_on_its_chat_item():
 def test_an_answer_with_no_place_is_refused(label, message):
     with pytest.raises(ValueError, match=message):
         to_llm_annotations(label, CHAT_ITEMS, JOBS)
+
+
+def opened_by(annotations):
+    """Each answer, after the jobs and categories that open it."""
+    jobs = {a["id"]: a["job"] for a in annotations}
+    return sorted(
+        (
+            [f"{jobs[parent]}.{category}" for parent, category in a["path"]],
+            a["job"],
+            a["chatItemId"],
+            a["values"][0].get("categories") or a["values"][0]["value"],
+        )
+        for a in annotations
+    )
+
+
+@pytest.mark.parametrize("level", ["conversation", "round", "completion"])
+def test_a_job_of_any_level_takes_several_categories(level):
+    jobs = {"TAGS": classification(level, ["P", "R"], "checkbox")}
+    place = {"conversation": None, "round": "0", "completion": "a1"}[level]
+    answer = {"categories": ["P", "R"]}
+
+    (annotation,) = to_llm_annotations(
+        {level: {"TAGS": {place: answer} if place else answer}}, CHAT_ITEMS, jobs
+    )
+
+    assert annotation["values"][0]["categories"] == ["P", "R"]
+
+
+def test_the_sub_job_answers_go_under_the_answers_that_open_them():
+    detailed = {"categories": ["OTHER"], "children": {"DETAIL": {"text": "Old price"}}}
+    issues = {"categories": ["LATE", "RUDE"], "children": {"CAUSE": detailed}}
+
+    annotations = to_llm_annotations({"conversation": {"ISSUES": issues}}, CHAT_ITEMS, JOBS)
+
+    assert opened_by(annotations) == [
+        ([], "ISSUES", None, ["LATE", "RUDE"]),
+        (["ISSUES.LATE"], "CAUSE", None, ["OTHER"]),
+        (["ISSUES.LATE", "CAUSE.OTHER"], "DETAIL", None, "Old price"),
+    ]
+
+
+def test_a_sub_job_two_categories_open_keeps_its_answer_under_each():
+    other = {"categories": ["OTHER"]}
+    issues = {
+        "categories": ["LATE", "WRONG"],
+        "children": {"CAUSE": other},
+        "childrenByCategory": {"LATE": {"CAUSE": TOOL}, "WRONG": {"CAUSE": other}},
+    }
+
+    annotations = to_llm_annotations({"conversation": {"ISSUES": issues}}, CHAT_ITEMS, JOBS)
+
+    assert opened_by(annotations) == [
+        ([], "ISSUES", None, ["LATE", "WRONG"]),
+        (["ISSUES.LATE"], "CAUSE", None, ["TOOL"]),
+        (["ISSUES.WRONG"], "CAUSE", None, ["OTHER"]),
+    ]
+
+
+def test_a_sub_job_in_children_only_is_kept_beside_the_ones_by_category():
+    sub_jobs = {"LATE": ["CAUSE", "NOTE"], "WRONG": ["CAUSE"]}
+    jobs = {
+        **JOBS,
+        "ISSUES": classification("conversation", ["LATE", "WRONG"], "checkbox", **sub_jobs),
+        "NOTE": {"mlTask": "TRANSCRIPTION"},
+    }
+    issues = {
+        "categories": ["LATE", "WRONG"],
+        "children": {"CAUSE": TOOL, "NOTE": {"text": "Two days"}},
+        "childrenByCategory": {"WRONG": {"CAUSE": TOOL}},
+    }
+
+    annotations = to_llm_annotations({"conversation": {"ISSUES": issues}}, CHAT_ITEMS, jobs)
+
+    assert opened_by(annotations) == [
+        ([], "ISSUES", None, ["LATE", "WRONG"]),
+        (["ISSUES.LATE"], "NOTE", None, "Two days"),
+        (["ISSUES.WRONG"], "CAUSE", None, ["TOOL"]),
+    ]
+
+
+def test_a_sub_job_answer_is_on_the_chat_item_of_the_answer_that_opens_it():
+    jobs = {**JOBS, "STEP": classification("completion", ["OK", "WRONG"], WRONG=["DETAIL"])}
+    wrong = {"categories": ["WRONG"], "children": {"DETAIL": {"text": "Wrong order"}}}
+
+    annotations = to_llm_annotations({"completion": {"STEP": {"t2": wrong}}}, CHAT_ITEMS, jobs)
+
+    assert opened_by(annotations) == [
+        ([], "STEP", "id-t2", ["WRONG"]),
+        (["STEP.WRONG"], "DETAIL", "id-t2", "Wrong order"),
+    ]
 
 
 def test_a_level_without_answers_may_be_none():

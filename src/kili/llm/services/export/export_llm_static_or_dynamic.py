@@ -51,7 +51,8 @@ class LLMExporter:
         return [self.format_asset(asset, json_interface) for asset in assets if asset.get("labels")]
 
     def format_asset(self, asset: dict, json_interface: dict) -> Conversation:
-        label = asset["labels"][-1]
+        # The API lists the labels in no fixed order: the newest is the review, not what it corrects
+        label = max(asset["labels"], key=lambda label: label["createdAt"])
         chat_items = [
             {
                 "id": chat_item["id"],

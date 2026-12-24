@@ -1192,6 +1192,30 @@ def test_export_static(mocker):
     assert result == expected_export
 
 
+def test_export_static_gives_the_newest_label(mocker):
+    """The API lists the labels of an asset from the newest to the oldest."""
+    asset = mock_fetch_assets[0]
+    (label,) = asset["labels"]
+    review = {
+        **label,
+        "author": {**label["author"], "email": "reviewer@kili-technology.com"},
+        "createdAt": "2099-01-01T00:00:00.000Z",
+        "labelType": "REVIEW",
+    }
+    kili_api_gateway = mocker.MagicMock()
+    kili_api_gateway.get_project.return_value = {
+        "id": "project_id",
+        "inputType": "LLM_STATIC",
+        "jsonInterface": mock_json_interface,
+    }
+    kili_api_gateway.list_assets.return_value = [{**asset, "labels": [review, label]}]
+    kili_api_gateway.list_chat_items.return_value = mock_chat_items_1
+
+    (conversation,) = LlmClientMethods(kili_api_gateway).export(project_id="project_id")
+
+    assert conversation["labeler"] == "reviewer@kili-technology.com"
+
+
 def test_export_static_empty_json_interface(mocker):
     get_project_return_val = {
         "jsonInterface": mock_empty_json_interface,
