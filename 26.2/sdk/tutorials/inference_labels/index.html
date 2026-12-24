@@ -2219,7 +2219,7 @@ In Kili, there are three main features derived from agreement:</p>
 When it receives assets, it automatically feeds a Kili project with both the asset and the predicted label.
 You also have human workforce whose job is to monitor the quality of the model.
 They manually label a portion of the data after it had been pre-labeled by the model.
-When a human submits a label, the inference score (model vs. human) for that label is automatically computed.
+When a human label finishes the asset (after its review, when the project has one), Kili scores the latest prediction of each model on the asset against it (model vs. human). Each inference label stores its score in its <code>inferenceMark</code> field, and the asset stores the score of its latest inference label. A prediction not compared yet has no score: its <code>inferenceMark</code> is <code>None</code>.
 Low inference scores can indicate either a model performing badly on some kind of data, or a disagreement between humans and the model.
 This can help you to:</p>
 <ul>
@@ -2230,7 +2230,7 @@ This can help you to:</p>
 You can now use a part of the labeled dataset as testing data, and quickly get test scores.
 Of course, you could use your own metrics (rather than our own definition of agreement), but using Kili lets you quickly filter and indentify the assets where your model differs the most from the ground truth.</p>
 <ul>
-<li>When you push an inference-type label to an asset, the inference score is automatically computed for the most recent label added to this asset.</li>
+<li>When you push an inference-type label to an asset a human label already finished, it is automatically scored against the asset's latest human label.</li>
 <li>You can filter on low inference score, to understand why your model is failing, and how to fix it (getting more data, splitting or merging categories, etc.).</li>
 </ul>
 <p>With Kili, you can quickly iterate on the data used to train your model, to get a better model faster.</p>
@@ -2338,10 +2338,10 @@ Each time it receives an asset, we upload it to Kili along with the predicted la
     <span class="n">label_type</span><span class="o">=</span><span class="s2">"DEFAULT"</span><span class="p">,</span>
 <span class="p">)</span>
 </code></pre></div>
-<p>Note: that the inference metric could appear as None at the beginning (as those calculs can be complex we choose to do it in a separate way and so the return could be delayed). Just wait a bit before trigger the fetch of the labels.</p>
-<p>You can now fetch the agreement between the human and the model, for human labels:</p>
+<p>Note: Kili computes the scores in the background, within seconds of a human label finishing the asset. Until then, <code>inferenceMark</code> is <code>None</code>: wait a bit before fetching the labels.</p>
+<p>You can now fetch the agreement between the model and the human, from the inference labels:</p>
 <div class="highlight"><pre><span></span><code><span class="n">labels</span> <span class="o">=</span> <span class="n">kili</span><span class="o">.</span><span class="n">labels</span><span class="p">(</span>
-    <span class="n">project_id</span><span class="o">=</span><span class="n">project_id</span><span class="p">,</span> <span class="n">fields</span><span class="o">=</span><span class="p">[</span><span class="s2">"inferenceMark"</span><span class="p">,</span> <span class="s2">"id"</span><span class="p">,</span> <span class="s2">"labelOf.id"</span><span class="p">],</span> <span class="n">type_in</span><span class="o">=</span><span class="p">[</span><span class="s2">"DEFAULT"</span><span class="p">]</span>
+    <span class="n">project_id</span><span class="o">=</span><span class="n">project_id</span><span class="p">,</span> <span class="n">fields</span><span class="o">=</span><span class="p">[</span><span class="s2">"inferenceMark"</span><span class="p">,</span> <span class="s2">"id"</span><span class="p">,</span> <span class="s2">"labelOf.id"</span><span class="p">],</span> <span class="n">type_in</span><span class="o">=</span><span class="p">[</span><span class="s2">"INFERENCE"</span><span class="p">]</span>
 <span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">labels</span><span class="p">)</span>
 </code></pre></div>
@@ -2349,27 +2349,28 @@ Each time it receives an asset, we upload it to Kili along with the predicted la
 </code></pre>
 <p>This allows you to identify problems:</p>
 <div class="highlight"><pre><span></span><code><span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">labels</span><span class="p">:</span>
-    <span class="c1"># this label has disagreement between human and model</span>
-    <span class="k">if</span> <span class="n">label</span><span class="p">[</span><span class="s2">"inferenceMark"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+    <span class="c1"># this prediction disagrees with the human</span>
+    <span class="k">if</span> <span class="n">label</span><span class="p">[</span><span class="s2">"inferenceMark"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">label</span><span class="p">[</span><span class="s2">"inferenceMark"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
         <span class="n">asset_id</span> <span class="o">=</span> <span class="n">label</span><span class="p">[</span><span class="s2">"labelOf"</span><span class="p">][</span><span class="s2">"id"</span><span class="p">]</span>
         <span class="c1"># get the model-generated label</span>
         <span class="n">inference_label</span> <span class="o">=</span> <span class="n">kili</span><span class="o">.</span><span class="n">labels</span><span class="p">(</span>
-            <span class="n">project_id</span><span class="o">=</span><span class="n">project_id</span><span class="p">,</span>
-            <span class="n">asset_id</span><span class="o">=</span><span class="n">asset_id</span><span class="p">,</span>
-            <span class="n">type_in</span><span class="o">=</span><span class="p">[</span><span class="s2">"INFERENCE"</span><span class="p">],</span>
-            <span class="n">output_format</span><span class="o">=</span><span class="s2">"parsed_label"</span><span class="p">,</span>
-            <span class="n">disable_tqdm</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-        <span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="c1"># get the human-made label</span>
-        <span class="n">human_label</span> <span class="o">=</span> <span class="n">kili</span><span class="o">.</span><span class="n">labels</span><span class="p">(</span>
             <span class="n">project_id</span><span class="o">=</span><span class="n">project_id</span><span class="p">,</span>
             <span class="n">label_id</span><span class="o">=</span><span class="n">label</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span>
             <span class="n">output_format</span><span class="o">=</span><span class="s2">"parsed_label"</span><span class="p">,</span>
             <span class="n">disable_tqdm</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
         <span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-
         <span class="n">inference_category</span> <span class="o">=</span> <span class="n">inference_label</span><span class="o">.</span><span class="n">jobs</span><span class="p">[</span><span class="s2">"CLASSIFICATION_JOB"</span><span class="p">]</span><span class="o">.</span><span class="n">category</span><span class="o">.</span><span class="n">name</span>
-        <span class="n">human_category</span> <span class="o">=</span> <span class="n">human_label</span><span class="o">.</span><span class="n">jobs</span><span class="p">[</span><span class="s2">"CLASSIFICATION_JOB"</span><span class="p">]</span><span class="o">.</span><span class="n">category</span><span class="o">.</span><span class="n">name</span>
+        <span class="c1"># get the human-made label</span>
+        <span class="n">human_labels</span> <span class="o">=</span> <span class="n">kili</span><span class="o">.</span><span class="n">labels</span><span class="p">(</span>
+            <span class="n">project_id</span><span class="o">=</span><span class="n">project_id</span><span class="p">,</span>
+            <span class="n">asset_id</span><span class="o">=</span><span class="n">asset_id</span><span class="p">,</span>
+            <span class="n">type_in</span><span class="o">=</span><span class="p">[</span><span class="s2">"DEFAULT"</span><span class="p">,</span> <span class="s2">"REVIEW"</span><span class="p">],</span>
+            <span class="n">fields</span><span class="o">=</span><span class="p">[</span><span class="s2">"createdAt"</span><span class="p">,</span> <span class="s2">"jsonResponse"</span><span class="p">],</span>
+            <span class="n">disable_tqdm</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="c1"># the prediction is scored against the asset's latest human label</span>
+        <span class="n">latest</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">human_labels</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">lab</span><span class="p">:</span> <span class="n">lab</span><span class="p">[</span><span class="s2">"createdAt"</span><span class="p">])</span>
+        <span class="n">human_category</span> <span class="o">=</span> <span class="n">latest</span><span class="p">[</span><span class="s2">"jsonResponse"</span><span class="p">][</span><span class="s2">"CLASSIFICATION_JOB"</span><span class="p">][</span><span class="s2">"categories"</span><span class="p">][</span><span class="mi">0</span><span class="p">][</span><span class="s2">"name"</span><span class="p">]</span>
         <span class="nb">print</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"The model predicted </span><span class="si">{</span><span class="n">inference_category</span><span class="si">}</span><span class="s2"> but the human predicted </span><span class="si">{</span><span class="n">human_category</span><span class="si">}</span><span class="s2"> for"</span>
             <span class="sa">f</span><span class="s2">" asset with id </span><span class="si">{</span><span class="n">asset_id</span><span class="si">}</span><span class="s2">."</span>
@@ -2458,7 +2459,7 @@ The model predicted BLACK but the human predicted RED for asset with id cleoicx8
 <span class="p">)</span>
 </code></pre></div>
 <div class="highlight"><pre><span></span><code><span class="n">labels</span> <span class="o">=</span> <span class="n">kili</span><span class="o">.</span><span class="n">labels</span><span class="p">(</span>
-    <span class="n">project_id</span><span class="o">=</span><span class="n">project_id</span><span class="p">,</span> <span class="n">fields</span><span class="o">=</span><span class="p">[</span><span class="s2">"inferenceMark"</span><span class="p">,</span> <span class="s2">"id"</span><span class="p">,</span> <span class="s2">"labelOf.id"</span><span class="p">],</span> <span class="n">type_in</span><span class="o">=</span><span class="p">[</span><span class="s2">"DEFAULT"</span><span class="p">]</span>
+    <span class="n">project_id</span><span class="o">=</span><span class="n">project_id</span><span class="p">,</span> <span class="n">fields</span><span class="o">=</span><span class="p">[</span><span class="s2">"inferenceMark"</span><span class="p">,</span> <span class="s2">"id"</span><span class="p">,</span> <span class="s2">"labelOf.id"</span><span class="p">],</span> <span class="n">type_in</span><span class="o">=</span><span class="p">[</span><span class="s2">"INFERENCE"</span><span class="p">]</span>
 <span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">labels</span><span class="p">)</span>
 </code></pre></div>
@@ -2466,17 +2467,9 @@ The model predicted BLACK but the human predicted RED for asset with id cleoicx8
 </code></pre>
 <p>We can now print out a list of disagreements between human and machine labels:</p>
 <div class="highlight"><pre><span></span><code><span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">labels</span><span class="p">:</span>
-    <span class="k">if</span> <span class="n">label</span><span class="p">[</span><span class="s2">"inferenceMark"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">label</span><span class="p">[</span><span class="s2">"inferenceMark"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">label</span><span class="p">[</span><span class="s2">"inferenceMark"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="n">asset_id</span> <span class="o">=</span> <span class="n">label</span><span class="p">[</span><span class="s2">"labelOf"</span><span class="p">][</span><span class="s2">"id"</span><span class="p">]</span>
         <span class="n">inference_label</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span>
-            <span class="n">kili</span><span class="o">.</span><span class="n">labels</span><span class="p">(</span>
-                <span class="n">project_id</span><span class="o">=</span><span class="n">project_id</span><span class="p">,</span>
-                <span class="n">asset_id</span><span class="o">=</span><span class="n">label</span><span class="p">[</span><span class="s2">"labelOf"</span><span class="p">][</span><span class="s2">"id"</span><span class="p">],</span>
-                <span class="n">type_in</span><span class="o">=</span><span class="p">[</span><span class="s2">"INFERENCE"</span><span class="p">],</span>
-                <span class="n">output_format</span><span class="o">=</span><span class="s2">"parsed_label"</span><span class="p">,</span>
-                <span class="n">disable_tqdm</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-            <span class="p">)</span>
-        <span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="n">human_label</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span>
             <span class="n">kili</span><span class="o">.</span><span class="n">labels</span><span class="p">(</span>
                 <span class="n">project_id</span><span class="o">=</span><span class="n">project_id</span><span class="p">,</span>
                 <span class="n">label_id</span><span class="o">=</span><span class="n">label</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span>
@@ -2484,9 +2477,17 @@ The model predicted BLACK but the human predicted RED for asset with id cleoicx8
                 <span class="n">disable_tqdm</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-
         <span class="n">inference_category</span> <span class="o">=</span> <span class="n">inference_label</span><span class="o">.</span><span class="n">jobs</span><span class="p">[</span><span class="s2">"CLASSIFICATION_JOB"</span><span class="p">]</span><span class="o">.</span><span class="n">category</span><span class="o">.</span><span class="n">name</span>
-        <span class="n">human_category</span> <span class="o">=</span> <span class="n">human_label</span><span class="o">.</span><span class="n">jobs</span><span class="p">[</span><span class="s2">"CLASSIFICATION_JOB"</span><span class="p">]</span><span class="o">.</span><span class="n">category</span><span class="o">.</span><span class="n">name</span>
+        <span class="n">human_labels</span> <span class="o">=</span> <span class="n">kili</span><span class="o">.</span><span class="n">labels</span><span class="p">(</span>
+            <span class="n">project_id</span><span class="o">=</span><span class="n">project_id</span><span class="p">,</span>
+            <span class="n">asset_id</span><span class="o">=</span><span class="n">asset_id</span><span class="p">,</span>
+            <span class="n">type_in</span><span class="o">=</span><span class="p">[</span><span class="s2">"DEFAULT"</span><span class="p">,</span> <span class="s2">"REVIEW"</span><span class="p">],</span>
+            <span class="n">fields</span><span class="o">=</span><span class="p">[</span><span class="s2">"createdAt"</span><span class="p">,</span> <span class="s2">"jsonResponse"</span><span class="p">],</span>
+            <span class="n">disable_tqdm</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="c1"># the prediction is scored against the asset's latest human label</span>
+        <span class="n">latest</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">human_labels</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">lab</span><span class="p">:</span> <span class="n">lab</span><span class="p">[</span><span class="s2">"createdAt"</span><span class="p">])</span>
+        <span class="n">human_category</span> <span class="o">=</span> <span class="n">latest</span><span class="p">[</span><span class="s2">"jsonResponse"</span><span class="p">][</span><span class="s2">"CLASSIFICATION_JOB"</span><span class="p">][</span><span class="s2">"categories"</span><span class="p">][</span><span class="mi">0</span><span class="p">][</span><span class="s2">"name"</span><span class="p">]</span>
 
         <span class="nb">print</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"The human predicted </span><span class="si">{</span><span class="n">human_category</span><span class="si">}</span><span class="s2"> but the model predicted </span><span class="si">{</span><span class="n">inference_category</span><span class="si">}</span><span class="s2"> for"</span>

@@ -2287,6 +2287,8 @@
 <span class="sd">                consensus can only be set on the labeling step of the first group.</span>
 <span class="sd">            update_steps: List of steps to update in the project workflow, each given by its `id`,</span>
 <span class="sd">                or by its `name` with `group_name` when several groups use that name.</span>
+<span class="sd">                A field set to `None` is left unchanged, and a `consensus_coverage` of 0 keeps</span>
+<span class="sd">                consensus on: to turn it off, use `update_labeling_step_properties`.</span>
 <span class="sd">            delete_steps: List of steps to delete from the project workflow, each given by its ID,</span>
 <span class="sd">                by its name, or as `{"name": ..., "group_name": ...}` when several groups use</span>
 <span class="sd">                that name.</span>
@@ -2544,6 +2546,7 @@
         <span class="n">use_honeypot</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">group_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">step_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">disable_consensus</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""Update properties of a labeling step.</span>
 
@@ -2551,6 +2554,9 @@
 <span class="sd">            project_id: Id of the project.</span>
 <span class="sd">            step_name: Name of the labeling step to update. Exclusive with `step_id`.</span>
 <span class="sd">            consensus_coverage: Percentage of assets to be labeled for consensus (0-100).</span>
+<span class="sd">                At 0, no asset is picked automatically, but assets can still be added to consensus</span>
+<span class="sd">                by hand, as long as the step expects at least 2 labels for consensus.</span>
+<span class="sd">                To turn consensus off, use `disable_consensus`.</span>
 <span class="sd">                In the multi-group workflow, consensus can only be set on the labeling step of</span>
 <span class="sd">                the first group.</span>
 <span class="sd">            number_of_expected_labels_for_consensus: Number of expected labels for consensus.</span>
@@ -2559,6 +2565,11 @@
 <span class="sd">                workflow.</span>
 <span class="sd">                Required when several groups have a step with the same name.</span>
 <span class="sd">            step_id: Id of the step to update. Exclusive with `step_name` and `group_name`.</span>
+<span class="sd">            disable_consensus: Set to `True` to turn consensus off on this step. Exclusive with</span>
+<span class="sd">                `consensus_coverage` and `number_of_expected_labels_for_consensus`, which are both</span>
+<span class="sd">                cleared: set both again to turn consensus back on.</span>
+<span class="sd">                The assets already in consensus stay in it: if needed, remove them first, which is</span>
+<span class="sd">                only possible before a labeler starts them.</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            A dict with the updated step data (id, name).</span>
@@ -2571,6 +2582,7 @@
             <span class="n">use_honeypot</span><span class="o">=</span><span class="n">use_honeypot</span><span class="p">,</span>
             <span class="n">group_name</span><span class="o">=</span><span class="n">group_name</span><span class="p">,</span>
             <span class="n">step_id</span><span class="o">=</span><span class="n">step_id</span><span class="p">,</span>
+            <span class="n">disable_consensus</span><span class="o">=</span><span class="n">disable_consensus</span><span class="p">,</span>
         <span class="p">)</span>
 
     <span class="nd">@typechecked</span>
@@ -3676,7 +3688,7 @@ Required when several groups have a step with the same name.</p></td>
 
 
 <h3 id="kili.presentation.client.project_workflow.ProjectWorkflowClientMethods.update_labeling_step_properties" class="doc doc-heading">
-<code class="highlight language-python"><span class="n">update_labeling_step_properties</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">project_id</span><span class="p">,</span> <span class="n">step_name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">consensus_coverage</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">number_of_expected_labels_for_consensus</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">use_honeypot</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">group_name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">step_id</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+<code class="highlight language-python"><span class="n">update_labeling_step_properties</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">project_id</span><span class="p">,</span> <span class="n">step_name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">consensus_coverage</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">number_of_expected_labels_for_consensus</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">use_honeypot</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">group_name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">step_id</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">disable_consensus</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 
 </h3>
@@ -3712,6 +3724,9 @@ Required when several groups have a step with the same name.</p></td>
         <td><code>consensus_coverage</code></td>
         <td><code>int | None</code></td>
         <td><p>Percentage of assets to be labeled for consensus (0-100).
+At 0, no asset is picked automatically, but assets can still be added to consensus
+by hand, as long as the step expects at least 2 labels for consensus.
+To turn consensus off, use <code>disable_consensus</code>.
 In the multi-group workflow, consensus can only be set on the labeling step of
 the first group.</p></td>
         <td><code>None</code></td>
@@ -3742,6 +3757,16 @@ Required when several groups have a step with the same name.</p></td>
         <td><p>Id of the step to update. Exclusive with <code>step_name</code> and <code>group_name</code>.</p></td>
         <td><code>None</code></td>
       </tr>
+      <tr>
+        <td><code>disable_consensus</code></td>
+        <td><code>bool | None</code></td>
+        <td><p>Set to <code>True</code> to turn consensus off on this step. Exclusive with
+<code>consensus_coverage</code> and <code>number_of_expected_labels_for_consensus</code>, which are both
+cleared: set both again to turn consensus back on.
+The assets already in consensus stay in it: if needed, remove them first, which is
+only possible before a labeler starts them.</p></td>
+        <td><code>None</code></td>
+      </tr>
   </tbody>
 </table>
 <p><strong>Returns:</strong></p>
@@ -3770,6 +3795,7 @@ Required when several groups have a step with the same name.</p></td>
     <span class="n">use_honeypot</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">group_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">step_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">disable_consensus</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Update properties of a labeling step.</span>
 
@@ -3777,6 +3803,9 @@ Required when several groups have a step with the same name.</p></td>
 <span class="sd">        project_id: Id of the project.</span>
 <span class="sd">        step_name: Name of the labeling step to update. Exclusive with `step_id`.</span>
 <span class="sd">        consensus_coverage: Percentage of assets to be labeled for consensus (0-100).</span>
+<span class="sd">            At 0, no asset is picked automatically, but assets can still be added to consensus</span>
+<span class="sd">            by hand, as long as the step expects at least 2 labels for consensus.</span>
+<span class="sd">            To turn consensus off, use `disable_consensus`.</span>
 <span class="sd">            In the multi-group workflow, consensus can only be set on the labeling step of</span>
 <span class="sd">            the first group.</span>
 <span class="sd">        number_of_expected_labels_for_consensus: Number of expected labels for consensus.</span>
@@ -3785,6 +3814,11 @@ Required when several groups have a step with the same name.</p></td>
 <span class="sd">            workflow.</span>
 <span class="sd">            Required when several groups have a step with the same name.</span>
 <span class="sd">        step_id: Id of the step to update. Exclusive with `step_name` and `group_name`.</span>
+<span class="sd">        disable_consensus: Set to `True` to turn consensus off on this step. Exclusive with</span>
+<span class="sd">            `consensus_coverage` and `number_of_expected_labels_for_consensus`, which are both</span>
+<span class="sd">            cleared: set both again to turn consensus back on.</span>
+<span class="sd">            The assets already in consensus stay in it: if needed, remove them first, which is</span>
+<span class="sd">            only possible before a labeler starts them.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        A dict with the updated step data (id, name).</span>
@@ -3797,6 +3831,7 @@ Required when several groups have a step with the same name.</p></td>
         <span class="n">use_honeypot</span><span class="o">=</span><span class="n">use_honeypot</span><span class="p">,</span>
         <span class="n">group_name</span><span class="o">=</span><span class="n">group_name</span><span class="p">,</span>
         <span class="n">step_id</span><span class="o">=</span><span class="n">step_id</span><span class="p">,</span>
+        <span class="n">disable_consensus</span><span class="o">=</span><span class="n">disable_consensus</span><span class="p">,</span>
     <span class="p">)</span>
 </code></pre></div>
         </details>
@@ -3857,7 +3892,9 @@ consensus can only be set on the labeling step of the first group.</p></td>
         <td><code>update_steps</code></td>
         <td><code>Optional[list[kili.domain.project.WorkflowStepUpdate]]</code></td>
         <td><p>List of steps to update in the project workflow, each given by its <code>id</code>,
-or by its <code>name</code> with <code>group_name</code> when several groups use that name.</p></td>
+or by its <code>name</code> with <code>group_name</code> when several groups use that name.
+A field set to <code>None</code> is left unchanged, and a <code>consensus_coverage</code> of 0 keeps
+consensus on: to turn it off, use <code>update_labeling_step_properties</code>.</p></td>
         <td><code>None</code></td>
       </tr>
       <tr>
@@ -3908,6 +3945,8 @@ that name.</p></td>
 <span class="sd">            consensus can only be set on the labeling step of the first group.</span>
 <span class="sd">        update_steps: List of steps to update in the project workflow, each given by its `id`,</span>
 <span class="sd">            or by its `name` with `group_name` when several groups use that name.</span>
+<span class="sd">            A field set to `None` is left unchanged, and a `consensus_coverage` of 0 keeps</span>
+<span class="sd">            consensus on: to turn it off, use `update_labeling_step_properties`.</span>
 <span class="sd">        delete_steps: List of steps to delete from the project workflow, each given by its ID,</span>
 <span class="sd">            by its name, or as `{"name": ..., "group_name": ...}` when several groups use</span>
 <span class="sd">            that name.</span>

@@ -2307,7 +2307,9 @@
 <span class="sd">            title: Title of the project.</span>
 <span class="sd">            description: Description of the project.</span>
 <span class="sd">            project_id: Identifier of the project to copy.</span>
-<span class="sd">            tags: Tags to add to the project. The tags must already exist in the organization.</span>
+<span class="sd">            tags: Tags to add to the project, by name. The tags must already exist in the</span>
+<span class="sd">                organization: a name that matches no tag, or several, raises a `ValueError`</span>
+<span class="sd">                before the project is created.</span>
 <span class="sd">            compliance_tags: Compliance tags of the project.</span>
 <span class="sd">                Compliance tags are used to categorize projects based on the sensitivity of</span>
 <span class="sd">                the data being handled and the legal constraints associated with it.</span>
@@ -2353,6 +2355,10 @@
 <span class="sd">            For more detailed examples on how to create projects,</span>
 <span class="sd">                see [the recipe](https://docs.kili-technology.com/recipes/creating-a-project).</span>
 <span class="sd">        """</span>
+        <span class="c1"># Resolved first: a tag name that matches no tag, or several, then creates nothing.</span>
+        <span class="n">tag_use_cases</span> <span class="o">=</span> <span class="n">TagUseCases</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">kili_api_gateway</span><span class="p">)</span>
+        <span class="n">tag_ids</span> <span class="o">=</span> <span class="n">tag_use_cases</span><span class="o">.</span><span class="n">get_tag_ids_from_labels</span><span class="p">(</span><span class="n">labels</span><span class="o">=</span><span class="n">tags</span><span class="p">)</span> <span class="k">if</span> <span class="n">tags</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+
         <span class="n">project_id</span> <span class="o">=</span> <span class="n">ProjectUseCases</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">kili_api_gateway</span><span class="p">)</span><span class="o">.</span><span class="n">create_project</span><span class="p">(</span>
             <span class="n">pixel_labeling</span><span class="o">=</span><span class="n">pixel_labeling</span><span class="p">,</span>
             <span class="n">input_type</span><span class="o">=</span><span class="n">input_type</span><span class="p">,</span>
@@ -2364,9 +2370,7 @@
             <span class="n">from_demo_project</span><span class="o">=</span><span class="n">from_demo_project</span><span class="p">,</span>
         <span class="p">)</span>
 
-        <span class="k">if</span> <span class="n">tags</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">tag_use_cases</span> <span class="o">=</span> <span class="n">TagUseCases</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">kili_api_gateway</span><span class="p">)</span>
-            <span class="n">tag_ids</span> <span class="o">=</span> <span class="n">tag_use_cases</span><span class="o">.</span><span class="n">get_tag_ids_from_labels</span><span class="p">(</span><span class="n">labels</span><span class="o">=</span><span class="n">tags</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">tag_ids</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">tag_use_cases</span><span class="o">.</span><span class="n">tag_project</span><span class="p">(</span>
                 <span class="n">project_id</span><span class="o">=</span><span class="n">project_id</span><span class="p">,</span> <span class="n">tag_ids</span><span class="o">=</span><span class="n">cast</span><span class="p">(</span><span class="n">ListOrTuple</span><span class="p">[</span><span class="n">TagId</span><span class="p">],</span> <span class="n">tag_ids</span><span class="p">),</span> <span class="n">disable_tqdm</span><span class="o">=</span><span class="kc">True</span>
             <span class="p">)</span>
@@ -3019,7 +3023,9 @@ None disable this filter.</p></td>
       <tr>
         <td><code>tags</code></td>
         <td><code>Union[list[str], tuple[str, ...]]</code></td>
-        <td><p>Tags to add to the project. The tags must already exist in the organization.</p></td>
+        <td><p>Tags to add to the project, by name. The tags must already exist in the
+organization: a name that matches no tag, or several, raises a <code>ValueError</code>
+before the project is created.</p></td>
         <td><code>None</code></td>
       </tr>
       <tr>
@@ -3120,7 +3126,9 @@ the project it is copied from — nor with <code>from_demo_project</code>.</p></
 <span class="sd">        title: Title of the project.</span>
 <span class="sd">        description: Description of the project.</span>
 <span class="sd">        project_id: Identifier of the project to copy.</span>
-<span class="sd">        tags: Tags to add to the project. The tags must already exist in the organization.</span>
+<span class="sd">        tags: Tags to add to the project, by name. The tags must already exist in the</span>
+<span class="sd">            organization: a name that matches no tag, or several, raises a `ValueError`</span>
+<span class="sd">            before the project is created.</span>
 <span class="sd">        compliance_tags: Compliance tags of the project.</span>
 <span class="sd">            Compliance tags are used to categorize projects based on the sensitivity of</span>
 <span class="sd">            the data being handled and the legal constraints associated with it.</span>
@@ -3166,6 +3174,10 @@ the project it is copied from — nor with <code>from_demo_project</code>.</p></
 <span class="sd">        For more detailed examples on how to create projects,</span>
 <span class="sd">            see [the recipe](https://docs.kili-technology.com/recipes/creating-a-project).</span>
 <span class="sd">    """</span>
+    <span class="c1"># Resolved first: a tag name that matches no tag, or several, then creates nothing.</span>
+    <span class="n">tag_use_cases</span> <span class="o">=</span> <span class="n">TagUseCases</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">kili_api_gateway</span><span class="p">)</span>
+    <span class="n">tag_ids</span> <span class="o">=</span> <span class="n">tag_use_cases</span><span class="o">.</span><span class="n">get_tag_ids_from_labels</span><span class="p">(</span><span class="n">labels</span><span class="o">=</span><span class="n">tags</span><span class="p">)</span> <span class="k">if</span> <span class="n">tags</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+
     <span class="n">project_id</span> <span class="o">=</span> <span class="n">ProjectUseCases</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">kili_api_gateway</span><span class="p">)</span><span class="o">.</span><span class="n">create_project</span><span class="p">(</span>
         <span class="n">pixel_labeling</span><span class="o">=</span><span class="n">pixel_labeling</span><span class="p">,</span>
         <span class="n">input_type</span><span class="o">=</span><span class="n">input_type</span><span class="p">,</span>
@@ -3177,9 +3189,7 @@ the project it is copied from — nor with <code>from_demo_project</code>.</p></
         <span class="n">from_demo_project</span><span class="o">=</span><span class="n">from_demo_project</span><span class="p">,</span>
     <span class="p">)</span>
 
-    <span class="k">if</span> <span class="n">tags</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">tag_use_cases</span> <span class="o">=</span> <span class="n">TagUseCases</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">kili_api_gateway</span><span class="p">)</span>
-        <span class="n">tag_ids</span> <span class="o">=</span> <span class="n">tag_use_cases</span><span class="o">.</span><span class="n">get_tag_ids_from_labels</span><span class="p">(</span><span class="n">labels</span><span class="o">=</span><span class="n">tags</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">tag_ids</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">tag_use_cases</span><span class="o">.</span><span class="n">tag_project</span><span class="p">(</span>
             <span class="n">project_id</span><span class="o">=</span><span class="n">project_id</span><span class="p">,</span> <span class="n">tag_ids</span><span class="o">=</span><span class="n">cast</span><span class="p">(</span><span class="n">ListOrTuple</span><span class="p">[</span><span class="n">TagId</span><span class="p">],</span> <span class="n">tag_ids</span><span class="p">),</span> <span class="n">disable_tqdm</span><span class="o">=</span><span class="kc">True</span>
         <span class="p">)</span>
