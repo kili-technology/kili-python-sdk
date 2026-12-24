@@ -4,13 +4,13 @@
 
 In this section you can find multiple examples of use-cases where our system of plugins can help you in the Kili projects.
 
-You can also refer to our [tutorial](./plugins_development.md) to develop your plugin and iterate on it locally, before uploading the final version to Kili.
+To learn how plugins work, read [How plugins work](./plugins_guide.md). You can also refer to our [tutorial](./plugins_development.md) to develop your plugin and iterate on it locally, before uploading the final version to Kili.
 
 For further information concerning the Kili plugins, refer to the [Reference page](../plugins.md)
 
 ## Library of pre-built plugins
 
-In the folder [`plugins_library`](https://github.com/kili-technology/kili-python-sdk/blob/main/recipes/plugins_library){target=_blank} you can find multiple examples of plugins that are ready to use in your projects. They can be split in various use-cases:
+In the folder [`plugins_library`](https://github.com/kili-technology/kili-python-sdk/blob/main/recipes/plugins_library){target=_blank} you can find multiple examples of plugins that are ready to use in your projects. Each of them receives `LabelWorkflowCreatedDefaultEvent`, the event of every default label created in the project, as when a labeler clicks *Submit*. They can be split in various use-cases:
 
 ### 1. Programmatic QA
 One application of plugins is to automate your quality checks: you can directly write your business rules in a Python script and upload them to Kili to have each new label automatically checked.

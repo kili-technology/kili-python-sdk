@@ -59,26 +59,27 @@ def plugin_receives(subject: str) -> bool:
 
 
 def on_kili_event(method: _Method, /) -> _Method:
-    """Call the decorated method of a plugin with each event its parameter's annotation names.
+    """Make Kili call the decorated method of `PluginHandler` with the events you choose.
 
-    The annotation of the event parameter is the subscription: a kili_events model
-    (`AssetSkippedEvent`), a family of events (`AssetWorkflowEvent`: every `asset.workflow.…`
-    event), or a union of them (`AssetWorkflowEvent | LabelWorkflowEvent`). The method receives
-    each of these events, parsed into its model. When the plugin is uploaded, Kili is told to
-    send it the events of every decorated method.
+    Write `@on_kili_event`, without parentheses, above a method of `PluginHandler` that takes
+    two parameters, `self` and the event. The type annotation of the event chooses the events the
+    method receives, with the types of the `kili_events` package:
 
-    The decorator takes no arguments.
+    - an event: `AssetSkippedEvent` receives each `asset.skipped` event;
+    - a family of events: `AssetWorkflowEvent` receives every `asset.workflow.…` event;
+    - several events or families, joined with `|`: `AssetSkippedEvent | LabelWorkflowEvent`
+      receives the events of both.
 
-    Args:
-        method: A plain method taking `self` and the event.
+    The method receives each event as an instance of its type, whose fields your IDE completes
+    (`event.payload.asset_id`), and returns nothing. You choose the name of the method and the
+    name of its event parameter.
 
-    Returns:
-        The method.
+    When the plugin is uploaded, Kili reads these annotations to know which events to send it.
 
     Raises:
-        TypeError: An argument given to the decorator, an async method, a method that does not
-            take `self` and the event, or an event parameter that is not annotated with
-            kili_events models or families.
+        TypeError: When the decorator is given arguments (`@on_kili_event(...)`), the method is
+            `async`, it does not take exactly `self` and the event, or the annotation of the event
+            is not made of `kili_events` events and families.
 
     !!! example
         ```python
