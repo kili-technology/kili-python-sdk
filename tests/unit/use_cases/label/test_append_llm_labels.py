@@ -139,6 +139,18 @@ def test_each_answer_lands_on_its_chat_item():
             },
             "'CAUSE' .*expected an answer",
         ),
+        (
+            {"conversation": {"ISSUES": {"categories": ["LATE"], "children": ["CAUSE"]}}},
+            "'ISSUES': expected 'children' to be",
+        ),
+        (
+            {
+                "conversation": {
+                    "ISSUES": {"categories": ["LATE"], "childrenByCategory": {"LATE": 1}}
+                }
+            },
+            "'ISSUES': expected 'children' to be",
+        ),
         ({"round": {"NO_LEVEL": {"0": {"categories": ["X"]}}}}, "is a level-less job"),
         ({"conversation": {"WHY": {"text": 0.8}}}, "expected an answer"),
         ({"conversation": {"WHY": {"text": None}}}, "expected an answer"),
@@ -203,6 +215,28 @@ def test_a_sub_job_two_categories_open_keeps_its_answer_under_each():
         ([], "ISSUES", None, ["LATE", "WRONG"]),
         (["ISSUES.LATE"], "CAUSE", None, ["TOOL"]),
         (["ISSUES.WRONG"], "CAUSE", None, ["OTHER"]),
+    ]
+
+
+def test_a_sub_job_in_children_only_is_kept_beside_the_ones_by_category():
+    sub_jobs = {"LATE": ["CAUSE", "NOTE"], "WRONG": ["CAUSE"]}
+    jobs = {
+        **JOBS,
+        "ISSUES": classification("conversation", ["LATE", "WRONG"], "checkbox", **sub_jobs),
+        "NOTE": {"mlTask": "TRANSCRIPTION"},
+    }
+    issues = {
+        "categories": ["LATE", "WRONG"],
+        "children": {"CAUSE": TOOL, "NOTE": {"text": "Two days"}},
+        "childrenByCategory": {"WRONG": {"CAUSE": TOOL}},
+    }
+
+    annotations = to_llm_annotations({"conversation": {"ISSUES": issues}}, CHAT_ITEMS, jobs)
+
+    assert opened_by(annotations) == [
+        ([], "ISSUES", None, ["LATE", "WRONG"]),
+        (["ISSUES.LATE"], "NOTE", None, "Two days"),
+        (["ISSUES.WRONG"], "CAUSE", None, ["TOOL"]),
     ]
 
 

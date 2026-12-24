@@ -22,7 +22,7 @@ def to_llm_annotations(label: dict, chat_items: list[dict], jobs: dict) -> list[
     `completion[job][chat item externalId]` answers on that chat item, `round[job][index]` on the
     round's user chat item, and `conversation[job]` on the conversation as a whole. The answers to
     the sub-jobs an answer opens are nested in it, under `children` by job, or under
-    `childrenByCategory` by picked category then job, which wins when both are there.
+    `childrenByCategory` by picked category then job, which wins for a job that is in both.
     """
     chat_items_by_key = {item["id"]: item for item in chat_items}
     chat_items_by_key.update(
@@ -71,12 +71,28 @@ def to_llm_annotations(label: dict, chat_items: list[dict], jobs: dict) -> list[
 
     def sub_answers_of(job_name: str, value: dict) -> list[tuple[str, str, dict]]:
         """The answers nested in one: the category that opens each, its sub-job and its value."""
-        by_category = value.get("childrenByCategory")
-        nested = [
+        children = value.get("children") or {}
+        by_category = value.get("childrenByCategory") or {}
+        if not (
+            isinstance(children, dict)
+            and isinstance(by_category, dict)
+            and all(isinstance(answers, dict) for answers in by_category.values())
+        ):
+            raise ValueError(
+                f"Job '{job_name}': expected 'children' to be {{sub-job: answer}} and"
+                " 'childrenByCategory' to be {category: {sub-job: answer}}."
+            )
+        nested: list[tuple[Optional[str], str, dict]] = [
             (category, sub_job, answer)
-            for category, answers in (by_category or {}).items()
+            for category, answers in by_category.items()
             for sub_job, answer in answers.items()
-        ] or [(None, sub_job, answer) for sub_job, answer in (value.get("children") or {}).items()]
+        ]
+        placed_jobs = {sub_job for _, sub_job, _ in nested}
+        nested += [
+            (None, sub_job, answer)
+            for sub_job, answer in children.items()
+            if sub_job not in placed_jobs
+        ]
         categories = jobs[job_name].get("content", {}).get("categories", {})
         opened = []
         for category, sub_job, answer in nested:
