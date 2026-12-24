@@ -1,6 +1,7 @@
 """Project use cases."""
 
 import logging
+import warnings
 from typing import Literal, Optional, cast
 
 from kili.adapters.kili_api_gateway.project_workflow.types import (
@@ -220,7 +221,9 @@ class ProjectWorkflowUseCases(BaseUseCases):
         # 3. Validate destination has no labels
         self._validate_destination_has_no_labels(destination_project_id)
 
-        # 3b. Validate destination has enough labelers for the most demanding consensus step
+        # 3b. Leave out what the destination would refuse, then validate it has enough labelers
+        # for the most demanding consensus step
+        source_steps = _without_review_step_consensus(source_project_id, source_steps)
         self._validate_consensus_labelers(destination_project_id, source_steps)
 
         # 4. Get existing destination steps and activated users
@@ -535,6 +538,40 @@ def _validate_source_has_one_group(
             f"Source project {source_project_id} has {len(source_group_ids)} step groups:"
             " only a workflow with a single group can be copied."
         )
+
+
+def _without_review_step_consensus(
+    source_project_id: ProjectId, source_steps: list[dict[str, object]]
+) -> list[dict[str, object]]:
+    """Leave out the consensus values the destination would refuse, with a warning.
+
+    Consensus can only be set on a labeling step: a source holding a value on a review step is
+    still copied, without it.
+    """
+    left_out = [
+        step
+        for step in source_steps
+        if step.get("type") != "DEFAULT"
+        and (
+            cast("int", step.get("consensusCoverage") or 0) > 0
+            or cast("int", step.get("numberOfExpectedLabelsForConsensus") or 0) > 1
+        )
+    ]
+    if not left_out:
+        return source_steps
+
+    warnings.warn(
+        "Consensus can only be set on a labeling step: the consensus values of step(s) "
+        + ", ".join(f'"{step["name"]}"' for step in left_out)
+        + f" of project {source_project_id} were not copied."
+    )
+    left_out_ids = {step["id"] for step in left_out}
+    return [
+        {**step, "consensusCoverage": None, "numberOfExpectedLabelsForConsensus": None}
+        if step["id"] in left_out_ids
+        else step
+        for step in source_steps
+    ]
 
 
 def _make_create_step(step: dict[str, object], assignees: list[str]) -> WorkflowStepCreate:
