@@ -1,392 +1,410 @@
-"""Tags domain namespace for the Kili Python SDK."""
+"""Exports domain namespace for the Kili Python SDK."""
 
-from typing import TYPE_CHECKING, Any, Optional, TypedDict, Union
+import warnings
+from collections.abc import Sequence
+from pathlib import Path
+from typing import TYPE_CHECKING, Literal, Optional, Union
 
+from kili_formats.exceptions import (
+    NoCompatibleJobError,
+    NotCompatibleInputType,
+    NotCompatibleOptions,
+    NotExportableAssetError,
+)
 from typeguard import typechecked
 from typing_extensions import deprecated
 
-from kili.domain.asset.asset import AssetStatus, StatusInStep
-from kili.domain.issue import IssueStatus, IssueType
-from kili.domain.label import LabelType
-from kili.domain.project import ProjectId
-from kili.domain.types import ListOrTuple
 from kili.domain_api.base import DomainNamespace
-from kili.domain_api.namespace_utils import get_available_methods
-from kili.services.export.types import (
+from kili.domain_api.common.asset_files import AssetFileDownloadError
+from kili.domain_api.common.asset_filters import AssetFilter, asset_where
+from kili.domain_api.common.export_dataframe import (
+    DEFAULT_DATAFRAME_ASSET_FIELDS,
+    DEFAULT_DATAFRAME_LABEL_FIELDS,
+    labels_dataframe,
+)
+from kili.domain_api.common.export_options import (
+    DEPRECATED_YOLO_FORMATS,
     CocoAnnotationModifier,
+    ExportOptions,
     ExportType,
     LabelFormat,
     OntologyVersionFilter,
     SplitOption,
     YoloBoundingBoxes,
+    export_filter,
+    export_label_types,
 )
+from kili.domain_api.common.export_run import export_labels
+from kili.domain_api.graphql.generated.custom_fields import AssetSelector, LabelSelector
+from kili.domain_api.graphql.generated.enums import LabelType
 
 if TYPE_CHECKING:
     import pandas as pd
 
+__all__ = [
+    "DEFAULT_DATAFRAME_ASSET_FIELDS",
+    "DEFAULT_DATAFRAME_LABEL_FIELDS",
+    "AssetFileDownloadError",
+    "AssetFilter",
+    "CocoAnnotationModifier",
+    "ExportNamespace",
+    "ExportType",
+    "NoCompatibleJobError",
+    "NotCompatibleInputType",
+    "NotCompatibleOptions",
+    "NotExportableAssetError",
+    "OntologyVersionFilter",
+    "SplitOption",
+    "YoloBoundingBoxes",
+]
 
-class ExportAssetFilter(TypedDict, total=False):
-    """Filter options for asset export operations.
+# from a function a method of the namespace calls, the line that called the method
+_CALLER_STACK_LEVEL = 4
 
-    All fields are optional and can be combined to filter assets during export.
-    """
 
-    assignee_in: Optional[ListOrTuple[str]]
-    assignee_not_in: Optional[ListOrTuple[str]]
-    consensus_mark_gte: Optional[float]
-    consensus_mark_lte: Optional[float]
-    created_at_gte: Optional[str]
-    created_at_lte: Optional[str]
-    external_id_in: Optional[list[str]]
-    external_id_strictly_in: Optional[list[str]]
-    honeypot_mark_gte: Optional[float]
-    honeypot_mark_lte: Optional[float]
-    inference_mark_gte: Optional[float]
-    inference_mark_lte: Optional[float]
-    issue_status: Optional[IssueStatus]
-    issue_type: Optional[IssueType]
-    label_author_in: Optional[list[str]]
-    label_category_search: Optional[str]
-    label_labeler_in: Optional[ListOrTuple[str]]
-    label_labeler_not_in: Optional[ListOrTuple[str]]
-    label_reviewer_in: Optional[ListOrTuple[str]]
-    label_reviewer_not_in: Optional[ListOrTuple[str]]
-    metadata_where: Optional[dict[str, Any]]
-    skipped: Optional[bool]
-    status_in: Optional[list[AssetStatus]]
-    step_name_in: Optional[list[str]]
-    step_id_in: Optional[list[str]]
-    step_status_in: Optional[list[StatusInStep]]
-    group_name_in: Optional[list[str]]
-    group_name_not_in: Optional[list[str]]
+def _warn_of_deprecations(label_format: LabelFormat, export_type: ExportType) -> None:
+    if label_format in DEPRECATED_YOLO_FORMATS:
+        warnings.warn(
+            f'The "{label_format}" format is deprecated and will be removed in a future release:'
+            ' export in the "yolo" format instead (kili.exports.yolo(), fmt="yolo" or'
+            " --output-format yolo), the YOLO dataset the Kili app exports.",
+            DeprecationWarning,
+            stacklevel=_CALLER_STACK_LEVEL,
+        )
+    if export_type == "latest":
+        warnings.warn(
+            "Export type 'latest' is deprecated and will be removed in a future version."
+            " Please use 'latest_from_last_step' instead.",
+            DeprecationWarning,
+            stacklevel=_CALLER_STACK_LEVEL,
+        )
 
 
 class ExportNamespace(DomainNamespace):
-    """Export domain namespace providing export-related operations."""
+    """The exports of the labels of a project, in the Kili format or in a format of the trade.
 
-    def __init__(self, client, gateway):
+    An export writes a zip archive, and returns its path. The archive holds a `README.kili.txt`
+    that says what was exported, the label files in the layout of the format, and, when asked
+    for, the media of the assets.
+
+    The labels exported are the ones of the types `DEFAULT` and `REVIEW`, unless
+    `label_type_in` says otherwise, and by default the latest ones of the last step of the
+    workflow, which `export_type` changes:
+
+    - `"latest_from_last_step"`: the latest label of each labeler, in the last step an asset
+      went through.
+    - `"latest_from_all_steps"`: the latest label of each labeler, in each step of the workflow.
+    - `"normal"`: all the labels.
+    - `"latest"`: the latest label of each asset. Deprecated: use `"latest_from_last_step"`.
+
+    Examples:
+        >>> kili = Kili()
+        >>> archive = kili.exports.kili(project_id="my_project", output_path="export.zip")
+        >>> kili.exports.yolo(
+        ...     project_id="my_project", output_path="yolo.zip", layout="merged", with_assets=False
+        ... )
+        >>> dataframe = kili.exports.dataframe(project_id="my_project")
+    """
+
+    def __init__(self, client) -> None:
         """Initialize the exports namespace.
 
         Args:
             client: The Kili client instance
-            gateway: The KiliAPIGateway instance for API operations
         """
-        super().__init__(client, gateway, "exports")
-        self.raw = self.kili
+        super().__init__(client, "exports")
 
-    def _get_workflow_version(self, project_id: str) -> Optional[str]:
-        """Get the workflow version for a project.
-
-        Args:
-            project_id: The project identifier
-
-        Returns:
-            The workflow version ("V1" or "V2") or None if project not found
-        """
-        project = self._gateway.get_project(
-            project_id=ProjectId(project_id), fields=["workflowVersion"]
-        )
-
-        if not project:
-            return None
-
-        return project.get("workflowVersion")
-
-    def _get_optimal_export_type(self, workflow_version: Optional[str]) -> ExportType:
-        """Determine the optimal export type based on project workflow configuration.
-
-        For legacy workflow projects, uses "latest"
-        which queries the singular latestLabel field for better performance.
-
-        For multi-step and multi-group workflow projects, uses "latest_from_last_step"
-        which queries the plural latestLabels field to support multiple annotators.
-
-        Args:
-            workflow_version: The workflow version ("V1", "V2", "V3" or None)
-
-        Returns:
-            The optimal export type for this project
-        """
-        if workflow_version in ("V2", "V3"):
-            return "latest_from_last_step"
-        return "latest"
-
-    def _validate_export_type_compatibility(
-        self, workflow_version: Optional[str], export_type: ExportType
-    ) -> None:
-        """Validate that the export type is compatible with the project workflow.
-
-        Legacy workflow projects cannot use the export types of the multi-step and multi-group workflows:
-        - latest_from_last_step: Uses latestLabels field
-        - latest_from_all_steps: Uses labels with isLastForStep
-
-        Args:
-            workflow_version: The workflow version ("V1", "V2", "V3" or None)
-            export_type: The requested export type
-
-        Raises:
-            ValueError: If the export type is incompatible with the project workflow version
-        """
-        if export_type not in ("latest_from_last_step", "latest_from_all_steps"):
-            return
-
-        if workflow_version == "V1":
-            raise ValueError(
-                f"Export type '{export_type}' is not compatible with the legacy workflow. "
-                f"Legacy workflow projects should use export_type='latest' or 'normal'. "
-                f"The '{export_type}' export type is designed for the multi-step and "
-                f"multi-group workflows."
-            )
-
-    @deprecated(
-        "'exports' is a namespace, not a callable method. "
-        "Use kili.exports.kili() or other available methods instead."
-    )
-    def __call__(self, *args, **kwargs):
-        """Raise a helpful error when namespace is called like a method.
-
-        This provides guidance to users migrating from the legacy API
-        where exports were accessed via kili.exports(...) to the new domain API
-        where they use kili.exports.kili(...) or other format-specific methods.
-        """
-        available_methods = get_available_methods(self)
-        methods_str = ", ".join(f"kili.{self._domain_name}.{m}()" for m in available_methods)
-        raise TypeError(
-            f"'{self._domain_name}' is a namespace, not a callable method. "
-            f"The legacy API has been replaced with the domain API.\n"
-            f"Available export formats: {methods_str}\n"
-            f"Example: kili.{self._domain_name}.kili(...) or kili.{self._domain_name}.coco(...)"
-        )
-
+    @typechecked
     def kili(
         self,
         project_id: str,
-        output_path: str,
-        with_assets: Optional[bool] = False,
-        disable_tqdm: Optional[bool] = False,
-        filter: Optional[ExportAssetFilter] = None,
-        include_sent_back_labels: Optional[bool] = None,
-        label_type_in: Optional[list[LabelType]] = None,
-        single_file: Optional[bool] = False,
-        export_type: Optional[ExportType] = None,
+        output_path: Union[str, Path],
+        *,
+        with_assets: bool = False,
+        disable_tqdm: Optional[bool] = None,
+        filter: Optional[AssetFilter] = None,
+        include_sent_back_labels: bool = True,
+        label_type_in: Optional[Sequence[LabelType]] = None,
+        single_file: bool = False,
+        export_type: ExportType = "latest_from_last_step",
         ontology_version: OntologyVersionFilter = "all",
         normalized_coordinates: Optional[bool] = None,
-    ):
-        """Export project labels in Kili native format.
+    ) -> Path:
+        """Export the labels of a project in the Kili format.
 
-        Kili native format exports annotations as JSON files containing the raw label data
-        with all metadata and annotation details preserved.
+        The archive holds a JSON file per asset, `labels/<external id>.json`: the asset with
+        its labels, as Kili stores them. The files the labels answer file jobs with are
+        beside it, in `labels/<external id>/`.
+
+        The labels of an image, of a PDF and of a video hold their coordinates in pixels
+        beside the normalized ones. They need the size of the asset: an asset that does not
+        hold it is left out, and the README lists it and says what to do. The assets of a
+        geospatial project labeled in the pixel grid of its images get them too.
 
         Args:
-            project_id: Identifier of the project.
-            output_path: Relative or full path of the archive that will contain
-                the exported data.
-            with_assets: Download the assets in the export.
-            disable_tqdm: Disable the progress bar if True.
-            filter: Optional dictionary to filter assets whose labels are exported.
-                See `ExportAssetFilter` for available filter options.
-            include_sent_back_labels: If True, the export will include the labels that
-                have been sent back.
-            label_type_in: Optional list of label type. Exported assets should have a label
-                whose type belongs to that list.
-                By default, only `DEFAULT` and `REVIEW` labels are exported.
-            single_file: If True, all labels are exported in a single JSON file.
-            export_type: Type of export. If not specified, automatically selects the optimal type:
-                - For legacy workflow projects: uses `"latest"` (single label per asset)
-                - For multi-step or multi-group workflow projects: uses `"latest_from_last_step"`
-                  (supports multiple annotators)
-
-                Available options:
-                - `"latest_from_last_step"`: exports the latest labels from the last workflow step
-                  (uses `latestLabels` field, supports multiple annotators).
-                - `"latest_from_all_steps"`: exports latest labels from all workflow steps
-                - `"latest"`: exports the latest label for each asset
-                  (deprecated, use `"latest_from_last_step"` instead).
-                - `"normal"`: exports all labels for each asset.
-            ontology_version: With ontology versioning on for the project, `"all"` exports the
-                labels of every ontology version and `"current"` those of the project's current
-                one, with, in `ontologies/`, the ontology of each version used and a manifest of
-                the labels written: for `"normal"`, each step's latest labels, or each labeler's on
-                a legacy workflow project, where an export from the app also holds those replaced.
-            normalized_coordinates: If True, the `(x, y)` vertices keep their normalized
-                coordinates alone. Otherwise pixel ones are added, which need the asset's size:
-                an `IMAGE`, `VIDEO` or `PDF` asset without it is left out, listed in the README.
-                A `GEOSPATIAL` project gets them only where labeled in image pixel coordinates.
+            project_id: Id of the project.
+            output_path: Path of the zip archive to write.
+            with_assets: Whether to download the media of the assets into the archive, in
+                `assets/`.
+            disable_tqdm: If `True`, the progress bars will be disabled.
+            filter: The assets to export. See `AssetFilter`. The types of the labels are
+                given by `label_type_in`.
+            include_sent_back_labels: Whether to export the labels that were sent back to
+                the queue.
+            label_type_in: Types of the labels to export. By default `DEFAULT` and `REVIEW`.
+            single_file: Whether to write all the assets in one file, `data.json`.
+            export_type: The labels of an asset to export: see the namespace.
+            ontology_version: With ontology versioning activated for the project, `"all"`
+                exports the labels of every version of the ontology and `"current"` the ones
+                of the current version. The archive then holds, in `ontologies/`, the ontology
+                of each version used and a manifest of the labels written.
+            normalized_coordinates: If `True`, the labels keep their normalized coordinates
+                alone, and no asset is left out for its size. Only `None` exports an image
+                project whose assets are GeoTIFFs labeled in latitudes and longitudes.
 
         Returns:
-            Export information or None if export failed.
+            The path of the archive.
+
+        Raises:
+            NotFound: the API returns no project for this id.
+            GraphQLError: the API refuses the request, as it does for a project that does not
+                exist, or that you do not have access to.
+            ValueError: the filter is not valid.
+            NotCompatibleOptions: the options do not go with the project: the media of a
+                project connected to a cloud storage, `ontology_version="current"` without
+                ontology versioning, `normalized_coordinates` with GeoTIFF assets.
+            JsonResponseDownloadError: the `json_response` of a label could not be downloaded.
+            AssetFileDownloadError: a file of an asset could not be downloaded.
+
+        Examples:
+            >>> archive = kili.exports.kili(project_id="my_project", output_path="export.zip")
+
+            >>> # The reviewed labels of two assets, with their media, in one file
+            >>> kili.exports.kili(
+            ...     project_id="my_project",
+            ...     output_path="export.zip",
+            ...     with_assets=True,
+            ...     single_file=True,
+            ...     label_type_in=[LabelType.REVIEW],
+            ...     filter={"external_id_strictly_in": ["image_1", "image_2"]},
+            ... )
         """
+        _warn_of_deprecations("kili", export_type)
+        label_types = export_label_types(label_type_in)
+        where = asset_where(self._api, project_id, export_filter(filter, label_types))
         return self._export(
-            project_id=project_id,
-            output_path=output_path,
-            with_assets=with_assets,
-            disable_tqdm=disable_tqdm,
-            filter=filter,
-            include_sent_back_labels=include_sent_back_labels,
-            label_type_in=label_type_in,
-            normalized_coordinates=normalized_coordinates,
-            fmt="kili",
-            single_file=bool(single_file),
-            export_type=export_type,
-            ontology_version=ontology_version,
+            ExportOptions(
+                project_id=project_id,
+                where=where,
+                label_format="kili",
+                export_type=export_type,
+                label_types=label_types,
+                output_file=Path(output_path),
+                with_assets=with_assets,
+                include_sent_back_labels=include_sent_back_labels,
+                single_file=single_file,
+                normalized_coordinates=normalized_coordinates,
+                ontology_version=ontology_version,
+            ),
+            disable_tqdm,
         )
 
+    # `kili.exports.raw()` is `kili.exports.kili()`
+    raw = kili
+
+    @typechecked
     def coco(
         self,
         project_id: str,
-        output_path: str,
+        output_path: Union[str, Path],
+        *,
         annotation_modifier: Optional[CocoAnnotationModifier] = None,
-        with_assets: Optional[bool] = True,
-        disable_tqdm: Optional[bool] = False,
-        filter: Optional[ExportAssetFilter] = None,
-        include_sent_back_labels: Optional[bool] = None,
-        label_type_in: Optional[list[LabelType]] = None,
+        with_assets: bool = True,
+        disable_tqdm: Optional[bool] = None,
+        filter: Optional[AssetFilter] = None,
+        include_sent_back_labels: bool = True,
+        label_type_in: Optional[Sequence[LabelType]] = None,
         layout: SplitOption = "split",
-        export_type: Optional[ExportType] = None,
+        export_type: ExportType = "latest_from_last_step",
         ontology_version: OntologyVersionFilter = "all",
-    ):
-        """Export project labels in COCO format.
+    ) -> Path:
+        """Export the labels of a project in the COCO format.
 
-        COCO format exports annotations in JSON format with image metadata and
-        category information, suitable for object detection and segmentation tasks.
+        The bounding boxes, the polygons and the semantic segmentations of the images and of
+        the videos are exported, in pixels. The archive holds a `labels.json` file, or one per
+        job, and the media in `data/`.
 
         Args:
-            project_id: Identifier of the project.
-            output_path: Relative or full path of the archive that will contain
-                the exported data.
-            annotation_modifier: Function that takes the COCO annotation, the
-                COCO image, and the Kili annotation, and returns an updated COCO annotation.
-            with_assets: Download the assets in the export.
-            disable_tqdm: Disable the progress bar if True.
-            filter: Optional dictionary to filter assets whose labels are exported.
-                See `ExportAssetFilter` for available filter options.
-            include_sent_back_labels: If True, the export will include the labels that
-                have been sent back.
-            label_type_in: Optional list of label type. Exported assets should have a label
-                whose type belongs to that list.
-                By default, only `DEFAULT` and `REVIEW` labels are exported.
-            layout: Layout of the exported files. "split" means there is one folder
-                per job, "merged" that there is one folder with every labels.
-            export_type: Type of export. If not specified, automatically selects the optimal type:
-                - For legacy workflow projects: uses `"latest"` (single label per asset)
-                - For multi-step or multi-group workflow projects: uses `"latest_from_last_step"`
-                  (supports multiple annotators)
-
-                Available options:
-                - `"latest_from_last_step"`: exports the latest labels from the last workflow step
-                  (uses `latestLabels` field, supports multiple annotators).
-                - `"latest_from_all_steps"`: exports latest labels from all workflow steps
-                - `"latest"`: exports the latest label for each asset
-                  (deprecated, use `"latest_from_last_step"` instead).
-                - `"normal"`: exports all labels for each asset.
-            ontology_version: With ontology versioning on for the project, `"all"` exports the
-                labels of every ontology version and `"current"` those of the project's current
-                one, with, in `ontologies/`, the ontology of each version used and a manifest of
-                the labels written: for `"normal"`, each step's latest labels, or each labeler's on
-                a legacy workflow project, where an export from the app also holds those replaced.
+            project_id: Id of the project.
+            output_path: Path of the zip archive to write.
+            annotation_modifier: Function called with each COCO annotation, the COCO image
+                it is on and the Kili annotation it comes from, which returns the COCO
+                annotation to write.
+            with_assets: Whether to download the media of the assets into the archive. The
+                size of an image that Kili does not hold is read from its file.
+            disable_tqdm: If `True`, the progress bars will be disabled.
+            filter: The assets to export. See `AssetFilter`. The types of the labels are
+                given by `label_type_in`.
+            include_sent_back_labels: Whether to export the labels that were sent back to
+                the queue.
+            label_type_in: Types of the labels to export. By default `DEFAULT` and `REVIEW`.
+            layout: `"split"` writes a `labels.json` per job, in a folder named after the
+                job; `"merged"` writes a single one for all the jobs.
+            export_type: The labels of an asset to export: see the namespace.
+            ontology_version: With ontology versioning activated for the project, `"all"`
+                exports the labels of every version of the ontology and `"current"` the ones
+                of the current version. The archive then holds, in `ontologies/`, the ontology
+                of each version used and a manifest of the labels written.
 
         Returns:
-            Export information or None if export failed.
+            The path of the archive.
+
+        Raises:
+            NotFound: the API returns no project for this id.
+            GraphQLError: the API refuses the request, as it does for a project that does not
+                exist, or that you do not have access to.
+            ValueError: the filter is not valid.
+            NotCompatibleInputType: the project has neither images nor videos.
+            NoCompatibleJobError: the project has no job with bounding boxes or segmentations.
+            NotCompatibleOptions: the options do not go with the project: the media of a
+                project connected to a cloud storage, `ontology_version="current"` without
+                ontology versioning, GeoTIFF assets labeled in latitudes and longitudes.
+            NotExportableAssetError: Kili does not hold the size of an asset, and the export
+                is made without the media.
+            JsonResponseDownloadError: the `json_response` of a label could not be downloaded.
+            AssetFileDownloadError: a file of an asset could not be downloaded.
+
+        Examples:
+            >>> archive = kili.exports.coco(project_id="my_project", output_path="coco.zip")
+
+            >>> # One labels.json for all the jobs, each annotation with the id of its object
+            >>> def with_mid(coco_annotation, coco_image, kili_annotation):
+            ...     return {**coco_annotation, "mid": kili_annotation["mid"]}
+            >>> kili.exports.coco(
+            ...     project_id="my_project",
+            ...     output_path="coco.zip",
+            ...     layout="merged",
+            ...     annotation_modifier=with_mid,
+            ... )
         """
+        _warn_of_deprecations("coco", export_type)
+        label_types = export_label_types(label_type_in)
+        where = asset_where(self._api, project_id, export_filter(filter, label_types))
         return self._export(
-            project_id=project_id,
-            annotation_modifier=annotation_modifier,
-            output_path=output_path,
-            with_assets=with_assets,
-            disable_tqdm=disable_tqdm,
-            filter=filter,
-            include_sent_back_labels=include_sent_back_labels,
-            label_type_in=label_type_in,
-            layout=layout,
-            fmt="coco",
-            export_type=export_type,
-            ontology_version=ontology_version,
+            ExportOptions(
+                project_id=project_id,
+                where=where,
+                label_format="coco",
+                export_type=export_type,
+                label_types=label_types,
+                output_file=Path(output_path),
+                with_assets=with_assets,
+                include_sent_back_labels=include_sent_back_labels,
+                split_option=layout,
+                annotation_modifier=annotation_modifier,
+                ontology_version=ontology_version,
+            ),
+            disable_tqdm,
         )
 
+    @typechecked
     def yolo(
         self,
         project_id: str,
-        output_path: str,
+        output_path: Union[str, Path],
+        *,
         layout: SplitOption = "split",
-        with_assets: Optional[bool] = True,
-        disable_tqdm: Optional[bool] = False,
-        filter: Optional[ExportAssetFilter] = None,
-        include_sent_back_labels: Optional[bool] = None,
-        label_type_in: Optional[list[LabelType]] = None,
-        export_type: Optional[ExportType] = None,
+        with_assets: bool = True,
+        disable_tqdm: Optional[bool] = None,
+        filter: Optional[AssetFilter] = None,
+        include_sent_back_labels: bool = True,
+        label_type_in: Optional[Sequence[LabelType]] = None,
+        export_type: ExportType = "latest_from_last_step",
         bbox_as: YoloBoundingBoxes = "box",
         ontology_version: OntologyVersionFilter = "all",
-    ):
-        """Export project labels in the YOLO format, the one the Kili app exports.
+    ) -> Path:
+        """Export the labels of a project in the YOLO format, the one the Kili app exports.
 
-        The YOLO format exports annotations with normalized coordinates, in the Ultralytics
-        dataset format that every YOLO version from v5 to YOLO26 reads: a data.yaml file and a
-        .txt file per image. It writes a dataset per task the project's jobs give:
+        The labels of the images and of the videos are exported with normalized coordinates,
+        as the Ultralytics dataset every YOLO version from v5 on reads: a `data.yaml` file and
+        a `.txt` file per image. A dataset is written per task the jobs of the project give:
 
-        - The bounding boxes' task, when the project has a bounding box job, by `bbox_as`:
-          Detect, the upright box around each; OBB, their four corners, so a rotated box keeps
-          its angle; or Segment, their four corners beside the polygons.
-        - Segment, a polygon per polygon and semantic segmentation part, when the project has a
-          polygon or semantic job.
+        - The task of the bounding boxes, when the project has a bounding box job, chosen by
+          `bbox_as`: Detect, the upright box around each; OBB, their four corners, so that a
+          rotated box keeps its angle; or Segment, their four corners beside the polygons.
+        - Segment, a polygon per polygon and per part of a semantic segmentation, when the
+          project has a polygon or semantic job.
 
-        With `layout="split"`, each job's folder is written for its own task: Segment for a job
-        with a polygon or semantic tool, its bounding boxes as polygons; the bounding boxes' task
-        otherwise. With `layout="merged"` and two tasks, each dataset goes in its own folder,
-        `detect/` or `obb/`, and `segment/`, beside the shared `images/`; with one task, at the
-        root of the archive. Points, lines, pose and classification are not exported.
+        With `layout="split"`, the folder of each job is written for its own task: Segment for
+        a job with a polygon or semantic tool, its bounding boxes as polygons; the task of the
+        bounding boxes otherwise. With `layout="merged"` and two tasks, each dataset goes in a
+        folder of its own, `detect/` or `obb/`, and `segment/`, beside the shared `images/`;
+        with one task, at the root of the archive. Points, lines, poses and classifications are
+        not exported.
 
         Args:
-            project_id: Identifier of the project.
-            output_path: Relative or full path of the archive that will contain
-                the exported data.
-            layout: Layout of the exported files. "split" means there is one folder
-                per job, "merged" that there is one folder with every labels.
-            bbox_as: How the bounding boxes are written: `"box"`, the upright box around each, for
-                Detect; `"obb"`, their four corners, for OBB; `"polygon"`, their four corners, in
-                Segment.
-            with_assets: Download the assets in the export.
-            disable_tqdm: Disable the progress bar if True.
-            filter: Optional dictionary to filter assets whose labels are exported.
-                See `ExportAssetFilter` for available filter options.
-            label_type_in: Optional list of label type. Exported assets should have a label
-                whose type belongs to that list.
-                By default, only `DEFAULT` and `REVIEW` labels are exported.
-            include_sent_back_labels: If True, the export will include the labels that
-                have been sent back.
-            export_type: Type of export. If not specified, automatically selects the optimal type:
-                - For legacy workflow projects: uses `"latest"` (single label per asset)
-                - For multi-step or multi-group workflow projects: uses `"latest_from_last_step"`
-                  (supports multiple annotators)
-
-                Available options:
-                - `"latest_from_last_step"`: exports the latest labels from the last workflow step
-                  (uses `latestLabels` field, supports multiple annotators).
-                - `"latest_from_all_steps"`: exports latest labels from all workflow steps
-                - `"latest"`: exports the latest label for each asset
-                  (deprecated, use `"latest_from_last_step"` instead).
-                - `"normal"`: exports all labels for each asset.
-            ontology_version: With ontology versioning on for the project, `"all"` exports the
-                labels of every ontology version and `"current"` those of the project's current
-                one, with, in `ontologies/`, the ontology of each version used and a manifest of
-                the labels written: for `"normal"`, each step's latest labels, or each labeler's on
-                a legacy workflow project, where an export from the app also holds those replaced.
+            project_id: Id of the project.
+            output_path: Path of the zip archive to write.
+            layout: `"split"` writes a folder per job, `"merged"` a dataset for all the jobs.
+            with_assets: Whether to download the images into the archive, in `images/`.
+                Without them, `images/remote_assets.csv` lists the URL of each image.
+            disable_tqdm: If `True`, the progress bars will be disabled.
+            filter: The assets to export. See `AssetFilter`. The types of the labels are
+                given by `label_type_in`.
+            include_sent_back_labels: Whether to export the labels that were sent back to
+                the queue.
+            label_type_in: Types of the labels to export. By default `DEFAULT` and `REVIEW`.
+            export_type: The labels of an asset to export: see the namespace.
+            bbox_as: How the bounding boxes are written: `"box"`, the upright box around
+                each, for Detect; `"obb"`, their four corners, for OBB; `"polygon"`, their four
+                corners, in Segment.
+            ontology_version: With ontology versioning activated for the project, `"all"`
+                exports the labels of every version of the ontology and `"current"` the ones
+                of the current version. The archive then holds, in `ontologies/`, the ontology
+                of each version used and a manifest of the labels written.
 
         Returns:
-            Export information or None if export failed.
+            The path of the archive.
+
+        Raises:
+            NotFound: the API returns no project for this id.
+            GraphQLError: the API refuses the request, as it does for a project that does not
+                exist, or that you do not have access to.
+            ValueError: the filter is not valid.
+            NotCompatibleInputType: the project has neither images nor videos.
+            NoCompatibleJobError: the project has no job the format exports.
+            NotCompatibleOptions: the options do not go with the project: the media of a
+                project connected to a cloud storage, `ontology_version="current"` without
+                ontology versioning, GeoTIFF assets labeled in latitudes and longitudes.
+            JsonResponseDownloadError: the `json_response` of a label could not be downloaded.
+            AssetFileDownloadError: a file of an asset could not be downloaded.
+
+        Examples:
+            >>> archive = kili.exports.yolo(project_id="my_project", output_path="yolo.zip")
+
+            >>> # One dataset for all the jobs, the rotated boxes keeping their angle
+            >>> kili.exports.yolo(
+            ...     project_id="my_project", output_path="yolo.zip", layout="merged", bbox_as="obb"
+            ... )
         """
+        _warn_of_deprecations("yolo", export_type)
+        label_types = export_label_types(label_type_in)
+        where = asset_where(self._api, project_id, export_filter(filter, label_types))
         return self._export(
-            project_id=project_id,
-            output_path=output_path,
-            with_assets=with_assets,
-            disable_tqdm=disable_tqdm,
-            filter=filter,
-            include_sent_back_labels=include_sent_back_labels,
-            label_type_in=label_type_in,
-            layout=layout,
-            bbox_as=bbox_as,
-            fmt="yolo",
-            export_type=export_type,
-            ontology_version=ontology_version,
+            ExportOptions(
+                project_id=project_id,
+                where=where,
+                label_format="yolo",
+                export_type=export_type,
+                label_types=label_types,
+                output_file=Path(output_path),
+                with_assets=with_assets,
+                include_sent_back_labels=include_sent_back_labels,
+                split_option=layout,
+                bbox_as=bbox_as,
+                ontology_version=ontology_version,
+            ),
+            disable_tqdm,
         )
 
     @deprecated(
@@ -394,70 +412,76 @@ class ExportNamespace(DomainNamespace):
         " Kili app exports.",
         category=None,
     )
+    @typechecked
     def yolo_v4(
         self,
         project_id: str,
-        output_path: str,
+        output_path: Union[str, Path],
+        *,
         layout: SplitOption = "split",
-        with_assets: Optional[bool] = True,
-        disable_tqdm: Optional[bool] = False,
-        filter: Optional[ExportAssetFilter] = None,
-        include_sent_back_labels: Optional[bool] = None,
-        label_type_in: Optional[list[LabelType]] = None,
-        export_type: Optional[ExportType] = None,
-    ):
-        """Export project labels in YOLO v4 format, deprecated: use `yolo()`.
+        with_assets: bool = True,
+        disable_tqdm: Optional[bool] = None,
+        filter: Optional[AssetFilter] = None,
+        include_sent_back_labels: bool = True,
+        label_type_in: Optional[Sequence[LabelType]] = None,
+        export_type: ExportType = "latest_from_last_step",
+    ) -> Path:
+        """Export the labels of a project in the YOLO v4 format.
 
-        Deprecated: `yolo()` exports the YOLO format the Kili app exports. YOLO v4 still
-        works, with a `DeprecationWarning`, until a later release removes it.
+        Deprecated: use `yolo`, the YOLO format the Kili app exports. A call warns of it.
 
-        YOLO v4 format exports annotations with normalized coordinates for the Detect task:
-        a classes.txt file and a .txt file per image, a box per bounding box, the upright box
-        around it. It has no other task: polygons, semantic segmentations, points, lines, pose and
-        classification are not exported. For segmentation, use `yolo()`.
+        The bounding boxes of the images and of the videos are exported with normalized
+        coordinates: a `classes.txt` file and a `.txt` file per image.
 
         Args:
-            project_id: Identifier of the project.
-            output_path: Relative or full path of the archive that will contain
-                the exported data.
-            layout: Layout of the exported files. "split" means there is one folder
-                per job, "merged" that there is one folder with every labels.
-            with_assets: Download the assets in the export.
-            disable_tqdm: Disable the progress bar if True.
-            filter: Optional dictionary to filter assets whose labels are exported.
-                See `ExportAssetFilter` for available filter options.
-            label_type_in: Optional list of label type. Exported assets should have a label
-                whose type belongs to that list.
-                By default, only `DEFAULT` and `REVIEW` labels are exported.
-            include_sent_back_labels: If True, the export will include the labels that
-                have been sent back.
-            export_type: Type of export. If not specified, automatically selects the optimal type:
-                - For legacy workflow projects: uses `"latest"` (single label per asset)
-                - For multi-step or multi-group workflow projects: uses `"latest_from_last_step"`
-                  (supports multiple annotators)
-
-                Available options:
-                - `"latest_from_last_step"`: exports the latest labels from the last workflow step
-                  (uses `latestLabels` field, supports multiple annotators).
-                - `"latest_from_all_steps"`: exports latest labels from all workflow steps
-                - `"latest"`: exports the latest label for each asset
-                  (deprecated, use `"latest_from_last_step"` instead).
-                - `"normal"`: exports all labels for each asset.
+            project_id: Id of the project.
+            output_path: Path of the zip archive to write.
+            layout: `"split"` writes a folder per job, `"merged"` a dataset for all the jobs.
+            with_assets: Whether to download the images into the archive, in `images/`.
+                Without them, `images/remote_assets.csv` lists the URL of each image.
+            disable_tqdm: If `True`, the progress bars will be disabled.
+            filter: The assets to export. See `AssetFilter`. The types of the labels are
+                given by `label_type_in`.
+            include_sent_back_labels: Whether to export the labels that were sent back to
+                the queue.
+            label_type_in: Types of the labels to export. By default `DEFAULT` and `REVIEW`.
+            export_type: The labels of an asset to export: see the namespace.
 
         Returns:
-            Export information or None if export failed.
+            The path of the archive.
+
+        Raises:
+            NotFound: the API returns no project for this id.
+            GraphQLError: the API refuses the request, as it does for a project that does not
+                exist, or that you do not have access to.
+            ValueError: the filter is not valid.
+            NotCompatibleInputType: the project has neither images nor videos.
+            NoCompatibleJobError: the project has no bounding box job.
+            NotCompatibleOptions: the options do not go with the project: the media of a
+                project connected to a cloud storage, GeoTIFF assets labeled in latitudes and
+                longitudes.
+            JsonResponseDownloadError: the `json_response` of a label could not be downloaded.
+            AssetFileDownloadError: a file of an asset could not be downloaded.
+
+        Examples:
+            >>> archive = kili.exports.yolo_v4(project_id="my_project", output_path="yolo.zip")
         """
+        _warn_of_deprecations("yolo_v4", export_type)
+        label_types = export_label_types(label_type_in)
+        where = asset_where(self._api, project_id, export_filter(filter, label_types))
         return self._export(
-            project_id=project_id,
-            output_path=output_path,
-            with_assets=with_assets,
-            disable_tqdm=disable_tqdm,
-            filter=filter,
-            include_sent_back_labels=include_sent_back_labels,
-            label_type_in=label_type_in,
-            layout=layout,
-            fmt="yolo_v4",
-            export_type=export_type,
+            ExportOptions(
+                project_id=project_id,
+                where=where,
+                label_format="yolo_v4",
+                export_type=export_type,
+                label_types=label_types,
+                output_file=Path(output_path),
+                with_assets=with_assets,
+                include_sent_back_labels=include_sent_back_labels,
+                split_option=layout,
+            ),
+            disable_tqdm,
         )
 
     @deprecated(
@@ -465,86 +489,81 @@ class ExportNamespace(DomainNamespace):
         " Kili app exports.",
         category=None,
     )
+    @typechecked
     def yolo_v5(
         self,
         project_id: str,
-        output_path: str,
+        output_path: Union[str, Path],
+        *,
         layout: SplitOption = "split",
-        with_assets: Optional[bool] = True,
-        disable_tqdm: Optional[bool] = False,
-        filter: Optional[ExportAssetFilter] = None,
-        include_sent_back_labels: Optional[bool] = None,
-        label_type_in: Optional[list[LabelType]] = None,
-        export_type: Optional[ExportType] = None,
+        with_assets: bool = True,
+        disable_tqdm: Optional[bool] = None,
+        filter: Optional[AssetFilter] = None,
+        include_sent_back_labels: bool = True,
+        label_type_in: Optional[Sequence[LabelType]] = None,
+        export_type: ExportType = "latest_from_last_step",
         bbox_as: YoloBoundingBoxes = "box",
-    ):
-        """Export project labels in YOLO v5 format, deprecated: use `yolo()`.
+    ) -> Path:
+        """Export the labels of a project in the YOLO v5 format.
 
-        Deprecated: `yolo()` exports the YOLO format the Kili app exports. YOLO v5 still
-        works, with a `DeprecationWarning`, until a later release removes it.
+        Deprecated: use `yolo`, the YOLO format the Kili app exports. A call warns of it.
 
-        YOLO v5 format exports annotations with normalized coordinates, in the Ultralytics
-        dataset format that every YOLO version from v5 to YOLO26 reads: a data.yaml file and a
-        .txt file per image. It writes a dataset per task the project's jobs give:
-
-        - The bounding boxes' task, when the project has a bounding box job, by `bbox_as`:
-          Detect, the upright box around each; OBB, their four corners, so a rotated box keeps
-          its angle; or Segment, their four corners beside the polygons.
-        - Segment, a polygon per polygon and semantic segmentation part, when the project has a
-          polygon or semantic job.
-
-        With `layout="split"`, each job's folder is written for its own task: Segment for a job
-        with a polygon or semantic tool, its bounding boxes as polygons; the bounding boxes' task
-        otherwise. With `layout="merged"` and two tasks, each dataset goes in its own folder,
-        `detect/` or `obb/`, and `segment/`, beside the shared `images/`; with one task, at the
-        root of the archive. Points, lines, pose and classification are not exported.
+        The files are the ones of `yolo`, with the classes of `data.yaml` written as YOLO v5
+        reads them.
 
         Args:
-            project_id: Identifier of the project.
-            output_path: Relative or full path of the archive that will contain
-                the exported data.
-            layout: Layout of the exported files. "split" means there is one folder
-                per job, "merged" that there is one folder with every labels.
-            bbox_as: How the bounding boxes are written: `"box"`, the upright box around each, for
-                Detect; `"obb"`, their four corners, for OBB; `"polygon"`, their four corners, in
-                Segment.
-            with_assets: Download the assets in the export.
-            disable_tqdm: Disable the progress bar if True.
-            filter: Optional dictionary to filter assets whose labels are exported.
-                See `ExportAssetFilter` for available filter options.
-            label_type_in: Optional list of label type. Exported assets should have a label
-                whose type belongs to that list.
-                By default, only `DEFAULT` and `REVIEW` labels are exported.
-            include_sent_back_labels: If True, the export will include the labels that
-                have been sent back.
-            export_type: Type of export. If not specified, automatically selects the optimal type:
-                - For legacy workflow projects: uses `"latest"` (single label per asset)
-                - For multi-step or multi-group workflow projects: uses `"latest_from_last_step"`
-                  (supports multiple annotators)
-
-                Available options:
-                - `"latest_from_last_step"`: exports the latest labels from the last workflow step
-                  (uses `latestLabels` field, supports multiple annotators).
-                - `"latest_from_all_steps"`: exports latest labels from all workflow steps
-                - `"latest"`: exports the latest label for each asset
-                  (deprecated, use `"latest_from_last_step"` instead).
-                - `"normal"`: exports all labels for each asset.
+            project_id: Id of the project.
+            output_path: Path of the zip archive to write.
+            layout: `"split"` writes a folder per job, `"merged"` a dataset for all the jobs.
+            with_assets: Whether to download the images into the archive, in `images/`.
+                Without them, `images/remote_assets.csv` lists the URL of each image.
+            disable_tqdm: If `True`, the progress bars will be disabled.
+            filter: The assets to export. See `AssetFilter`. The types of the labels are
+                given by `label_type_in`.
+            include_sent_back_labels: Whether to export the labels that were sent back to
+                the queue.
+            label_type_in: Types of the labels to export. By default `DEFAULT` and `REVIEW`.
+            export_type: The labels of an asset to export: see the namespace.
+            bbox_as: How the bounding boxes are written: `"box"`, the upright box around
+                each, for Detect; `"obb"`, their four corners, for OBB; `"polygon"`, their four
+                corners, in Segment.
 
         Returns:
-            Export information or None if export failed.
+            The path of the archive.
+
+        Raises:
+            NotFound: the API returns no project for this id.
+            GraphQLError: the API refuses the request, as it does for a project that does not
+                exist, or that you do not have access to.
+            ValueError: the filter is not valid.
+            NotCompatibleInputType: the project has neither images nor videos.
+            NoCompatibleJobError: the project has no job the format exports.
+            NotCompatibleOptions: the options do not go with the project: the media of a
+                project connected to a cloud storage, GeoTIFF assets labeled in latitudes and
+                longitudes.
+            JsonResponseDownloadError: the `json_response` of a label could not be downloaded.
+            AssetFileDownloadError: a file of an asset could not be downloaded.
+
+        Examples:
+            >>> archive = kili.exports.yolo_v5(project_id="my_project", output_path="yolo.zip")
         """
+        _warn_of_deprecations("yolo_v5", export_type)
+        label_types = export_label_types(label_type_in)
+        where = asset_where(self._api, project_id, export_filter(filter, label_types))
         return self._export(
-            project_id=project_id,
-            output_path=output_path,
-            with_assets=with_assets,
-            disable_tqdm=disable_tqdm,
-            filter=filter,
-            include_sent_back_labels=include_sent_back_labels,
-            label_type_in=label_type_in,
-            layout=layout,
-            bbox_as=bbox_as,
-            fmt="yolo_v5",
-            export_type=export_type,
+            ExportOptions(
+                project_id=project_id,
+                where=where,
+                label_format="yolo_v5",
+                export_type=export_type,
+                label_types=label_types,
+                output_file=Path(output_path),
+                with_assets=with_assets,
+                include_sent_back_labels=include_sent_back_labels,
+                split_option=layout,
+                bbox_as=bbox_as,
+            ),
+            disable_tqdm,
         )
 
     @deprecated(
@@ -552,86 +571,79 @@ class ExportNamespace(DomainNamespace):
         " Kili app exports.",
         category=None,
     )
+    @typechecked
     def yolo_v7(
         self,
         project_id: str,
-        output_path: str,
+        output_path: Union[str, Path],
+        *,
         layout: SplitOption = "split",
-        with_assets: Optional[bool] = True,
-        disable_tqdm: Optional[bool] = False,
-        filter: Optional[ExportAssetFilter] = None,
-        include_sent_back_labels: Optional[bool] = None,
-        label_type_in: Optional[list[LabelType]] = None,
-        export_type: Optional[ExportType] = None,
+        with_assets: bool = True,
+        disable_tqdm: Optional[bool] = None,
+        filter: Optional[AssetFilter] = None,
+        include_sent_back_labels: bool = True,
+        label_type_in: Optional[Sequence[LabelType]] = None,
+        export_type: ExportType = "latest_from_last_step",
         bbox_as: YoloBoundingBoxes = "box",
-    ):
-        """Export project labels in YOLO v7 format, deprecated: use `yolo()`.
+    ) -> Path:
+        """Export the labels of a project in the YOLO v7 format.
 
-        Deprecated: `yolo()` exports the YOLO format the Kili app exports. YOLO v7 still
-        works, with a `DeprecationWarning`, until a later release removes it.
-
-        YOLO v7 format exports annotations with normalized coordinates, in the Ultralytics
-        dataset format that every YOLO version from v5 to YOLO26 reads: a data.yaml file and a
-        .txt file per image. It writes a dataset per task the project's jobs give:
-
-        - The bounding boxes' task, when the project has a bounding box job, by `bbox_as`:
-          Detect, the upright box around each; OBB, their four corners, so a rotated box keeps
-          its angle; or Segment, their four corners beside the polygons.
-        - Segment, a polygon per polygon and semantic segmentation part, when the project has a
-          polygon or semantic job.
-
-        With `layout="split"`, each job's folder is written for its own task: Segment for a job
-        with a polygon or semantic tool, its bounding boxes as polygons; the bounding boxes' task
-        otherwise. With `layout="merged"` and two tasks, each dataset goes in its own folder,
-        `detect/` or `obb/`, and `segment/`, beside the shared `images/`; with one task, at the
-        root of the archive. Points, lines, pose and classification are not exported.
+        Deprecated: use `yolo`, the YOLO format the Kili app exports, which writes the same
+        files. A call warns of it.
 
         Args:
-            project_id: Identifier of the project.
-            output_path: Relative or full path of the archive that will contain
-                the exported data.
-            layout: Layout of the exported files. "split" means there is one folder
-                per job, "merged" that there is one folder with every labels.
-            bbox_as: How the bounding boxes are written: `"box"`, the upright box around each, for
-                Detect; `"obb"`, their four corners, for OBB; `"polygon"`, their four corners, in
-                Segment.
-            with_assets: Download the assets in the export.
-            disable_tqdm: Disable the progress bar if True.
-            filter: Optional dictionary to filter assets whose labels are exported.
-                See `ExportAssetFilter` for available filter options.
-            label_type_in: Optional list of label type. Exported assets should have a label
-                whose type belongs to that list.
-                By default, only `DEFAULT` and `REVIEW` labels are exported.
-            include_sent_back_labels: If True, the export will include the labels that
-                have been sent back.
-            export_type: Type of export. If not specified, automatically selects the optimal type:
-                - For legacy workflow projects: uses `"latest"` (single label per asset)
-                - For multi-step or multi-group workflow projects: uses `"latest_from_last_step"`
-                  (supports multiple annotators)
-
-                Available options:
-                - `"latest_from_last_step"`: exports the latest labels from the last workflow step
-                  (uses `latestLabels` field, supports multiple annotators).
-                - `"latest_from_all_steps"`: exports latest labels from all workflow steps
-                - `"latest"`: exports the latest label for each asset
-                  (deprecated, use `"latest_from_last_step"` instead).
-                - `"normal"`: exports all labels for each asset.
+            project_id: Id of the project.
+            output_path: Path of the zip archive to write.
+            layout: `"split"` writes a folder per job, `"merged"` a dataset for all the jobs.
+            with_assets: Whether to download the images into the archive, in `images/`.
+                Without them, `images/remote_assets.csv` lists the URL of each image.
+            disable_tqdm: If `True`, the progress bars will be disabled.
+            filter: The assets to export. See `AssetFilter`. The types of the labels are
+                given by `label_type_in`.
+            include_sent_back_labels: Whether to export the labels that were sent back to
+                the queue.
+            label_type_in: Types of the labels to export. By default `DEFAULT` and `REVIEW`.
+            export_type: The labels of an asset to export: see the namespace.
+            bbox_as: How the bounding boxes are written: `"box"`, the upright box around
+                each, for Detect; `"obb"`, their four corners, for OBB; `"polygon"`, their four
+                corners, in Segment.
 
         Returns:
-            Export information or None if export failed.
+            The path of the archive.
+
+        Raises:
+            NotFound: the API returns no project for this id.
+            GraphQLError: the API refuses the request, as it does for a project that does not
+                exist, or that you do not have access to.
+            ValueError: the filter is not valid.
+            NotCompatibleInputType: the project has neither images nor videos.
+            NoCompatibleJobError: the project has no job the format exports.
+            NotCompatibleOptions: the options do not go with the project: the media of a
+                project connected to a cloud storage, GeoTIFF assets labeled in latitudes and
+                longitudes.
+            JsonResponseDownloadError: the `json_response` of a label could not be downloaded.
+            AssetFileDownloadError: a file of an asset could not be downloaded.
+
+        Examples:
+            >>> archive = kili.exports.yolo_v7(project_id="my_project", output_path="yolo.zip")
         """
+        _warn_of_deprecations("yolo_v7", export_type)
+        label_types = export_label_types(label_type_in)
+        where = asset_where(self._api, project_id, export_filter(filter, label_types))
         return self._export(
-            project_id=project_id,
-            output_path=output_path,
-            with_assets=with_assets,
-            disable_tqdm=disable_tqdm,
-            filter=filter,
-            include_sent_back_labels=include_sent_back_labels,
-            label_type_in=label_type_in,
-            layout=layout,
-            bbox_as=bbox_as,
-            fmt="yolo_v7",
-            export_type=export_type,
+            ExportOptions(
+                project_id=project_id,
+                where=where,
+                label_format="yolo_v7",
+                export_type=export_type,
+                label_types=label_types,
+                output_file=Path(output_path),
+                with_assets=with_assets,
+                include_sent_back_labels=include_sent_back_labels,
+                split_option=layout,
+                bbox_as=bbox_as,
+            ),
+            disable_tqdm,
         )
 
     @deprecated(
@@ -639,362 +651,298 @@ class ExportNamespace(DomainNamespace):
         " Kili app exports.",
         category=None,
     )
+    @typechecked
     def yolo_v8(
         self,
         project_id: str,
-        output_path: str,
+        output_path: Union[str, Path],
+        *,
         layout: SplitOption = "split",
-        with_assets: Optional[bool] = True,
-        disable_tqdm: Optional[bool] = False,
-        filter: Optional[ExportAssetFilter] = None,
-        include_sent_back_labels: Optional[bool] = None,
-        label_type_in: Optional[list[LabelType]] = None,
-        export_type: Optional[ExportType] = None,
+        with_assets: bool = True,
+        disable_tqdm: Optional[bool] = None,
+        filter: Optional[AssetFilter] = None,
+        include_sent_back_labels: bool = True,
+        label_type_in: Optional[Sequence[LabelType]] = None,
+        export_type: ExportType = "latest_from_last_step",
         bbox_as: YoloBoundingBoxes = "box",
-    ):
-        """Export project labels in YOLO v8 format, deprecated: use `yolo()`.
+    ) -> Path:
+        """Export the labels of a project in the YOLO v8 format.
 
-        Deprecated: `yolo()` exports the YOLO format the Kili app exports. YOLO v8 still
-        works, with a `DeprecationWarning`, until a later release removes it.
-
-        YOLO v8 format exports annotations with normalized coordinates, in the Ultralytics
-        dataset format that every YOLO version from v5 to YOLO26 reads: a data.yaml file and a
-        .txt file per image. It writes a dataset per task the project's jobs give:
-
-        - The bounding boxes' task, when the project has a bounding box job, by `bbox_as`:
-          Detect, the upright box around each; OBB, their four corners, so a rotated box keeps
-          its angle; or Segment, their four corners beside the polygons.
-        - Segment, a polygon per polygon and semantic segmentation part, when the project has a
-          polygon or semantic job.
-
-        With `layout="split"`, each job's folder is written for its own task: Segment for a job
-        with a polygon or semantic tool, its bounding boxes as polygons; the bounding boxes' task
-        otherwise. With `layout="merged"` and two tasks, each dataset goes in its own folder,
-        `detect/` or `obb/`, and `segment/`, beside the shared `images/`; with one task, at the
-        root of the archive. Points, lines, pose and classification are not exported.
+        Deprecated: use `yolo`, the YOLO format the Kili app exports, which writes the same
+        files. A call warns of it.
 
         Args:
-            project_id: Identifier of the project.
-            output_path: Relative or full path of the archive that will contain
-                the exported data.
-            layout: Layout of the exported files. "split" means there is one folder
-                per job, "merged" that there is one folder with every labels.
-            bbox_as: How the bounding boxes are written: `"box"`, the upright box around each, for
-                Detect; `"obb"`, their four corners, for OBB; `"polygon"`, their four corners, in
-                Segment.
-            with_assets: Download the assets in the export.
-            disable_tqdm: Disable the progress bar if True.
-            filter: Optional dictionary to filter assets whose labels are exported.
-                See `ExportAssetFilter` for available filter options.
-            label_type_in: Optional list of label type. Exported assets should have a label
-                whose type belongs to that list.
-                By default, only `DEFAULT` and `REVIEW` labels are exported.
-            include_sent_back_labels: If True, the export will include the labels that
-                have been sent back.
-            export_type: Type of export. If not specified, automatically selects the optimal type:
-                - For legacy workflow projects: uses `"latest"` (single label per asset)
-                - For multi-step or multi-group workflow projects: uses `"latest_from_last_step"`
-                  (supports multiple annotators)
-
-                Available options:
-                - `"latest_from_last_step"`: exports the latest labels from the last workflow step
-                  (uses `latestLabels` field, supports multiple annotators).
-                - `"latest_from_all_steps"`: exports latest labels from all workflow steps
-                - `"latest"`: exports the latest label for each asset
-                  (deprecated, use `"latest_from_last_step"` instead).
-                - `"normal"`: exports all labels for each asset.
+            project_id: Id of the project.
+            output_path: Path of the zip archive to write.
+            layout: `"split"` writes a folder per job, `"merged"` a dataset for all the jobs.
+            with_assets: Whether to download the images into the archive, in `images/`.
+                Without them, `images/remote_assets.csv` lists the URL of each image.
+            disable_tqdm: If `True`, the progress bars will be disabled.
+            filter: The assets to export. See `AssetFilter`. The types of the labels are
+                given by `label_type_in`.
+            include_sent_back_labels: Whether to export the labels that were sent back to
+                the queue.
+            label_type_in: Types of the labels to export. By default `DEFAULT` and `REVIEW`.
+            export_type: The labels of an asset to export: see the namespace.
+            bbox_as: How the bounding boxes are written: `"box"`, the upright box around
+                each, for Detect; `"obb"`, their four corners, for OBB; `"polygon"`, their four
+                corners, in Segment.
 
         Returns:
-            Export information or None if export failed.
+            The path of the archive.
+
+        Raises:
+            NotFound: the API returns no project for this id.
+            GraphQLError: the API refuses the request, as it does for a project that does not
+                exist, or that you do not have access to.
+            ValueError: the filter is not valid.
+            NotCompatibleInputType: the project has neither images nor videos.
+            NoCompatibleJobError: the project has no job the format exports.
+            NotCompatibleOptions: the options do not go with the project: the media of a
+                project connected to a cloud storage, GeoTIFF assets labeled in latitudes and
+                longitudes.
+            JsonResponseDownloadError: the `json_response` of a label could not be downloaded.
+            AssetFileDownloadError: a file of an asset could not be downloaded.
+
+        Examples:
+            >>> archive = kili.exports.yolo_v8(project_id="my_project", output_path="yolo.zip")
         """
+        _warn_of_deprecations("yolo_v8", export_type)
+        label_types = export_label_types(label_type_in)
+        where = asset_where(self._api, project_id, export_filter(filter, label_types))
         return self._export(
-            project_id=project_id,
-            output_path=output_path,
-            with_assets=with_assets,
-            disable_tqdm=disable_tqdm,
-            filter=filter,
-            include_sent_back_labels=include_sent_back_labels,
-            label_type_in=label_type_in,
-            layout=layout,
-            bbox_as=bbox_as,
-            fmt="yolo_v8",
-            export_type=export_type,
+            ExportOptions(
+                project_id=project_id,
+                where=where,
+                label_format="yolo_v8",
+                export_type=export_type,
+                label_types=label_types,
+                output_file=Path(output_path),
+                with_assets=with_assets,
+                include_sent_back_labels=include_sent_back_labels,
+                split_option=layout,
+                bbox_as=bbox_as,
+            ),
+            disable_tqdm,
         )
 
+    @typechecked
     def pascal_voc(
         self,
         project_id: str,
-        output_path: str,
-        with_assets: Optional[bool] = True,
-        disable_tqdm: Optional[bool] = False,
-        filter: Optional[ExportAssetFilter] = None,
-        include_sent_back_labels: Optional[bool] = None,
-        label_type_in: Optional[list[LabelType]] = None,
-        export_type: Optional[ExportType] = None,
+        output_path: Union[str, Path],
+        *,
+        with_assets: bool = True,
+        disable_tqdm: Optional[bool] = None,
+        filter: Optional[AssetFilter] = None,
+        include_sent_back_labels: bool = True,
+        label_type_in: Optional[Sequence[LabelType]] = None,
+        export_type: ExportType = "latest_from_last_step",
         ontology_version: OntologyVersionFilter = "all",
-    ):
-        """Export project labels in Pascal VOC format.
+    ) -> Path:
+        """Export the labels of a project in the Pascal VOC format.
 
-        Pascal VOC format exports annotations in XML format with pixel coordinates,
-        suitable for object detection tasks. Each image has a corresponding XML file
-        with bounding box annotations in the Pascal VOC XML schema. Polygons and semantic
-        segmentations are not exported: Pascal VOC holds rectangles only.
+        The bounding boxes of the images and of the videos are exported, in pixels: an XML
+        file per label of an image and per labeled frame of a video, in `labels/`.
+
+        The size of an image that Kili does not hold is read from its file: export with the
+        media, or open the assets in Kili first.
 
         Args:
-            project_id: Identifier of the project.
-            output_path: Relative or full path of the archive that will contain
-                the exported data.
-            with_assets: Download the assets in the export.
-            disable_tqdm: Disable the progress bar if True.
-            filter: Optional dictionary to filter assets whose labels are exported.
-                See `ExportAssetFilter` for available filter options.
-            label_type_in: Optional list of label type. Exported assets should have a label
-                whose type belongs to that list.
-                By default, only `DEFAULT` and `REVIEW` labels are exported.
-            include_sent_back_labels: If True, the export will include the labels that
-                have been sent back.
-            export_type: Type of export. If not specified, automatically selects the optimal type:
-                - For legacy workflow projects: uses `"latest"` (single label per asset)
-                - For multi-step or multi-group workflow projects: uses `"latest_from_last_step"`
-                  (supports multiple annotators)
-
-                Available options:
-                - `"latest_from_last_step"`: exports the latest labels from the last workflow step
-                  (uses `latestLabels` field, supports multiple annotators).
-                - `"latest_from_all_steps"`: exports latest labels from all workflow steps
-                - `"latest"`: exports the latest label for each asset
-                  (deprecated, use `"latest_from_last_step"` instead).
-                - `"normal"`: exports all labels for each asset.
-            ontology_version: With ontology versioning on for the project, `"all"` exports the
-                labels of every ontology version and `"current"` those of the project's current
-                one, with, in `ontologies/`, the ontology of each version used and a manifest of
-                the labels written: for `"normal"`, each step's latest labels, or each labeler's on
-                a legacy workflow project, where an export from the app also holds those replaced.
+            project_id: Id of the project.
+            output_path: Path of the zip archive to write.
+            with_assets: Whether to download the media of the assets into the archive, in
+                `images/`.
+            disable_tqdm: If `True`, the progress bars will be disabled.
+            filter: The assets to export. See `AssetFilter`. The types of the labels are
+                given by `label_type_in`.
+            include_sent_back_labels: Whether to export the labels that were sent back to
+                the queue.
+            label_type_in: Types of the labels to export. By default `DEFAULT` and `REVIEW`.
+            export_type: The labels of an asset to export: see the namespace.
+            ontology_version: With ontology versioning activated for the project, `"all"`
+                exports the labels of every version of the ontology and `"current"` the ones
+                of the current version. The archive then holds, in `ontologies/`, the ontology
+                of each version used and a manifest of the labels written.
 
         Returns:
-            Export information or None if export failed.
+            The path of the archive.
+
+        Raises:
+            NotFound: the API returns no project for this id.
+            GraphQLError: the API refuses the request, as it does for a project that does not
+                exist, or that you do not have access to.
+            ValueError: the filter is not valid.
+            NotCompatibleInputType: the project has neither images nor videos.
+            NoCompatibleJobError: the project has no bounding box job.
+            NotCompatibleOptions: the options do not go with the project: the media of a
+                project connected to a cloud storage, `ontology_version="current"` without
+                ontology versioning, GeoTIFF assets labeled in latitudes and longitudes.
+            NotExportableAssetError: Kili does not hold the size of an asset, and the export
+                is made without the media.
+            JsonResponseDownloadError: the `json_response` of a label could not be downloaded.
+            AssetFileDownloadError: a file of an asset could not be downloaded.
+
+        Examples:
+            >>> archive = kili.exports.pascal_voc(project_id="my_project", output_path="voc.zip")
         """
+        _warn_of_deprecations("pascal_voc", export_type)
+        label_types = export_label_types(label_type_in)
+        where = asset_where(self._api, project_id, export_filter(filter, label_types))
         return self._export(
-            project_id=project_id,
-            output_path=output_path,
-            with_assets=with_assets,
-            disable_tqdm=disable_tqdm,
-            filter=filter,
-            include_sent_back_labels=include_sent_back_labels,
-            label_type_in=label_type_in,
-            layout="merged",
-            fmt="pascal_voc",
-            export_type=export_type,
-            ontology_version=ontology_version,
+            ExportOptions(
+                project_id=project_id,
+                where=where,
+                label_format="pascal_voc",
+                export_type=export_type,
+                label_types=label_types,
+                output_file=Path(output_path),
+                with_assets=with_assets,
+                include_sent_back_labels=include_sent_back_labels,
+                split_option="merged",
+                ontology_version=ontology_version,
+            ),
+            disable_tqdm,
         )
 
+    @typechecked
     def geojson(
         self,
         project_id: str,
-        output_path: str,
-        with_assets: Optional[bool] = True,
-        disable_tqdm: Optional[bool] = False,
-        filter: Optional[ExportAssetFilter] = None,
-        include_sent_back_labels: Optional[bool] = None,
-        label_type_in: Optional[list[LabelType]] = None,
-        export_type: Optional[ExportType] = None,
+        output_path: Union[str, Path],
+        *,
+        with_assets: bool = True,
+        disable_tqdm: Optional[bool] = None,
+        filter: Optional[AssetFilter] = None,
+        label_type_in: Optional[Sequence[LabelType]] = None,
+        export_type: Literal["latest_from_last_step", "latest"] = "latest_from_last_step",
         ontology_version: OntologyVersionFilter = "all",
-    ):
-        """Export project labels in GeoJSON format.
+    ) -> Path:
+        """Export the labels of a project in the GeoJSON format.
 
-        GeoJSON format exports annotations with latitude/longitude coordinates,
-        suitable for geospatial object detection tasks. This format is compatible
-        with IMAGE and GEOSPATIAL project types.
+        The points, the lines, the bounding boxes, the polygons and the semantic segmentations
+        of the assets that have geographic coordinates are exported: the assets of a
+        geospatial project, and the GeoTIFFs of an image project. The archive holds a file per
+        label, `labels/<external id>.geojson`, whose properties give the id of the asset, the
+        email of the author of the label and the date of the export.
+
+        The latest labels are the ones exported, sent back to the queue or not.
 
         Args:
-            project_id: Identifier of the project.
-            output_path: Relative or full path of the archive that will contain
-                the exported data.
-            with_assets: Download the assets in the export.
-            disable_tqdm: Disable the progress bar if True.
-            filter: Optional dictionary to filter assets whose labels are exported.
-                See `ExportAssetFilter` for available filter options.
-            label_type_in: Optional list of label type. Exported assets should have a label
-                whose type belongs to that list.
-                By default, only `DEFAULT` and `REVIEW` labels are exported.
-            include_sent_back_labels: If True, the export will include the labels that
-                have been sent back.
-            export_type: Type of export. If not specified, automatically selects the optimal type:
-                - For legacy workflow projects: uses `"latest"` (single label per asset)
-                - For multi-step or multi-group workflow projects: uses `"latest_from_last_step"`
-                  (supports multiple annotators)
-
-                Available options:
-                - `"latest_from_last_step"`: exports the latest labels from the last workflow step
-                  (uses `latestLabels` field, supports multiple annotators).
-                - `"latest_from_all_steps"`: exports latest labels from all workflow steps
-                - `"latest"`: exports the latest label for each asset
-                  (deprecated, use `"latest_from_last_step"` instead).
-                - `"normal"`: exports all labels for each asset.
-            ontology_version: With ontology versioning on for the project, `"all"` exports the
-                labels of every ontology version and `"current"` those of the project's current
-                one, with, in `ontologies/`, the ontology of each version used and a manifest of
-                the labels written: for `"normal"`, each step's latest labels, or each labeler's on
-                a legacy workflow project, where an export from the app also holds those replaced.
+            project_id: Id of the project.
+            output_path: Path of the zip archive to write.
+            with_assets: Whether to download the media of the assets into the archive, in
+                `images/`. The layers of the assets of a geospatial project are not downloaded.
+            disable_tqdm: If `True`, the progress bars will be disabled.
+            filter: The assets to export. See `AssetFilter`. The types of the labels are
+                given by `label_type_in`.
+            label_type_in: Types of the labels to export. By default `DEFAULT` and `REVIEW`.
+            export_type: The labels of an asset to export: `"latest_from_last_step"`, the
+                latest label of each labeler in the last step the asset went through, or
+                `"latest"`, deprecated, the latest label of the asset.
+            ontology_version: With ontology versioning activated for the project, `"all"`
+                exports the labels of every version of the ontology and `"current"` the ones
+                of the current version. The archive then holds, in `ontologies/`, the ontology
+                of each version used and a manifest of the labels written.
 
         Returns:
-            Export information or None if export failed.
+            The path of the archive.
+
+        Raises:
+            NotFound: the API returns no project for this id.
+            GraphQLError: the API refuses the request, as it does for a project that does not
+                exist, or that you do not have access to.
+            ValueError: the filter is not valid.
+            NotCompatibleInputType: the project is neither an image nor a geospatial project,
+                or it is labeled in the pixel grid of its images.
+            NotCompatibleOptions: the options do not go with the project: the media of a
+                project connected to a cloud storage, `ontology_version="current"` without
+                ontology versioning.
+            JsonResponseDownloadError: the `json_response` of a label could not be downloaded.
+            AssetFileDownloadError: a file of an asset could not be downloaded.
+
+        Examples:
+            >>> archive = kili.exports.geojson(
+            ...     project_id="my_project", output_path="geojson.zip", with_assets=False
+            ... )
         """
+        _warn_of_deprecations("geojson", export_type)
+        label_types = export_label_types(label_type_in)
+        where = asset_where(self._api, project_id, export_filter(filter, label_types))
         return self._export(
-            project_id=project_id,
-            output_path=output_path,
-            with_assets=with_assets,
-            disable_tqdm=disable_tqdm,
-            filter=filter,
-            include_sent_back_labels=include_sent_back_labels,
-            label_type_in=label_type_in,
-            layout="merged",
-            fmt="geojson",
-            export_type=export_type,
-            ontology_version=ontology_version,
+            ExportOptions(
+                project_id=project_id,
+                where=where,
+                label_format="geojson",
+                export_type=export_type,
+                label_types=label_types,
+                output_file=Path(output_path),
+                with_assets=with_assets,
+                split_option="merged",
+                ontology_version=ontology_version,
+            ),
+            disable_tqdm,
         )
 
     @typechecked
     def dataframe(
         self,
         project_id: str,
-        label_fields: ListOrTuple[str] = (
-            "author.email",
-            "author.id",
-            "createdAt",
-            "id",
-            "labelType",
-        ),
-        asset_fields: ListOrTuple[str] = ("externalId",),
+        *,
+        label_fields: Optional[Sequence[LabelSelector]] = None,
+        asset_fields: Optional[Sequence[AssetSelector]] = None,
+        disable_tqdm: Optional[bool] = None,
     ) -> "pd.DataFrame":
-        """Export project labels as a pandas DataFrame.
+        """Get the labels of a project as a pandas DataFrame, one label per row.
 
-        This method returns label metadata in a structured pandas DataFrame format,
-        making it easy to analyze and manipulate label data using pandas operations.
-        Unlike file-based export methods, this returns the data directly in memory.
+        A column is named after a field of the label, or after a field of its asset with the
+        `asset_` prefix: `label_type`, `asset_external_id`. A field that holds an object, such
+        as `author`, is a dict of its fields.
 
         Args:
-            project_id: Identifier of the project.
-            label_fields: All the fields to request among the possible fields for the labels.
-                See [the documentation](https://api-docs.kili-technology.com/types/objects/label)
-                for all possible fields.
-            asset_fields: All the fields to request among the possible fields for the assets.
-                See [the documentation](https://api-docs.kili-technology.com/types/objects/asset)
-                for all possible fields.
+            project_id: Id of the project.
+            label_fields: The fields of the labels to fetch, among `LabelFields`. By default:
+                the email and the id of the author, the date of creation, the id and the type.
+            asset_fields: The fields of the assets to fetch, among `AssetFields`. By default:
+                the external id.
+            disable_tqdm: If `True`, the progress bar will be disabled.
 
         Returns:
-            A pandas DataFrame containing the labels with the requested fields.
+            The DataFrame of the labels, with the fields asked for.
+
+        Raises:
+            ImportError: pandas is not installed: install `kili[pandas]`.
+            ValueError: `label_fields` is empty, or `asset_fields` selects the labels.
+            GraphQLError: the API refuses the request, as it does for a project that does not
+                exist, or that you do not have access to.
+            JsonResponseDownloadError: the `json_response` of a label could not be downloaded.
 
         Examples:
-            >>> # Export labels with default fields
-            >>> df = kili.exports.dataframe(project_id="project_id")
+            >>> dataframe = kili.exports.dataframe(project_id="my_project")
+            >>> dataframe.groupby("label_type").size()
 
-            >>> # Export labels with custom fields
-            >>> df = kili.exports.dataframe(
-            ...     project_id="project_id",
-            ...     label_fields=["author.email", "id", "labelType", "createdAt", "jsonResponse"],
-            ...     asset_fields=["externalId", "id", "content"]
+            >>> # The content of the labels, with the id of their asset
+            >>> dataframe = kili.exports.dataframe(
+            ...     project_id="my_project",
+            ...     label_fields=[LabelFields.id, LabelFields.json_response],
+            ...     asset_fields=[AssetFields.id, AssetFields.external_id],
             ... )
-
-            >>> # Analyze label data with pandas
-            >>> df.groupby("labelType").size()
-            >>> df[df["author.email"] == "user@example.com"]
+            >>> dataframe[dataframe["asset_external_id"] == "image_1"]
         """
-        return self._client.export_labels_as_df(
-            project_id=project_id,
-            fields=label_fields,
-            asset_fields=asset_fields,
+        return labels_dataframe(
+            self._api,
+            self._client.http_client,
+            project_id,
+            label_fields,
+            asset_fields,
+            self._disable_tqdm(disable_tqdm),
         )
 
-    def _export(
-        self,
-        *,
-        annotation_modifier: Optional[CocoAnnotationModifier] = None,
-        disable_tqdm: Optional[bool] = None,
-        output_path: str,
-        filter: Optional[ExportAssetFilter] = None,
-        fmt: LabelFormat,
-        include_sent_back_labels: Optional[bool] = None,
-        label_type_in: Optional[list[LabelType]],
-        layout: SplitOption = "split",
-        normalized_coordinates: Optional[bool] = None,
-        project_id: str,
-        single_file: bool = False,
-        with_assets: Optional[bool] = True,
-        export_type: Optional[ExportType] = None,
-        bbox_as: YoloBoundingBoxes = "box",
-        ontology_version: OntologyVersionFilter = "all",
-    ) -> Optional[list[dict[str, Union[list[str], str]]]]:
-        """Export the project labels with the requested format into the requested output path.
-
-        Args:
-            project_id: Identifier of the project.
-            output_path: Relative or full path of the archive that will contain
-                the exported data.
-            fmt: Format of the exported labels.
-            layout: Layout of the exported files. "split" means there is one folder
-                per job, "merged" that there is one folder with every labels.
-            single_file: Layout of the exported labels. Single file mode is
-                only available for some specific formats (COCO and Kili).
-            disable_tqdm: Disable the progress bar if True.
-            with_assets: Download the assets in the export.
-            annotation_modifier: (For COCO export only) function that takes the COCO annotation, the
-                COCO image, and the Kili annotation, and should return an updated COCO annotation.
-            filter: Optional dictionary to filter assets whose labels are exported.
-                See `ExportAssetFilter` for available filter options.
-            normalized_coordinates: This parameter is only effective on the Kili (a.k.a raw) format,
-                as `kili()` says.
-            label_type_in: Optional list of label type. Exported assets should have a label
-                whose type belongs to that list.
-                By default, only `DEFAULT` and `REVIEW` labels are exported.
-            include_sent_back_labels: If True, the export will include the labels that have been sent back.
-            bbox_as: (For YOLO only) how the bounding boxes are written: `"box"`, for Detect;
-                `"obb"`, for OBB; `"polygon"`, in Segment.
-            ontology_version: With ontology versioning on for the project, `"all"` exports the
-                labels of every ontology version and `"current"` those of the project's current
-                one, with, in `ontologies/`, the ontology of each version used and a manifest of
-                the labels written: for `"normal"`, each step's latest labels, or each labeler's on
-                a legacy workflow project, where an export from the app also holds those replaced.
-
-        Returns:
-            Export information or None if export failed.
-
-        Examples:
-            >>> # Export all labels in COCO format
-            >>> kili.exports.coco(
-            ...     project_id="my_project",
-            ...     output_path="export.zip",
-            ... )
-
-            >>> # Export labels for specific assets
-            >>> kili.exports.kili(
-            ...     project_id="my_project",
-            ...     output_path="filtered_export.zip",
-            ...     filter={"external_id_strictly_in": ["batch_1"]},
-            ... )
-        """
-        workflow_version = self._get_workflow_version(project_id)
-
-        if export_type is None:
-            export_type = self._get_optimal_export_type(workflow_version)
-        else:
-            self._validate_export_type_compatibility(workflow_version, export_type)
-
-        asset_filter_kwargs = dict(filter) if filter else {}
-        return self._client.export_labels(
-            project_id=project_id,
-            filename=output_path,
-            fmt=fmt,
-            layout=layout,
-            single_file=single_file,
-            disable_tqdm=disable_tqdm,
-            with_assets=bool(with_assets),
-            annotation_modifier=annotation_modifier,
-            asset_filter_kwargs=asset_filter_kwargs,
-            normalized_coordinates=normalized_coordinates,
-            label_type_in=list(label_type_in) if label_type_in else None,
-            include_sent_back_labels=include_sent_back_labels,
-            export_type=export_type,
-            bbox_as=bbox_as,
-            ontology_version=ontology_version,
+    def _export(self, options: ExportOptions, disable_tqdm: Optional[bool]) -> Path:
+        return export_labels(
+            self._api,
+            self._client.http_client,
+            self._client.api_endpoint,
+            options,
+            self._disable_tqdm(disable_tqdm),
         )

@@ -151,6 +151,7 @@ class GraphQLClient:
         enable_schema_caching: bool = True,
         graphql_schema_cache_dir: Optional[Union[str, Path]] = DEFAULT_GRAPHQL_SCHEMA_CACHE_DIR,
         disable_request_compression: bool = False,
+        fetch_schema: bool = True,
     ) -> None:
         """Initialize the GraphQL client.
 
@@ -163,18 +164,22 @@ class GraphQLClient:
             enable_schema_caching: Whether to cache the GraphQL schema on disk.
             graphql_schema_cache_dir: Directory where to cache the GraphQL schema.
             disable_request_compression: Whether to send large request bodies uncompressed.
+            fetch_schema: Whether to read the GraphQL schema from the API, to validate a query
+                before sending it. Without it, nothing is asked to the API but the queries
+                themselves, and the schema is neither cached nor needed.
         """
         self.endpoint = endpoint
         self.api_key = api_key
         self.client_name = client_name
         self.http_client = http_client
         self.verify = verify
-        self.enable_schema_caching = enable_schema_caching
+        self.fetch_schema = fetch_schema
+        self.enable_schema_caching = enable_schema_caching and fetch_schema
         self.created_at = time.time()
         self._local = threading.local()
-        self.complexity_consumed = 0
+        self.complexity_consumed: float = 0
         self.graphql_schema_cache_dir = (
-            Path(graphql_schema_cache_dir) if graphql_schema_cache_dir else None
+            Path(graphql_schema_cache_dir) if graphql_schema_cache_dir and fetch_schema else None
         )
 
         self.ws_endpoint = self.endpoint.replace("http", "ws")
@@ -226,7 +231,7 @@ class GraphQLClient:
 
     def _initizalize_graphql_client(self) -> Client:
         """Initialize the GraphQL client."""
-        if os.environ.get("KILI_SDK_SKIP_CHECKS", None) is not None:
+        if not self.fetch_schema or os.environ.get("KILI_SDK_SKIP_CHECKS", None) is not None:
             return Client(
                 transport=self._gql_transport,
                 fetch_schema_from_transport=False,
@@ -341,13 +346,25 @@ class GraphQLClient:
         Args:
             query: the GraphQL query
             variables: the payload of the query
-            kwargs: additional arguments to pass to the GraphQL client
+            kwargs: additional arguments to pass to the GraphQL client. `page_size` is kept
+                apart: the number of items the query asks for, when it is a page and does not
+                name it in a `first` variable. So is `page_key`, the name a caller measures the
+                pages of the query under when it is not the query itself. So is
+                `variables_as_given`: the variables are sent as they are, nulls included, for
+                a caller that has left out what is not set.
         """
-        request = GraphQLRequest(
-            query, variable_values=self._remove_nullable_inputs(variables) if variables else None
-        )
+        variables_as_given = kwargs.pop("variables_as_given", False)
+        if variables and not variables_as_given:
+            variables = self._remove_nullable_inputs(variables)
+        request = GraphQLRequest(query, variable_values=variables or None)
 
         with_retries = kwargs.pop("retry", True)
+        page_size = kwargs.pop("page_size", None)
+        # a page: other queries say nothing of page sizes
+        self._local.page_size = (
+            page_size if page_size is not None else (request.variable_values or {}).get("first")
+        )
+        self._local.page_key = kwargs.pop("page_key", None)
 
         try:
             return self._execute_with_retries(request, with_retries, **kwargs)
@@ -411,7 +428,7 @@ class GraphQLClient:
         self._local.last_response_bytes = exchange.response_bytes if exchange else None
         if exchange is None:
             return
-        document, variables = request.document, request.variable_values
+        document = request.document
         if is_mutation(document):
             if error is None:
                 if exchange.succeeded:
@@ -427,12 +444,15 @@ class GraphQLClient:
                 )
         elif (
             is_overload(error)
-            and "first" in (variables or {})  # a page: other queries say nothing of page sizes
+            and getattr(self._local, "page_size", None) is not None
             and not getattr(self._local, "page_overload_recorded", False)
         ):
-            # the key PaginatedGraphQLQuery measured the page's items under: its query string
-            query = document.loc.source.body if document.loc else ""
-            query_page_sizer.record_failure(query, (variables or {})["first"])
+            # the key the page's items were measured under: its query string, unless the
+            # caller named another
+            query = getattr(self._local, "page_key", None) or (
+                document.loc.source.body if document.loc else ""
+            )
+            query_page_sizer.record_failure(query, self._local.page_size)
             self._local.page_overload_recorded = True
 
     def _raw_execute(self, request: GraphQLRequest, **kwargs) -> dict[str, Any]:
@@ -473,8 +493,8 @@ class GraphQLClient:
             transport = self._gql_client.transport
             if transport:
                 headers = transport.response_headers  # pyright: ignore[reportAttributeAccessIssue]
-                returned_complexity = int(headers.get("x-complexity", 0)) if headers else 0
-                self.complexity_consumed += returned_complexity
+                # a fraction for some queries: "2.75"
+                self.complexity_consumed += float(headers.get("x-complexity", 0)) if headers else 0
 
             if res.data is None:
                 raise kili.exceptions.GraphQLError(

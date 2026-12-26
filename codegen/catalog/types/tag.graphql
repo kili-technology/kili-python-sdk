@@ -1,0 +1,7 @@
+fragment Tag on Tag {
+  id
+  label
+  color
+  organizationId
+  checkedForProjects
+}

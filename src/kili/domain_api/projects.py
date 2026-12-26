@@ -1,63 +1,81 @@
-"""Projects domain namespace for the Kili Python SDK.
+"""Projects domain namespace for the Kili Python SDK."""
 
-This module provides a comprehensive interface for project-related operations
-including lifecycle management, user management, workflow configuration, and versioning.
-"""
-
-from collections.abc import Generator, Iterable, Sequence
+import json
+from collections.abc import Iterator, Sequence
 from functools import cached_property
-from typing import TYPE_CHECKING, Any, List, Literal, Optional, TypedDict
+from typing import Any, List, Optional, TypedDict, TypeVar, Union, overload
 
 from typeguard import typechecked
-from typing_extensions import deprecated
 
-from kili.core.enums import DemoProjectType
-from kili.domain.project import (
-    ComplianceTag,
-    InputType,
-    ProjectId,
-    WorkflowStepCreate,
-    WorkflowStepDesignation,
-    WorkflowStepUpdate,
-)
-from kili.domain.types import ListOrTuple
 from kili.domain_api.base import DomainNamespace
-from kili.domain_api.namespace_utils import get_available_methods
+from kili.domain_api.common.listing import list_objects, read_objects, resolve_selection
+from kili.domain_api.common.project_copy import copy_project
+from kili.domain_api.common.project_creation import create_project
+from kili.domain_api.common.project_results import project_returned
+from kili.domain_api.common.tag_ids import tag_ids_of_labels
+from kili.domain_api.graphql.api import GraphQLApi
+from kili.domain_api.graphql.generated.custom_fields import (
+    ProjectFields,
+    ProjectSelector,
+    ProjectUserFields,
+    UserFields,
+)
+from kili.domain_api.graphql.generated.custom_queries import Query
+from kili.domain_api.graphql.generated.enums import ComplianceTag, DemoProjectType, InputType
+from kili.domain_api.graphql.generated.fragments import Project
+from kili.domain_api.graphql.generated.input_types import (
+    ProjectData,
+    ProjectWhere,
+    UpdateProjectAnonymizationInput,
+)
+from kili.domain_api.graphql.generated.views import ProjectView
+from kili.domain_api.project_users import ProjectUsersNamespace
+from kili.domain_api.project_workflow import ProjectWorkflowNamespace
 
-if TYPE_CHECKING:
-    from kili.client import Kili as KiliLegacy
+__all__ = ["DEFAULT_PROJECT_FIELDS", "ProjectFilter", "ProjectsNamespace"]
 
+ProjectViewT = TypeVar("ProjectViewT", bound=ProjectView)
 
-class ProjectUserFilter(TypedDict, total=False):
-    """Filter parameters for querying project users.
+DEFAULT_PROJECT_FIELDS: tuple[ProjectSelector, ...] = (
+    ProjectFields.id,
+    ProjectFields.title,
+    ProjectFields.input_type,
+    ProjectFields.json_interface,
+    ProjectFields.consensus_tot_coverage,
+    ProjectFields.min_consensus_size,
+    ProjectFields.review_coverage,
+    ProjectFields.roles().fields(
+        ProjectUserFields.id,
+        ProjectUserFields.role,
+        ProjectUserFields.user().fields(UserFields.id, UserFields.email),
+    ),
+)
 
-    Attributes:
-        email: Filter by user email address.
-        id: Filter by user ID.
-        organization_id: Filter by organization ID.
-        status_in: Filter by user status. Possible values: "ACTIVATED", "ORG_ADMIN", "ORG_SUSPENDED"
-            (on-premise versions older than LTS-2026-1 only).
-    """
-
-    email: Optional[str]
-    id: Optional[str]
-    organization_id: Optional[str]
-    status_in: Optional[Sequence[Literal["ACTIVATED", "ORG_ADMIN", "ORG_SUSPENDED"]]]
+# what a metadata property is given when it does not say
+METADATA_PROPERTY_DEFAULTS = {
+    "filterable": True,
+    "type": "string",
+    "visibleByLabeler": True,
+    "visibleByReviewer": True,
+}
 
 
 class ProjectFilter(TypedDict, total=False):
-    """Filter parameters for querying projects.
+    """The projects to keep.
 
     Attributes:
-        archived: If True, only archived projects are returned. If False, only active projects are returned.
-        deleted: If True, all projects are returned (including deleted ones).
-        organization_id: Filter by organization ID.
-        project_id: Filter by specific project ID.
-        search_query: Filter projects with a title or description matching this PostgreSQL ILIKE pattern.
-        starred: If True, only starred projects are returned. If False, only unstarred projects are returned.
-        tags_in: Filter projects that have at least one of these tags.
-        updated_at_gte: Filter projects with labels updated at or after this date.
-        updated_at_lte: Filter projects with labels updated at or before this date.
+        archived: `True` keeps the archived projects only, `False` the ones that are not.
+        deleted: `True` also returns the deleted projects.
+        organization_id: id of the organization the projects belong to.
+        project_id: id of the project to return.
+        search_query: PostgreSQL ILIKE pattern the title or the description of the projects
+            match: `%` stands for any text.
+        starred: `True` keeps the projects you starred only, `False` the ones you did not.
+        tags_in: labels of tags: the projects that have one of them at least are kept.
+        updated_at_gte: keeps the projects whose labels changed at this date or after.
+            Formatted string: "YYYY-MM-DD".
+        updated_at_lte: keeps the projects whose labels changed at this date or before.
+            Formatted string: "YYYY-MM-DD".
     """
 
     archived: Optional[bool]
@@ -66,572 +84,240 @@ class ProjectFilter(TypedDict, total=False):
     project_id: Optional[str]
     search_query: Optional[str]
     starred: Optional[bool]
-    tags_in: Optional[ListOrTuple[str]]
+    tags_in: Optional[Sequence[str]]
     updated_at_gte: Optional[str]
     updated_at_lte: Optional[str]
 
 
-class UsersNamespace:
-    """Nested namespace for project user management operations."""
-
-    def __init__(self, client) -> None:
-        """Initialize users namespace.
-
-        Args:
-            client: The Kili client instance
-        """
-        self._client = client
-
-    @typechecked
-    def create(
-        self,
-        project_id: str,
-        email: str,
-        role: Literal["ADMIN", "TEAM_MANAGER", "REVIEWER", "LABELER"] = "LABELER",
-    ) -> dict:
-        """Add a user to a project.
-
-        If the user does not exist in your organization, he/she is invited and added
-        both to your organization and project. This function can also be used to change
-        the role of the user in the project.
-
-        Args:
-            project_id: Identifier of the project
-            email: The email of the user.
-                This email is used as the unique identifier of the user.
-            role: The role of the user.
-
-        Returns:
-            A dictionary with the project user information.
-
-        Examples:
-            >>> projects.users.create(project_id=project_id, email='john@doe.com')
-        """
-        return self._client.append_to_roles(project_id=project_id, user_email=email, role=role)
-
-    @typechecked
-    def remove(self, project_id: str, email: str) -> dict[Literal["id"], str]:
-        """Remove rights for an user to access a project.
-
-        Args:
-            project_id: Identifier of the project.
-            email: The email of the user.
-
-        Returns:
-            A dict with the project id.
-        """
-        return self._client.delete_from_roles(project_id=project_id, user_email=email)
-
-    @typechecked
-    def update(
-        self,
-        project_id: str,
-        user_email: str,
-        role: Literal["ADMIN", "TEAM_MANAGER", "REVIEWER", "LABELER"] = "LABELER",
-    ) -> dict:
-        """Update properties of a role.
-
-        To be able to change someone's role, you must be either of:
-        - an admin of the project
-        - a team manager of the project
-        - an admin of the organization
-
-        Args:
-            project_id: Identifier of the project
-            user_email: The email of the user with updated role
-            role: The new role.
-                Possible choices are: `ADMIN`, `TEAM_MANAGER`, `REVIEWER`, `LABELER`
-
-        Returns:
-            A dictionary with the project user information.
-        """
-        return self._client.update_properties_in_project_user(
-            project_id=project_id, user_email=user_email, role=role
-        )
-
-    @typechecked
-    def list(
-        self,
-        project_id: str,
-        fields: ListOrTuple[str] = (
-            "activated",
-            "role",
-            "starred",
-            "user.email",
-            "user.id",
-            "status",
-        ),
-        first: Optional[int] = None,
-        skip: int = 0,
-        disable_tqdm: Optional[bool] = None,
-        filter: Optional[ProjectUserFilter] = None,
-    ) -> Iterable[dict]:
-        """Get project users from a project."""
-        filter_kwargs = filter or {}
-        return self._client.project_users(
-            project_id=project_id,
-            fields=fields,
-            first=first,
-            skip=skip,
-            disable_tqdm=disable_tqdm,
-            as_generator=False,
-            **filter_kwargs,
-        )
-
-    @typechecked
-    def list_as_generator(
-        self,
-        project_id: str,
-        fields: ListOrTuple[str] = (
-            "activated",
-            "role",
-            "starred",
-            "user.email",
-            "user.id",
-            "status",
-        ),
-        first: Optional[int] = None,
-        skip: int = 0,
-        filter: Optional[ProjectUserFilter] = None,
-    ) -> Generator[dict, None, None]:
-        """Get project users from a project."""
-        filter_kwargs = filter or {}
-        return self._client.project_users(
-            project_id=project_id,
-            fields=fields,
-            first=first,
-            skip=skip,
-            disable_tqdm=True,
-            as_generator=True,
-            **filter_kwargs,
-        )
-
-    @typechecked
-    def count(
-        self,
-        project_id: str,
-        filter: Optional[ProjectUserFilter] = None,
-    ) -> int:
-        """Count the number of project users with the given parameters.
-
-        Args:
-            project_id: Identifier of the project.
-            filter: Optional filters for project users. See ProjectUserFilter for available fields.
-
-        Returns:
-            The number of project users matching the filter criteria.
-        """
-        filter_kwargs = filter or {}
-        return self._client.count_project_users(project_id=project_id, **filter_kwargs)
+def _project_where(api: GraphQLApi, options: Optional[ProjectFilter]) -> ProjectWhere:
+    """The filter the API takes: the labels of `tags_in` are looked up, to give tag ids."""
+    options = options or {}
+    tags_in = options.get("tags_in")
+    return ProjectWhere(
+        id=options.get("project_id"),
+        archived=options.get("archived"),
+        deleted=options.get("deleted"),
+        organization_id=options.get("organization_id"),
+        search_query=options.get("search_query"),
+        starred=options.get("starred"),
+        tag_ids=tag_ids_of_labels(api, tags_in) if tags_in else None,
+        updated_at_gte=options.get("updated_at_gte"),
+        updated_at_lte=options.get("updated_at_lte"),
+    )
 
 
-class WorkflowNamespace:
-    """Nested namespace for project workflow operations."""
-
-    def __init__(self, client: "KiliLegacy") -> None:
-        """Initialize workflow namespace.
-
-        Args:
-            client: The Kili client instance
-        """
-        self._client = client
-
-    @typechecked
-    def update(
-        self,
-        project_id: str,
-        enforce_step_separation: Optional[bool] = None,
-        create_steps: Optional[list[WorkflowStepCreate]] = None,
-        update_steps: Optional[list[WorkflowStepUpdate]] = None,
-        delete_steps: Optional[list[str | WorkflowStepDesignation]] = None,
-    ) -> dict[str, Any]:
-        """Update properties of a project workflow.
-
-        Args:
-            project_id: Id of the project.
-            enforce_step_separation: Prevents the same user from being assigned to
-                multiple steps in the workflow for a same asset,
-                ensuring independent review and labeling processes
-            create_steps: List of steps to create in the project workflow. In the multi-group
-                workflow, each step gives the `step_group_id` of the group to create it in, and
-                consensus can only be set on the labeling step of the first group.
-            update_steps: List of steps to update in the project workflow, each given by its `id`,
-                or by its `name` with `group_name` when several groups use that name.
-            delete_steps: List of steps to delete from the project workflow, each given by its ID,
-                by its name, or as `{"name": ..., "group_name": ...}` when several groups use
-                that name.
-
-        Returns:
-            A dict with the changed properties which indicates if the mutation was successful,
-                else an error message.
-        """
-        return self._client.update_project_workflow(
-            project_id=project_id,
-            enforce_step_separation=enforce_step_separation,
-            create_steps=create_steps,
-            update_steps=update_steps,
-            delete_steps=delete_steps,
-        )
-
-    @typechecked
-    def list(self, project_id: str) -> list[dict[str, Any]]:
-        """Get steps in a project workflow.
-
-        Args:
-            project_id: Id of the project.
-
-        Returns:
-            A list with the steps of the project workflow.
-        """
-        return self._client.get_steps(project_id=project_id)
-
-    @typechecked
-    def add_reviewers(
-        self,
-        project_id: str,
-        step_name: Optional[str] = None,
-        emails: Optional[List[str]] = None,
-        group_name: Optional[str] = None,
-        step_id: Optional[str] = None,
-    ) -> List[str]:
-        """Add reviewers to a specific step.
-
-        Args:
-            project_id: Id of the project.
-            step_name: Name of the step. Exclusive with `step_id`.
-            emails: List of emails to add.
-            group_name: Name of the group containing the step named `step_name`, in the multi-group
-                workflow.
-                Required when several groups have a step with the same name.
-            step_id: Id of the step. Exclusive with `step_name` and `group_name`.
-
-        Returns:
-            A list with emails added to the step.
-        """
-        return self._client.add_reviewers_to_step(
-            project_id=project_id,
-            step_name=step_name,
-            emails=emails,
-            group_name=group_name,
-            step_id=step_id,
-        )
-
-    @typechecked
-    def remove_reviewers(
-        self,
-        project_id: str,
-        step_name: Optional[str] = None,
-        emails: Optional[List[str]] = None,
-        group_name: Optional[str] = None,
-        step_id: Optional[str] = None,
-    ) -> List[str]:
-        """Remove reviewers from a specific step.
-
-        Args:
-            project_id: Id of the project.
-            step_name: Name of the step. Exclusive with `step_id`.
-            emails: List of emails to remove.
-            group_name: Name of the group containing the step named `step_name`, in the multi-group
-                workflow.
-                Required when several groups have a step with the same name.
-            step_id: Id of the step. Exclusive with `step_name` and `group_name`.
-
-        Returns:
-            A list with emails removed from the step.
-        """
-        return self._client.remove_reviewers_from_step(
-            project_id=project_id,
-            step_name=step_name,
-            emails=emails,
-            group_name=group_name,
-            step_id=step_id,
-        )
-
-    @typechecked
-    def add_labelers(
-        self,
-        project_id: str,
-        step_name: Optional[str] = None,
-        emails: Optional[List[str]] = None,
-        group_name: Optional[str] = None,
-        step_id: Optional[str] = None,
-    ) -> List[str]:
-        """Add labelers to a specific labeling step.
-
-        Only the multi-group workflow supports assigning labelers to a step, and the target step
-        must be a labeling step.
-
-        Args:
-            project_id: Id of the project.
-            step_name: Name of the labeling step. Exclusive with `step_id`.
-            emails: List of emails to add.
-            group_name: Name of the group containing the step named `step_name`, in the multi-group
-                workflow.
-                Required when several groups have a step with the same name.
-            step_id: Id of the step. Exclusive with `step_name` and `group_name`.
-
-        Returns:
-            A list with emails added to the step.
-        """
-        return self._client.add_labelers_to_step(
-            project_id=project_id,
-            step_name=step_name,
-            emails=emails,
-            group_name=group_name,
-            step_id=step_id,
-        )
-
-    @typechecked
-    def remove_labelers(
-        self,
-        project_id: str,
-        step_name: Optional[str] = None,
-        emails: Optional[List[str]] = None,
-        group_name: Optional[str] = None,
-        step_id: Optional[str] = None,
-    ) -> List[str]:
-        """Remove labelers from a specific labeling step.
-
-        Only the multi-group workflow supports removing labelers from a step, and the target step
-        must be a labeling step. Removing a labeler also clears their asset-step assignments and
-        step queue for that step.
-
-        Args:
-            project_id: Id of the project.
-            step_name: Name of the labeling step. Exclusive with `step_id`.
-            emails: List of emails to remove.
-            group_name: Name of the group containing the step named `step_name`, in the multi-group
-                workflow.
-                Required when several groups have a step with the same name.
-            step_id: Id of the step. Exclusive with `step_name` and `group_name`.
-
-        Returns:
-            A list with emails removed from the step.
-        """
-        return self._client.remove_labelers_from_step(
-            project_id=project_id,
-            step_name=step_name,
-            emails=emails,
-            group_name=group_name,
-            step_id=step_id,
-        )
-
-    @typechecked
-    def copy_from_project(
-        self,
-        destination_project_id: str,
-        source_project_id: str,
-    ) -> dict[str, Any]:
-        """Copy the workflow from a source project to a destination project.
-
-        Copies all workflow steps with their configurations (consensus, coverage,
-        sendBackStepId) from the source project. Assignees are not copied.
-
-        The destination project must have no labels. Existing workflow steps in the
-        destination project will be deleted and replaced by the source workflow.
-
-        Args:
-            destination_project_id: Id of the destination project to copy the workflow to.
-            source_project_id: Id of the source project to copy the workflow from.
-
-        Returns:
-            A dict with the workflow data which indicates if the mutation was successful,
-                else an error message.
-
-        Raises:
-            ValueError: If the source project has no workflow steps, or if the
-                destination project already has labels.
-
-        Examples:
-            >>> kili.projects.workflow.copy_from_project(
-            ...     destination_project_id="destination_project_id",
-            ...     source_project_id="source_project_id",
-            ... )
-        """
-        return self._client.copy_workflow_from_project(
-            destination_project_id=destination_project_id,
-            source_project_id=source_project_id,
-        )
+def _set_archived(api: GraphQLApi, project_id: str, *, archived: bool) -> Project:
+    result = api.operations.set_project_archived(
+        ProjectData(archived=archived), ProjectWhere(id=project_id)
+    ).update_properties_in_project
+    return Project.model_validate(project_returned(result, project_id), from_attributes=True)
 
 
 class ProjectsNamespace(DomainNamespace):
-    """Projects domain namespace providing project-related operations.
+    """The projects: their creation, their settings and their copy.
 
-    This namespace provides access to all project-related functionality
-    including lifecycle management, user management, workflow configuration,
-    and version management. It also provides nested namespaces for specialized
-    operations on anonymization, users, workflow, and versions.
+    The members of a project are in `kili.projects.users`, and its workflow, with its steps and
+    their assignees, in `kili.projects.workflow`.
+
+    Examples:
+        >>> kili = Kili()
+        >>> projects = kili.projects.list(filter={"archived": False})
+        >>> project = kili.projects.create(
+        ...     title="My project",
+        ...     input_type=InputType.IMAGE,
+        ...     json_interface={"jobs": {}},
+        ... )
+        >>> kili.projects.update_info(project_id=project.id, description="Cats and dogs")
+        >>> kili.projects.archive(project_id=project.id)
     """
 
-    def __init__(self, client: "KiliLegacy", gateway) -> None:
+    def __init__(self, client) -> None:
         """Initialize the projects namespace.
 
         Args:
             client: The Kili client instance
-            gateway: The KiliAPIGateway instance for API operations
         """
-        super().__init__(client, gateway, "projects")
-
-    @deprecated(
-        "'projects' is a namespace, not a callable method. "
-        "Use kili.projects.list() or other available methods instead."
-    )
-    def __call__(self, *args, **kwargs):
-        """Raise a helpful error when namespace is called like a method.
-
-        This provides guidance to users migrating from the legacy API
-        where projects were accessed via kili.projects(...) to the new domain API
-        where they use kili.projects.list(...) or other methods.
-        """
-        available_methods = get_available_methods(self)
-        methods_str = ", ".join(f"kili.{self._domain_name}.{m}()" for m in available_methods)
-        raise TypeError(
-            f"'{self._domain_name}' is a namespace, not a callable method. "
-            f"The legacy API 'kili.{self._domain_name}(...)' has been replaced with the domain API.\n"
-            f"Available methods: {methods_str}\n"
-            f"Nested namespaces: kili.{self._domain_name}.users, kili.{self._domain_name}.workflow\n"
-            f"Example: kili.{self._domain_name}.list(...)"
-        )
+        super().__init__(client, "projects")
 
     @cached_property
-    def users(self) -> UsersNamespace:
-        """Access user management operations.
-
-        Returns:
-            UsersNamespace instance for user management operations
-        """
-        return UsersNamespace(self._client)
+    def users(self) -> ProjectUsersNamespace:
+        """The members of a project: `kili.projects.users`."""
+        return ProjectUsersNamespace(self._client)
 
     @cached_property
-    def workflow(self) -> WorkflowNamespace:
-        """Access workflow-related operations.
+    def workflow(self) -> ProjectWorkflowNamespace:
+        """The workflow of a project, its steps and their assignees: `kili.projects.workflow`."""
+        return ProjectWorkflowNamespace(self._client)
 
-        Returns:
-            WorkflowNamespace instance for workflow operations
-        """
-        return WorkflowNamespace(self._client)
+    @overload
+    def list(
+        self,
+        *,
+        fields: Optional[Sequence[ProjectSelector]] = None,
+        first: Optional[int] = None,
+        skip: int = 0,
+        disable_tqdm: Optional[bool] = None,
+        filter: Optional[ProjectFilter] = None,
+    ) -> list[Project]:
+        ...
+
+    @overload
+    def list(
+        self,
+        *,
+        view: type[ProjectViewT],
+        first: Optional[int] = None,
+        skip: int = 0,
+        disable_tqdm: Optional[bool] = None,
+        filter: Optional[ProjectFilter] = None,
+    ) -> List[ProjectViewT]:
+        ...
 
     @typechecked
     def list(
         self,
-        fields: ListOrTuple[str] = (
-            "consensusTotCoverage",
-            "id",
-            "inputType",
-            "jsonInterface",
-            "minConsensusSize",
-            "reviewCoverage",
-            "roles.id",
-            "roles.role",
-            "roles.user.email",
-            "roles.user.id",
-            "title",
-        ),
+        *,
+        fields: Optional[Sequence[ProjectSelector]] = None,
+        view: Optional[type[ProjectViewT]] = None,
         first: Optional[int] = None,
         skip: int = 0,
         disable_tqdm: Optional[bool] = None,
         filter: Optional[ProjectFilter] = None,
-    ) -> list[dict]:
-        """Get a list of projects that match a set of criteria.
+    ) -> Union[List[Project], List[ProjectViewT]]:
+        """Get the projects that match a set of criteria.
 
         Args:
-            fields: All the fields to request among the possible fields for the projects.
+            fields: The fields to fetch, among `ProjectFields`. By default: the id, the title,
+                the input type, the interface, the consensus and review settings, and the
+                members with their id, their role and the id and the email of their user.
+            view: A view of the projects, which lists the fields to fetch: the projects are
+                returned as instances of it. Exclusive with `fields`.
             first: Maximum number of projects to return.
-            skip: Number of projects to skip (they are ordered by their creation).
+            skip: Number of projects to skip (they are ordered by their date of creation).
             disable_tqdm: If `True`, the progress bar will be disabled.
-            filter: Optional filters for projects. See ProjectFilter for available fields:
-                project_id, search_query, archived, starred, tags_in, organization_id,
-                updated_at_gte, updated_at_lte, deleted.
+            filter: The projects to keep. See `ProjectFilter`.
 
         Returns:
-            A list of projects matching the filter criteria.
+            The projects, with the fields asked for. Reading another field raises
+            `FieldNotSelectedError`.
+
+        Raises:
+            ValueError: a label of `tags_in` is the label of no tag of the organization, or of
+                several.
 
         Examples:
-            >>> # List all my projects
-            >>> projects.list()
-            >>> # List archived projects only
-            >>> projects.list(filter={"archived": True})
+            >>> projects = kili.projects.list()
+            >>> [(project.id, project.title) for project in projects]
+
+            >>> # The archived projects, with their number of assets
+            >>> projects = kili.projects.list(
+            ...     filter={"archived": True},
+            ...     fields=[ProjectFields.id, ProjectFields.title, ProjectFields.number_of_assets],
+            ... )
+
+            >>> # The projects whose title or description starts with "Invoices"
+            >>> projects = kili.projects.list(filter={"search_query": "Invoices%"})
         """
-        filter_kwargs = filter or {}
-        return self._client.projects(
-            fields=fields,
+        where = _project_where(self._api, filter)
+        selection = resolve_selection(fields, view, DEFAULT_PROJECT_FIELDS)
+        rows = self._api.paginate(
+            Query.projects(where=where, first=0, skip=0).fields(*selection),
+            "projects",
             first=first,
             skip=skip,
-            disable_tqdm=disable_tqdm,
-            as_generator=False,
-            **filter_kwargs,
+            count=lambda: self._api.operations.count_projects(where).count_projects,
+            disable_tqdm=self._disable_tqdm(disable_tqdm),
+            description="Retrieving projects",
         )
+        return list_objects(rows, Project, view)
+
+    @overload
+    def list_as_generator(
+        self,
+        *,
+        fields: Optional[Sequence[ProjectSelector]] = None,
+        first: Optional[int] = None,
+        skip: int = 0,
+        filter: Optional[ProjectFilter] = None,
+    ) -> Iterator[Project]:
+        ...
+
+    @overload
+    def list_as_generator(
+        self,
+        *,
+        view: type[ProjectViewT],
+        first: Optional[int] = None,
+        skip: int = 0,
+        filter: Optional[ProjectFilter] = None,
+    ) -> Iterator[ProjectViewT]:
+        ...
 
     @typechecked
     def list_as_generator(
         self,
-        fields: ListOrTuple[str] = (
-            "consensusTotCoverage",
-            "id",
-            "inputType",
-            "jsonInterface",
-            "minConsensusSize",
-            "reviewCoverage",
-            "roles.id",
-            "roles.role",
-            "roles.user.email",
-            "roles.user.id",
-            "title",
-        ),
+        *,
+        fields: Optional[Sequence[ProjectSelector]] = None,
+        view: Optional[type[ProjectViewT]] = None,
         first: Optional[int] = None,
         skip: int = 0,
-        disable_tqdm: Optional[bool] = None,
         filter: Optional[ProjectFilter] = None,
-    ) -> Generator[dict, None, None]:
-        """Get a generator of projects that match a set of criteria.
+    ) -> Union[Iterator[Project], Iterator[ProjectViewT]]:
+        """Iterate over the projects that match a set of criteria.
+
+        The projects are fetched page after page, as the iteration goes: nothing is requested
+        before the first one is read, apart from the tags `tags_in` names.
 
         Args:
-            fields: All the fields to request among the possible fields for the projects.
+            fields: The fields to fetch, among `ProjectFields`. By default: the id, the title,
+                the input type, the interface, the consensus and review settings, and the
+                members with their id, their role and the id and the email of their user.
+            view: A view of the projects, which lists the fields to fetch: the projects are
+                returned as instances of it. Exclusive with `fields`.
             first: Maximum number of projects to return.
-            skip: Number of projects to skip (they are ordered by their creation).
-            disable_tqdm: If `True`, the progress bar will be disabled.
-            filter: Optional filters for projects. See ProjectFilter for available fields:
-                project_id, search_query, archived, starred, tags_in, organization_id,
-                updated_at_gte, updated_at_lte, deleted.
+            skip: Number of projects to skip (they are ordered by their date of creation).
+            filter: The projects to keep. See `ProjectFilter`.
 
         Returns:
-            A generator yielding projects matching the filter criteria.
+            An iterator over the projects, with the fields asked for.
+
+        Raises:
+            ValueError: a label of `tags_in` is the label of no tag of the organization, or of
+                several.
 
         Examples:
-            >>> # Get projects as generator
-            >>> for project in projects.list_as_generator():
-            ...     print(project["title"])
-            >>> # Get archived projects as generator
-            >>> for project in projects.list_as_generator(filter={"archived": True}):
-            ...     print(project["title"])
+            >>> for project in kili.projects.list_as_generator(filter={"archived": False}):
+            ...     print(project.title)
         """
-        filter_kwargs = filter or {}
-        return self._client.projects(
-            fields=fields,
+        where = _project_where(self._api, filter)
+        selection = resolve_selection(fields, view, DEFAULT_PROJECT_FIELDS)
+        rows = self._api.paginate(
+            Query.projects(where=where, first=0, skip=0).fields(*selection),
+            "projects",
             first=first,
             skip=skip,
-            disable_tqdm=disable_tqdm,
-            as_generator=True,
-            **filter_kwargs,
         )
+        return read_objects(rows, Project, view)
 
     @typechecked
-    def count(
-        self,
-        filter: Optional[ProjectFilter] = None,
-    ) -> int:
-        """Count the number of projects matching the given criteria.
+    def count(self, filter: Optional[ProjectFilter] = None) -> int:
+        """Count the projects that match a set of criteria.
 
         Args:
-            filter: Optional filters for projects. See ProjectFilter for available fields:
-                project_id, search_query, archived, starred, tags_in, organization_id,
-                updated_at_gte, updated_at_lte, deleted.
+            filter: The projects to count. See `ProjectFilter`.
 
         Returns:
-            The number of projects matching the filter criteria.
+            The number of projects that match.
+
+        Raises:
+            ValueError: a label of `tags_in` is the label of no tag of the organization, or of
+                several.
+
+        Examples:
+            >>> kili.projects.count()
+            >>> kili.projects.count(filter={"archived": False, "tags_in": ["production"]})
         """
-        filter_kwargs = filter or {}
-        return self._client.count_projects(**filter_kwargs)
+        return self._api.operations.count_projects(_project_where(self._api, filter)).count_projects
 
     @typechecked
     def create(
@@ -639,52 +325,73 @@ class ProjectsNamespace(DomainNamespace):
         title: str,
         description: str = "",
         input_type: Optional[InputType] = None,
-        json_interface: Optional[dict] = None,
+        json_interface: Optional[dict[str, Any]] = None,
         project_id: Optional[str] = None,
-        tags: Optional[ListOrTuple[str]] = None,
-        compliance_tags: Optional[ListOrTuple[ComplianceTag]] = None,
+        tags: Optional[Sequence[str]] = None,
+        compliance_tags: Optional[Sequence[ComplianceTag]] = None,
         from_demo_project: Optional[DemoProjectType] = None,
         pixel_labeling: bool = False,
-    ) -> dict[Literal["id"], str]:
+    ) -> Project:
         """Create a project.
 
+        A project is created from its `input_type` and its `json_interface`, from a demo
+        project, or with the settings of an existing project: `project_id`. The latter takes
+        the input type, the interface, the labeling mode, the instructions and the tags of
+        that project, and none of its members, assets or labels: see `copy` for those.
+
         Args:
-            input_type: Currently, one of `IMAGE`, `PDF`, `TEXT` or `VIDEO`.
-            json_interface: The json parameters of the project, see Edit your interface.
             title: Title of the project.
             description: Description of the project.
-            project_id: Identifier of the project to copy.
-            tags: Tags to add to the project, by name. The tags must already exist in the
-                organization: a name that matches no tag, or several, raises a `ValueError`
-                before the project is created.
-            compliance_tags: Compliance tags of the project.
-                Compliance tags are used to categorize projects based on the sensitivity of
-                the data being handled and the legal constraints associated with it.
-                Possible values are: `PHI` and `PII`.
-            from_demo_project: Demo project type to create from.
-            pixel_labeling: `GEOSPATIAL` projects only. Label the images in their own
-                sensor pixel grid, with no reprojection: annotations are stored and
-                exported in pixel coordinates, and geographic coordinates come from your
-                pixel-to-geo conversion service. It can only be set at creation time, and
-                cannot be combined with `project_id` or `from_demo_project`.
+            input_type: Type of the assets of the project.
+            json_interface: The interface of the project: its jobs, and what labelers are
+                asked in them.
+            project_id: Id of the project to take the settings of. Exclusive with `input_type`,
+                `json_interface` and `from_demo_project`.
+            tags: Labels of the tags to give the project. The tags must exist in the
+                organization: a label that is the label of no tag, or of several, raises a
+                `ValueError` before the project is created.
+            compliance_tags: Compliance tags of the project: they say how sensitive its data
+                is, and the legal constraints on it.
+            from_demo_project: The demo project to create the project from.
+            pixel_labeling: `GEOSPATIAL` projects only. Label the images in their own sensor
+                pixel grid, with no reprojection: annotations are stored and exported in pixel
+                coordinates, and geographic coordinates come from your pixel-to-geo conversion
+                service. It can only be set at creation time, and cannot be combined with
+                `project_id` or `from_demo_project`.
 
         Returns:
-            A dict with the id of the created project.
+            The project created, with its `id`.
+
+        Raises:
+            ValueError: the arguments do not go together, or a tag is not found.
+            NotFound: the project `project_id` names does not exist, or you do not have access
+                to it.
 
         Examples:
-            >>> projects.create(input_type='IMAGE', json_interface=json_interface, title='Example')
+            >>> project = kili.projects.create(
+            ...     title="Example",
+            ...     input_type=InputType.IMAGE,
+            ...     json_interface={"jobs": {}},
+            ...     tags=["production"],
+            ... )
+            >>> project.id
+
+            >>> # A project with the interface and the instructions of another one
+            >>> kili.projects.create(title="Example 2", project_id=project.id)
         """
-        return self._client.create_project(
+        new_project_id = create_project(
+            self._api,
             title=title,
             description=description,
             input_type=input_type,
             json_interface=json_interface,
-            project_id=ProjectId(project_id) if project_id is not None else None,
+            project_id=project_id,
             tags=tags,
             compliance_tags=compliance_tags,
             from_demo_project=from_demo_project,
             pixel_labeling=pixel_labeling,
         )
+        return Project.model_validate({"id": new_project_id})
 
     @typechecked
     def update_info(
@@ -693,59 +400,59 @@ class ProjectsNamespace(DomainNamespace):
         description: Optional[str] = None,
         title: Optional[str] = None,
         instructions: Optional[str] = None,
-    ) -> dict[str, Any]:
-        """Update basic information of a project.
+    ) -> Project:
+        """Change the title, the description or the instructions of a project.
 
         Args:
-            project_id: Identifier of the project.
-            description: Description of the project.
-            title: Title of the project.
-            instructions: Instructions of the project.
+            project_id: Id of the project.
+            description: The new description of the project.
+            title: The new title of the project.
+            instructions: The new instructions of the project.
 
         Returns:
-            A dict with the changed properties which indicates if the mutation was successful,
-                else an error message.
+            The project, with its `id`, `title`, `description` and `instructions`.
+
+        Raises:
+            ValueError: nothing to change is given.
 
         Examples:
-            >>> projects.update_info(
-                    project_id=project_id,
-                    title='New Project Title',
-                    description='Updated description'
-                )
+            >>> project = kili.projects.update_info(
+            ...     project_id="my_project",
+            ...     title="New title",
+            ...     description="Updated description",
+            ... )
+            >>> project.title
         """
-        return self._client.update_properties_in_project(
-            project_id=project_id,
-            description=description,
-            title=title,
-            instructions=instructions,
-        )
+        if description is None and title is None and instructions is None:
+            raise ValueError("Nothing to update: give `description`, `title` or `instructions`.")
+        result = self._api.operations.update_project_info(
+            ProjectData(title=title, description=description, instructions=instructions),
+            ProjectWhere(id=project_id),
+        ).update_properties_in_project
+        return Project.model_validate(project_returned(result, project_id), from_attributes=True)
 
     @typechecked
-    def update_interface(
-        self,
-        project_id: str,
-        json_interface: Optional[dict] = None,
-    ) -> dict[str, Any]:
-        """Update the interface configuration of a project.
+    def update_interface(self, project_id: str, json_interface: dict[str, Any]) -> Project:
+        """Replace the interface of a project.
 
         Args:
-            project_id: Identifier of the project.
-            json_interface: The json parameters of the project, see Edit your interface.
+            project_id: Id of the project.
+            json_interface: The new interface of the project: its jobs, and what labelers are
+                asked in them.
 
         Returns:
-            A dict with the changed properties which indicates if the mutation was successful,
-                else an error message.
+            The project, with its `id` and its `json_interface`.
 
         Examples:
-            >>> projects.update_interface(
-                    project_id=project_id,
-                    json_interface={'jobs': {...}}
-                )
+            >>> project = kili.projects.update_interface(
+            ...     project_id="my_project", json_interface={"jobs": {}}
+            ... )
+            >>> project.json_interface
         """
-        return self._client.update_properties_in_project(
-            project_id=project_id,
-            json_interface=json_interface,
-        )
+        result = self._api.operations.update_project_interface(
+            ProjectData(json_interface=json.dumps(json_interface)), ProjectWhere(id=project_id)
+        ).update_properties_in_project
+        return Project.model_validate(project_returned(result, project_id), from_attributes=True)
 
     @typechecked
     def update_workflow_settings(
@@ -754,122 +461,159 @@ class ProjectsNamespace(DomainNamespace):
         can_navigate_between_assets: Optional[bool] = None,
         can_skip_asset: Optional[bool] = None,
         should_auto_assign: Optional[bool] = None,
-    ) -> dict[str, Any]:
-        """Update workflow and assignment settings of a project.
+    ) -> Project:
+        """Change what labelers may do in the labeling interface of a project.
+
+        The steps of the workflow and their assignees are in `kili.projects.workflow`.
 
         Args:
-            project_id: Identifier of the project.
-            can_navigate_between_assets:
-                Activate / Deactivate the use of next and previous buttons in labeling interface.
-            can_skip_asset: Activate / Deactivate the use of skip button in labeling interface.
-            should_auto_assign: If `True`, assets are automatically assigned to users when they start annotating.
+            project_id: Id of the project.
+            can_navigate_between_assets: Whether the labeling interface shows the buttons to
+                go to the next and to the previous asset.
+            can_skip_asset: Whether the labeling interface shows the button to skip an asset.
+            should_auto_assign: Whether assets are assigned to users on their own when they
+                start labeling.
 
         Returns:
-            A dict with the changed properties which indicates if the mutation was successful,
-                else an error message.
+            The project, with its `id`, `can_navigate_between_assets`, `can_skip_asset` and
+            `should_auto_assign`.
+
+        Raises:
+            ValueError: nothing to change is given.
 
         Examples:
-            >>> projects.update_workflow_settings(
-                    project_id=project_id,
-                    should_auto_assign=True,
-                    can_skip_asset=False
-                )
+            >>> kili.projects.update_workflow_settings(
+            ...     project_id="my_project", should_auto_assign=True, can_skip_asset=False
+            ... )
         """
-        return self._client.update_properties_in_project(
-            project_id=project_id,
-            can_navigate_between_assets=can_navigate_between_assets,
-            can_skip_asset=can_skip_asset,
-            should_auto_assign=should_auto_assign,
-        )
+        settings = (can_navigate_between_assets, can_skip_asset, should_auto_assign)
+        if all(setting is None for setting in settings):
+            raise ValueError(
+                "Nothing to update: give `can_navigate_between_assets`, `can_skip_asset` or"
+                " `should_auto_assign`."
+            )
+        result = self._api.operations.update_project_workflow_settings(
+            ProjectData(
+                can_navigate_between_assets=can_navigate_between_assets,
+                can_skip_asset=can_skip_asset,
+                should_auto_assign=should_auto_assign,
+            ),
+            ProjectWhere(id=project_id),
+        ).update_properties_in_project
+        return Project.model_validate(project_returned(result, project_id), from_attributes=True)
 
     @typechecked
     def update_metadata_properties(
-        self,
-        project_id: str,
-        metadata_properties: Optional[dict] = None,
-    ) -> dict[str, Any]:
-        """Update metadata properties of a project.
+        self, project_id: str, metadata_properties: dict[str, dict[str, Any]]
+    ) -> Project:
+        """Replace the properties of the metadata of the assets of a project.
+
+        They say, for each key of the metadata of the assets, how the interface treats it.
 
         Args:
-            project_id: Identifier of the project.
-            metadata_properties: Properties of the project metadata.
+            project_id: Id of the project.
+            metadata_properties: For each metadata key, its properties, with the names the API
+                gives them: `type` (`"string"` by default; `"number"`, `"date"`...),
+                `filterable`, `visibleByLabeler` and `visibleByReviewer` (all `True` by
+                default).
 
         Returns:
-            A dict with the changed properties which indicates if the mutation was successful,
-                else an error message.
+            The project, with its `id` and its `metadata_properties`.
 
         Examples:
-            >>> projects.update_metadata_properties(
-                    project_id=project_id,
-                    metadata_properties={'key': 'value'}
-                )
+            >>> project = kili.projects.update_metadata_properties(
+            ...     project_id="my_project",
+            ...     metadata_properties={
+            ...         "customer": {},
+            ...         "price": {"type": "number", "visibleByLabeler": False},
+            ...     },
+            ... )
+            >>> project.metadata_properties["customer"]["type"]
+            'string'
         """
-        return self._client.update_properties_in_project(
-            project_id=project_id,
-            metadata_properties=metadata_properties,
-        )
+        properties = {
+            key: {**METADATA_PROPERTY_DEFAULTS, **value}
+            for key, value in metadata_properties.items()
+        }
+        result = self._api.operations.update_project_metadata_properties(
+            ProjectData(metadata_properties=properties), ProjectWhere(id=project_id)
+        ).update_properties_in_project
+        return Project.model_validate(project_returned(result, project_id), from_attributes=True)
 
     @typechecked
     def update_privacy_settings(
         self,
         project_id: str,
-        compliance_tags: Optional[ListOrTuple[ComplianceTag]] = None,
+        compliance_tags: Optional[Sequence[ComplianceTag]] = None,
         should_anonymize: Optional[bool] = None,
-    ) -> dict[str, Any]:
-        """Update privacy and compliance settings of a project.
+    ) -> Project:
+        """Change the compliance tags of a project, or whether its labelers are anonymized.
 
         Args:
-            project_id: Identifier of the project.
-            compliance_tags: Compliance tags of the project.
-                Compliance tags are used to categorize projects based on the sensitivity of
-                the data being handled and the legal constraints associated with it.
-                Possible values are: `PHI` and `PII`.
-            should_anonymize: If `True`, anonymize labeler names.
+            project_id: Id of the project.
+            compliance_tags: The new compliance tags of the project: they say how sensitive
+                its data is, and the legal constraints on it. An empty list removes them.
+            should_anonymize: Whether the names of the labelers are hidden.
 
         Returns:
-            A dict with the changed properties which indicates if the mutation was successful,
-                else an error message.
+            The project, with its `id`, and with `is_anonymized` and `compliance_tags` for the
+            ones that were given.
+
+        Raises:
+            ValueError: nothing to change is given.
 
         Examples:
-            >>> projects.update_privacy_settings(
-                    project_id=project_id,
-                    compliance_tags=['PHI'],
-                    should_anonymize=True
-                )
+            >>> project = kili.projects.update_privacy_settings(
+            ...     project_id="my_project",
+            ...     compliance_tags=[ComplianceTag.PHI],
+            ...     should_anonymize=True,
+            ... )
+            >>> project.is_anonymized
+            True
         """
+        if compliance_tags is None and should_anonymize is None:
+            raise ValueError("Nothing to update: give `compliance_tags` or `should_anonymize`.")
+        project: dict[str, object] = {"id": project_id}
         if should_anonymize is not None:
-            self._client.update_project_anonymization(
-                project_id=project_id, should_anonymize=should_anonymize
-            )
-
-        return self._client.update_properties_in_project(
-            project_id=project_id,
-            compliance_tags=compliance_tags,
-        )
+            project["is_anonymized"] = self._api.operations.update_project_anonymization(
+                UpdateProjectAnonymizationInput(id=project_id, should_anonymize=should_anonymize)
+            ).update_project_anonymization.is_anonymized
+        if compliance_tags is not None:
+            result = self._api.operations.update_project_compliance_tags(
+                ProjectData(compliance_tags=list(compliance_tags)), ProjectWhere(id=project_id)
+            ).update_properties_in_project
+            project["compliance_tags"] = project_returned(result, project_id).compliance_tags
+        return Project.model_validate(project)
 
     @typechecked
-    def archive(self, project_id: str) -> dict[Literal["id"], str]:
+    def archive(self, project_id: str) -> Project:
         """Archive a project.
 
         Args:
-            project_id: Identifier of the project.
+            project_id: Id of the project.
 
         Returns:
-            A dict with the id of the project.
+            The project, with its `id` and the date it was archived at, `archived_at`.
+
+        Examples:
+            >>> kili.projects.archive(project_id="my_project")
         """
-        return self._client.archive_project(project_id=project_id)
+        return _set_archived(self._api, project_id, archived=True)
 
     @typechecked
-    def unarchive(self, project_id: str) -> dict[Literal["id"], str]:
-        """Unarchive a project.
+    def unarchive(self, project_id: str) -> Project:
+        """Take a project out of the archives.
 
         Args:
-            project_id: Identifier of the project
+            project_id: Id of the project.
 
         Returns:
-            A dict with the id of the project.
+            The project, with its `id` and `archived_at`, which is `None`.
+
+        Examples:
+            >>> kili.projects.unarchive(project_id="my_project")
         """
-        return self._client.unarchive_project(project_id=project_id)
+        return _set_archived(self._api, project_id, archived=False)
 
     @typechecked
     def copy(
@@ -877,54 +621,78 @@ class ProjectsNamespace(DomainNamespace):
         from_project_id: str,
         title: Optional[str] = None,
         description: Optional[str] = None,
-        copy_json_interface: bool = True,
-        copy_quality_settings: bool = True,
         copy_members: bool = True,
         copy_assets: bool = False,
         copy_labels: bool = False,
         disable_tqdm: Optional[bool] = None,
-    ) -> str:
-        """Create new project from an existing project.
+    ) -> Project:
+        """Create a project that is the copy of another one.
+
+        The copy has the interface, the quality settings and the workflow of the project, and
+        on demand its members, its assets and its labels.
+
+        A project whose assets are LLM conversations cannot be copied, nor the assets of a
+        project that come from a cloud storage, nor the labels of a project on the legacy
+        workflow.
 
         Args:
-            from_project_id: Project ID to copy from.
-            title: Title for the new project. Defaults to source project
-                title if `None` is provided.
-            description: Description for the new project. Defaults to empty string
-                if `None` is provided.
-            copy_json_interface: Deprecated. Always include json interface in the copy.
-            copy_quality_settings: Deprecated. Always include quality settings in the copy.
-            copy_members: Include members in the copy.
-            copy_assets: Include assets in the copy.
-            copy_labels: Include labels in the copy.
-            disable_tqdm: Disable tqdm progress bars.
+            from_project_id: Id of the project to copy.
+            title: Title of the copy. By default, the title of the project followed by
+                `(copy)`, or by `(copy 1)`, `(copy 2)`... when that title is taken.
+            description: Description of the copy. By default, the one the API gives it.
+            copy_members: Whether to copy the members of the project.
+            copy_assets: Whether to copy the assets of the project.
+            copy_labels: Whether to copy the labels of the project, which takes copying its
+                assets and its members too.
+            disable_tqdm: If `True`, the progress bar of the copy of the labels will be
+                disabled.
 
         Returns:
-            The created project ID.
+            The copy, with its `id`, its `title` and its `description`.
+
+        Raises:
+            ValueError: `copy_labels` is set without `copy_assets` or without `copy_members`.
+            NotFound: the project does not exist, or you do not have access to it.
+            NotImplementedError: the project, its assets or its labels cannot be copied.
 
         Examples:
-            >>> projects.copy(from_project_id="clbqn56b331234567890l41c0")
+            >>> copy = kili.projects.copy(from_project_id="my_project")
+            >>> copy.id, copy.title
+
+            >>> # With the assets and the labels
+            >>> kili.projects.copy(
+            ...     from_project_id="my_project",
+            ...     title="My project, second round",
+            ...     copy_assets=True,
+            ...     copy_labels=True,
+            ... )
         """
-        return self._client.copy_project(
-            from_project_id=from_project_id,
+        return copy_project(
+            self._api,
+            from_project_id,
             title=title,
             description=description,
-            copy_json_interface=copy_json_interface,
-            copy_quality_settings=copy_quality_settings,
             copy_members=copy_members,
             copy_assets=copy_assets,
             copy_labels=copy_labels,
-            disable_tqdm=disable_tqdm,
+            disable_tqdm=self._disable_tqdm(disable_tqdm),
         )
 
     @typechecked
     def delete(self, project_id: str) -> str:
-        """Delete a project permanently.
+        """Delete a project, with its assets and its labels, for good.
+
+        The deletion goes on in the background once the call returns.
 
         Args:
-            project_id: Identifier of the project
+            project_id: Id of the project.
 
         Returns:
-            A string with the deleted project id.
+            The id of the project being deleted.
+
+        Examples:
+            >>> kili.projects.delete(project_id="my_project")
         """
-        return self._client.delete_project(project_id=project_id)
+        return self._api.operations.delete_project(
+            ProjectWhere(id=project_id)
+        ).delete_project_asynchronously

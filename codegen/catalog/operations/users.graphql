@@ -1,0 +1,24 @@
+query CountUsers($where: UserWhere!) {
+  countUsers(where: $where)
+}
+
+mutation CreateUser($data: CreateUserData!) {
+  createUser(data: $data) {
+    id
+    email
+  }
+}
+
+mutation UpdateUser($data: UserData!, $where: UserWhere!) {
+  updatePropertiesInUser(data: $data, where: $where) {
+    id
+    email
+  }
+}
+
+mutation UpdatePassword($data: UpdatePasswordData!, $where: UserWhere!) {
+  updatePassword(data: $data, where: $where) {
+    id
+    email
+  }
+}

@@ -1,0 +1,22 @@
+fragment AssetActionOutput on AssetActionOutput {
+  succeeded {
+    ...AssetRef
+  }
+  declined {
+    ...AssetRef
+  }
+  failed {
+    ...AssetFailure
+  }
+}
+
+fragment AssetRef on AssetRef {
+  assetId
+  externalId
+}
+
+fragment AssetFailure on AssetFailure {
+  assetId
+  externalId
+  details
+}

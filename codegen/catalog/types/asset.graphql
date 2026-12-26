@@ -1,0 +1,67 @@
+fragment Asset on Asset {
+  id
+  externalId
+  content
+  jsonContent
+  jsonMetadata
+  ocrMetadata
+  createdAt
+  updatedAt
+  status
+  skipped
+  priority
+  duration
+  isHoneypot
+  isToReview
+  isUsedForConsensus
+  consensusMark
+  honeypotMark
+  inferenceMark
+  projectId
+  resolution {
+    ...Resolution
+  }
+  pageResolutions {
+    ...PageResolution
+  }
+  currentStep {
+    ...AssetWorkflowStep
+  }
+  labels {
+    ...Label
+  }
+  latestLabel {
+    ...Label
+  }
+  latestLabels {
+    ...Label
+  }
+  toBeLabeledBy {
+    ...ProjectUser
+  }
+}
+
+fragment Resolution on Resolution {
+  width
+  height
+}
+
+fragment PageResolution on PageResolution {
+  pageNumber
+  width
+  height
+  rotation
+}
+
+fragment AssetWorkflowStep on AssetWorkflowStep {
+  id
+  stepId
+  name
+  type
+  status
+  order
+  stepGroupId
+  stepGroupName
+  skipReason
+  updatedAt
+}

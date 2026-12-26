@@ -1,13 +1,21 @@
-"""Kili Python SDK client."""
+"""Kili Python SDK client, organized in namespaces."""
 
 import logging
+import os
 import warnings
+from datetime import datetime, timedelta, timezone
 from functools import cached_property
 from typing import TYPE_CHECKING, Optional, Union
 
-from kili.client import GraphQLClientParams
-from kili.client import Kili as KiliLegacy
-from kili.core.graphql.graphql_client import GraphQLClientName
+from kili.adapters.authentification import is_api_key_valid
+from kili.adapters.http_client import HttpClient
+from kili.adapters.pypi import warn_if_sdk_version_is_outdated
+from kili.core.client_config import resolve_client_config
+from kili.core.graphql.clientnames import GraphQLClientName
+from kili.core.graphql.graphql_client import GraphQLClient
+from kili.domain_api.graphql.api import GraphQLApi
+from kili.domain_api.graphql.generated.input_types import ApiKeyWhere
+from kili.exceptions import AuthenticationFailed
 
 if TYPE_CHECKING:
     from kili.domain_api import (
@@ -16,6 +24,7 @@ if TYPE_CHECKING:
         IssuesNamespace,
         LabelsNamespace,
         OrganizationsNamespace,
+        PluginsNamespace,
         ProjectsNamespace,
         QuestionsNamespace,
         StoragesNamespace,
@@ -24,6 +33,8 @@ if TYPE_CHECKING:
     )
 
 warnings.filterwarnings("default", module="kili", category=DeprecationWarning)
+
+API_KEY_EXPIRY_WARNING_DAYS = 30
 
 
 class FilterPoolFullWarning(logging.Filter):
@@ -37,19 +48,16 @@ class FilterPoolFullWarning(logging.Filter):
 logging.getLogger("urllib3.connectionpool").addFilter(FilterPoolFullWarning())
 
 
-class Kili:
+class Kili:  # pylint: disable=too-many-instance-attributes
     """Kili Client (domain mode)."""
-
-    legacy_client: KiliLegacy
 
     def __init__(
         self,
         api_key: Optional[str] = None,
         api_endpoint: Optional[str] = None,
         verify: Optional[Union[bool, str]] = None,
-        graphql_client_params: Optional[GraphQLClientParams] = None,
-        disable_tqdm: bool | None = None,
-        disable_request_compression: bool | None = None,
+        disable_tqdm: Optional[bool] = None,
+        disable_request_compression: Optional[bool] = None,
     ) -> None:
         """Initialize Kili client (domain mode).
 
@@ -74,7 +82,6 @@ class Kili:
                 certificates, which will make your application vulnerable to
                 man-in-the-middle (MitM) attacks. Setting verify to ``False``
                 may be useful during local development or testing.
-            graphql_client_params: Parameters to pass to the graphQL client.
             disable_tqdm: Global setting to disable progress bars (tqdm) for all operations.
                 Can be overridden by individual function calls.
                 Default to `KILI_DISABLE_TQDM` environment variable.
@@ -108,15 +115,59 @@ class Kili:
             "Client domain api is still a work in progress. Method names and return type will evolve.",
             stacklevel=1,
         )
-        self.legacy_client = KiliLegacy(
-            api_key,
-            api_endpoint,
-            verify,
-            GraphQLClientName.SDK_DOMAIN,
-            graphql_client_params,
-            disable_tqdm,
-            disable_request_compression,
+        config = resolve_client_config(
+            api_key, api_endpoint, verify, disable_tqdm, disable_request_compression
         )
+        self.api_key = config.api_key
+        self.api_endpoint = config.api_endpoint
+        self.verify = config.verify
+        self.disable_tqdm = config.disable_tqdm
+        self.disable_request_compression = config.disable_request_compression
+        self.client_name = GraphQLClientName.SDK_DOMAIN
+        self.http_client = HttpClient(
+            kili_endpoint=self.api_endpoint, verify=self.verify, api_key=self.api_key
+        )
+        skip_checks = os.getenv("KILI_SDK_SKIP_CHECKS") is not None
+        if not skip_checks and not is_api_key_valid(
+            self.http_client, self.api_key, self.api_endpoint, self.client_name
+        ):
+            raise AuthenticationFailed(
+                api_key=self.api_key,
+                api_endpoint=self.api_endpoint,
+                error_msg="Api key does not seem to be valid.",
+            )
+
+        # the operations are generated ahead: the schema of the API is never read
+        self.graphql_client = GraphQLClient(
+            endpoint=self.api_endpoint,
+            api_key=self.api_key,
+            client_name=self.client_name,
+            verify=self.verify,
+            http_client=self.http_client,
+            disable_request_compression=self.disable_request_compression,
+            fetch_schema=False,
+        )
+        self.graphql = GraphQLApi(self.graphql_client)
+
+        if not skip_checks:
+            self._warn_if_api_key_expires_soon()
+            warn_if_sdk_version_is_outdated(self.http_client, self.api_endpoint)
+
+    def _warn_if_api_key_expires_soon(self) -> None:
+        keys = self.graphql.operations.api_key_expiry(ApiKeyWhere(key=self.api_key)).api_keys
+        if not keys:
+            return
+        expiry = keys[0].expiry_date
+        if expiry.tzinfo is None:
+            expiry = expiry.replace(tzinfo=timezone.utc)
+        if expiry - datetime.now(timezone.utc) < timedelta(days=API_KEY_EXPIRY_WARNING_DAYS):
+            warnings.warn(
+                f"""
+                Your api key will be deprecated on {expiry:%Y-%m-%d}.
+                You should generate a new one on My account > API KEY.""",
+                UserWarning,
+                stacklevel=3,
+            )
 
     # Domain API Namespaces - Lazy loaded properties
     @cached_property
@@ -135,7 +186,7 @@ class Kili:
         """
         from kili.domain_api import AssetsNamespace  # pylint: disable=import-outside-toplevel
 
-        return AssetsNamespace(self.legacy_client, self.legacy_client.kili_api_gateway)
+        return AssetsNamespace(self)
 
     @cached_property
     def labels(self) -> "LabelsNamespace":
@@ -153,7 +204,7 @@ class Kili:
         """
         from kili.domain_api import LabelsNamespace  # pylint: disable=import-outside-toplevel
 
-        return LabelsNamespace(self.legacy_client, self.legacy_client.kili_api_gateway)
+        return LabelsNamespace(self)
 
     @cached_property
     def projects(self) -> "ProjectsNamespace":
@@ -171,7 +222,7 @@ class Kili:
         """
         from kili.domain_api import ProjectsNamespace  # pylint: disable=import-outside-toplevel
 
-        return ProjectsNamespace(self.legacy_client, self.legacy_client.kili_api_gateway)
+        return ProjectsNamespace(self)
 
     @cached_property
     def users(self) -> "UsersNamespace":
@@ -189,7 +240,7 @@ class Kili:
         """
         from kili.domain_api import UsersNamespace  # pylint: disable=import-outside-toplevel
 
-        return UsersNamespace(self.legacy_client, self.legacy_client.kili_api_gateway)
+        return UsersNamespace(self)
 
     @cached_property
     def organizations(self) -> "OrganizationsNamespace":
@@ -209,7 +260,7 @@ class Kili:
             OrganizationsNamespace,
         )
 
-        return OrganizationsNamespace(self.legacy_client, self.legacy_client.kili_api_gateway)
+        return OrganizationsNamespace(self)
 
     @cached_property
     def issues(self) -> "IssuesNamespace":
@@ -227,7 +278,7 @@ class Kili:
         """
         from kili.domain_api import IssuesNamespace  # pylint: disable=import-outside-toplevel
 
-        return IssuesNamespace(self.legacy_client, self.legacy_client.kili_api_gateway)
+        return IssuesNamespace(self)
 
     @cached_property
     def questions(self) -> "QuestionsNamespace":
@@ -245,7 +296,7 @@ class Kili:
         """
         from kili.domain_api import QuestionsNamespace  # pylint: disable=import-outside-toplevel
 
-        return QuestionsNamespace(self.legacy_client, self.legacy_client.kili_api_gateway)
+        return QuestionsNamespace(self)
 
     @cached_property
     def tags(self) -> "TagsNamespace":
@@ -263,7 +314,7 @@ class Kili:
         """
         from kili.domain_api import TagsNamespace  # pylint: disable=import-outside-toplevel
 
-        return TagsNamespace(self.legacy_client, self.legacy_client.kili_api_gateway)
+        return TagsNamespace(self)
 
     @cached_property
     def storages(self) -> "StoragesNamespace":
@@ -284,7 +335,7 @@ class Kili:
         """
         from kili.domain_api import StoragesNamespace  # pylint: disable=import-outside-toplevel
 
-        return StoragesNamespace(self.legacy_client, self.legacy_client.kili_api_gateway)
+        return StoragesNamespace(self)
 
     @cached_property
     def exports(self) -> "ExportNamespace":
@@ -302,4 +353,22 @@ class Kili:
         """
         from kili.domain_api import ExportNamespace  # pylint: disable=import-outside-toplevel
 
-        return ExportNamespace(self.legacy_client, self.legacy_client.kili_api_gateway)
+        return ExportNamespace(self)
+
+    @cached_property
+    def plugins(self) -> "PluginsNamespace":
+        """Get the plugins domain namespace.
+
+        Returns:
+            PluginsNamespace: Plugins domain namespace with lazy loading
+
+        Examples:
+            ```python
+            kili = Kili()
+            # Namespace is instantiated on first access
+            plugins = kili.plugins
+            ```
+        """
+        from kili.domain_api import PluginsNamespace  # pylint: disable=import-outside-toplevel
+
+        return PluginsNamespace(self)

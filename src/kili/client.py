@@ -1,9 +1,7 @@
 """Kili Python SDK client."""
 
-import getpass
 import logging
 import os
-import sys
 import warnings
 from pathlib import Path
 from typing import Optional, TypedDict, Union
@@ -12,7 +10,7 @@ from kili.adapters.authentification import is_api_key_valid
 from kili.adapters.http_client import HttpClient
 from kili.adapters.kili_api_gateway.kili_api_gateway import KiliAPIGateway
 from kili.adapters.pypi import warn_if_sdk_version_is_outdated
-from kili.core.config_loader import load_config_from_file
+from kili.core.client_config import resolve_client_config
 from kili.core.graphql.graphql_client import GraphQLClient, GraphQLClientName
 from kili.entrypoints.mutations.asset import MutationsAsset
 from kili.entrypoints.mutations.issue import MutationsIssue
@@ -57,22 +55,6 @@ class FilterPoolFullWarning(logging.Filter):
 
 
 logging.getLogger("urllib3.connectionpool").addFilter(FilterPoolFullWarning())
-
-
-def _resolve_flag(
-    value: Optional[bool],
-    env_var: str,
-    config_file: dict,
-    config_key: str,
-    default: Optional[bool] = None,
-) -> Optional[bool]:
-    """A boolean option: the argument, else the environment variable, else the config file."""
-    if value is not None:
-        return value
-    env_value = os.getenv(env_var)
-    if env_value is not None:
-        return env_value.lower() in ("true", "1", "yes")
-    return config_file.get(config_key, default)
 
 
 class Kili(  # pylint: disable=too-many-ancestors,too-many-instance-attributes
@@ -162,54 +144,20 @@ class Kili(  # pylint: disable=too-many-ancestors,too-many-instance-attributes
             kili = Kili(disable_tqdm=True)
             ```
         """
-        config_file = load_config_from_file()
-
-        api_key = api_key or os.getenv("KILI_API_KEY") or config_file.get("api_key")
-
-        if not api_key and sys.stdin.isatty():
-            api_key = getpass.getpass(
-                "No `KILI_API_KEY` environment variable found.\nPlease enter your API key: "
-            )
-
-        if api_endpoint is None:
-            api_endpoint = (
-                os.getenv("KILI_API_ENDPOINT")
-                or config_file.get("api_endpoint")
-                or "https://cloud.kili-technology.com/api/label/v2/graphql"
-            )
-
-        if verify is None:
-            verify_env = os.getenv("KILI_VERIFY")
-            if verify_env is not None:
-                verify = verify_env.lower() in ("true", "1", "yes")
-            elif "verify_ssl" in config_file:
-                verify = config_file["verify_ssl"]
-            else:
-                verify = True
-
-        # None by default, to let individual functions use their own defaults
-        disable_tqdm = _resolve_flag(disable_tqdm, "KILI_DISABLE_TQDM", config_file, "disable_tqdm")
-        disable_request_compression = _resolve_flag(
-            disable_request_compression,
-            "KILI_DISABLE_REQUEST_COMPRESSION",
-            config_file,
-            "disable_request_compression",
-            default=False,
+        config = resolve_client_config(
+            api_key, api_endpoint, verify, disable_tqdm, disable_request_compression
         )
-
-        assert api_endpoint is not None
-        assert verify is not None
-
-        if not api_key:
-            raise AuthenticationFailed(api_key, api_endpoint)
+        api_key, api_endpoint = config.api_key, config.api_endpoint
 
         self.api_key = api_key
         self.api_endpoint = api_endpoint
-        self.verify = verify
+        self.verify = config.verify
         self.client_name = client_name
-        self.disable_tqdm = disable_tqdm
-        self.disable_request_compression = bool(disable_request_compression)
-        self.http_client = HttpClient(kili_endpoint=api_endpoint, verify=verify, api_key=api_key)
+        self.disable_tqdm = config.disable_tqdm
+        self.disable_request_compression = config.disable_request_compression
+        self.http_client = HttpClient(
+            kili_endpoint=api_endpoint, verify=self.verify, api_key=api_key
+        )
         skip_checks = os.getenv("KILI_SDK_SKIP_CHECKS") is not None
         if not skip_checks and not is_api_key_valid(
             self.http_client, api_key, api_endpoint, client_name

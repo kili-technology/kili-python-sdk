@@ -12,7 +12,6 @@ import pytest_mock
 from kili.adapters.http_client import HttpClient
 from kili.adapters.kili_api_gateway.kili_api_gateway import KiliAPIGateway
 from kili.core.graphql.graphql_client import GraphQLClient
-from kili.domain_api.exports import ExportNamespace
 from kili.presentation.client.label import LabelClientMethods
 from kili.services.export.format.base import AbstractExporter
 from kili.services.export.format.kili import KiliExporter
@@ -327,21 +326,3 @@ def test_an_asset_left_out_keeps_the_media_an_exported_asset_shares(
 
     assert converted == [sized]
     assert shared.is_file()
-
-
-@pytest.mark.parametrize("normalized_coordinates", [None, True, False])
-def test_the_exports_namespace_kili_method_passes_normalized_coordinates(
-    mocker: pytest_mock.MockerFixture, kili_api_gateway: KiliAPIGateway, normalized_coordinates
-):
-    """`kili.exports.kili()` exports pixel coordinates unless asked otherwise, as export_labels."""
-    client = mocker.MagicMock(spec=LabelClientMethods)
-    kili_api_gateway.get_project.return_value = {"workflowVersion": "V2"}
-    kwargs = (
-        {} if normalized_coordinates is None else {"normalized_coordinates": normalized_coordinates}
-    )
-
-    ExportNamespace(client, kili_api_gateway).kili(  # pyright: ignore[reportGeneralTypeIssues]
-        project_id="project_id", output_path="export.zip", **kwargs
-    )
-
-    assert client.export_labels.call_args.kwargs["normalized_coordinates"] is normalized_coordinates

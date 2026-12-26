@@ -1,0 +1,319 @@
+# What an export reads of a project before its assets.
+query ExportProject($where: ProjectWhere!) {
+  projects(where: $where, first: 1, skip: 0) {
+    id
+    title
+    description
+    inputType
+    jsonInterface
+    geospatialSettings
+    dataConnections {
+      id
+    }
+  }
+}
+
+# The current ontology version of a project: null without ontology versioning.
+query ExportProjectOntologyVersion($where: ProjectWhere!) {
+  projects(where: $where, first: 1, skip: 0) {
+    id
+    ontologyVersionNumber
+  }
+}
+
+# The ontology of a project as each of these versions saved it.
+query ExportOntologyVersionSnapshots($projectId: ID!, $numbers: [Int!]!) {
+  ontologyVersionSnapshots(projectId: $projectId, numbers: $numbers) {
+    number
+    jsonInterface
+  }
+}
+
+# The link to download the file a file job of a label answers with.
+query ExportAnnotationFileUrl($projectId: ID!, $assetId: ID!, $fileId: String!) {
+  annotationFileUrl(projectId: $projectId, assetId: $assetId, fileId: $fileId)
+}
+
+# The assets of an export of the latest labels of the last step. The labels of an LLM project
+# have no file: their jsonResponse is built from their annotations, read in place of its URL.
+query ExportAssetsLatestLabels(
+  $where: AssetWhere!
+  $first: PageSize!
+  $skip: Int!
+  $withGeospatialMetadata: Boolean!
+  $fromAnnotations: Boolean!
+) {
+  assets(where: $where, first: $first, skip: $skip) {
+    id
+    externalId
+    content
+    jsonContent
+    jsonMetadata
+    status
+    pageResolutions {
+      pageNumber
+      height
+      width
+      rotation
+    }
+    resolution {
+      height
+      width
+    }
+    geospatialExportMetadata @include(if: $withGeospatialMetadata)
+    latestLabels {
+      id
+      author {
+        id
+        email
+        firstname
+        lastname
+      }
+      jsonResponse
+      jsonResponseUrl @skip(if: $fromAnnotations)
+      annotationsScalar @include(if: $fromAnnotations)
+      createdAt
+      isLastForStep
+      isLatestLabelForUser
+      isSentBackToQueue
+      labelType
+      modelName
+    }
+  }
+}
+
+# The same, on a Kili that records the ontology version each label was made with.
+query ExportAssetsLatestLabelsWithOntologyVersion(
+  $where: AssetWhere!
+  $first: PageSize!
+  $skip: Int!
+  $withGeospatialMetadata: Boolean!
+  $fromAnnotations: Boolean!
+) {
+  assets(where: $where, first: $first, skip: $skip) {
+    id
+    externalId
+    content
+    jsonContent
+    jsonMetadata
+    status
+    pageResolutions {
+      pageNumber
+      height
+      width
+      rotation
+    }
+    resolution {
+      height
+      width
+    }
+    geospatialExportMetadata @include(if: $withGeospatialMetadata)
+    latestLabels {
+      id
+      author {
+        id
+        email
+        firstname
+        lastname
+      }
+      jsonResponse
+      jsonResponseUrl @skip(if: $fromAnnotations)
+      annotationsScalar @include(if: $fromAnnotations)
+      createdAt
+      isLastForStep
+      isLatestLabelForUser
+      isSentBackToQueue
+      labelType
+      modelName
+      recordedOntologyVersion
+    }
+  }
+}
+
+# The assets of an export of every label, or of the latest labels of every step.
+query ExportAssetsLabels(
+  $where: AssetWhere!
+  $first: PageSize!
+  $skip: Int!
+  $withGeospatialMetadata: Boolean!
+  $fromAnnotations: Boolean!
+) {
+  assets(where: $where, first: $first, skip: $skip) {
+    id
+    externalId
+    content
+    jsonContent
+    jsonMetadata
+    status
+    pageResolutions {
+      pageNumber
+      height
+      width
+      rotation
+    }
+    resolution {
+      height
+      width
+    }
+    geospatialExportMetadata @include(if: $withGeospatialMetadata)
+    labels {
+      id
+      author {
+        id
+        email
+        firstname
+        lastname
+      }
+      jsonResponse
+      jsonResponseUrl @skip(if: $fromAnnotations)
+      annotationsScalar @include(if: $fromAnnotations)
+      createdAt
+      isLastForStep
+      isLatestLabelForUser
+      isSentBackToQueue
+      labelType
+      modelName
+    }
+  }
+}
+
+# The same, on a Kili that records the ontology version each label was made with.
+query ExportAssetsLabelsWithOntologyVersion(
+  $where: AssetWhere!
+  $first: PageSize!
+  $skip: Int!
+  $withGeospatialMetadata: Boolean!
+  $fromAnnotations: Boolean!
+) {
+  assets(where: $where, first: $first, skip: $skip) {
+    id
+    externalId
+    content
+    jsonContent
+    jsonMetadata
+    status
+    pageResolutions {
+      pageNumber
+      height
+      width
+      rotation
+    }
+    resolution {
+      height
+      width
+    }
+    geospatialExportMetadata @include(if: $withGeospatialMetadata)
+    labels {
+      id
+      author {
+        id
+        email
+        firstname
+        lastname
+      }
+      jsonResponse
+      jsonResponseUrl @skip(if: $fromAnnotations)
+      annotationsScalar @include(if: $fromAnnotations)
+      createdAt
+      isLastForStep
+      isLatestLabelForUser
+      isSentBackToQueue
+      labelType
+      modelName
+      recordedOntologyVersion
+    }
+  }
+}
+
+# The assets of an export of the latest label of each asset, which the API deprecates.
+query ExportAssetsLatestLabel(
+  $where: AssetWhere!
+  $first: PageSize!
+  $skip: Int!
+  $withGeospatialMetadata: Boolean!
+  $fromAnnotations: Boolean!
+) {
+  assets(where: $where, first: $first, skip: $skip) {
+    id
+    externalId
+    content
+    jsonContent
+    jsonMetadata
+    status
+    pageResolutions {
+      pageNumber
+      height
+      width
+      rotation
+    }
+    resolution {
+      height
+      width
+    }
+    geospatialExportMetadata @include(if: $withGeospatialMetadata)
+    latestLabel {
+      id
+      author {
+        id
+        email
+        firstname
+        lastname
+      }
+      jsonResponse
+      jsonResponseUrl @skip(if: $fromAnnotations)
+      annotationsScalar @include(if: $fromAnnotations)
+      createdAt
+      isLatestLabelForUser
+      isSentBackToQueue
+      labelType
+      modelName
+    }
+  }
+}
+
+# The same, on a Kili that records the ontology version each label was made with.
+query ExportAssetsLatestLabelWithOntologyVersion(
+  $where: AssetWhere!
+  $first: PageSize!
+  $skip: Int!
+  $withGeospatialMetadata: Boolean!
+  $fromAnnotations: Boolean!
+) {
+  assets(where: $where, first: $first, skip: $skip) {
+    id
+    externalId
+    content
+    jsonContent
+    jsonMetadata
+    status
+    pageResolutions {
+      pageNumber
+      height
+      width
+      rotation
+    }
+    resolution {
+      height
+      width
+    }
+    geospatialExportMetadata @include(if: $withGeospatialMetadata)
+    latestLabel {
+      id
+      author {
+        id
+        email
+        firstname
+        lastname
+      }
+      jsonResponse
+      jsonResponseUrl @skip(if: $fromAnnotations)
+      annotationsScalar @include(if: $fromAnnotations)
+      createdAt
+      isLatestLabelForUser
+      isSentBackToQueue
+      labelType
+      modelName
+      recordedOntologyVersion
+    }
+  }
+}

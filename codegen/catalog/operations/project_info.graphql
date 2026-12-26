@@ -1,0 +1,8 @@
+
+query ProjectInterface($where: ProjectWhere!) {
+  projects(where: $where, first: 1, skip: 0) {
+    id
+    inputType
+    jsonInterface
+  }
+}

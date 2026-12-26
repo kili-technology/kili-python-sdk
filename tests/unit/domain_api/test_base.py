@@ -1,165 +1,105 @@
-"""Tests for the DomainNamespace base class.
-
-This module contains tests for the DomainNamespace base class
-including basic functionality, memory management, and performance tests.
-"""
+"""What every namespace of the domain API has."""
 
 import gc
-from functools import lru_cache
-from unittest.mock import Mock
+import warnings
 
 import pytest
 
-from kili.adapters.kili_api_gateway.kili_api_gateway import KiliAPIGateway
+from kili.client_domain import Kili
 from kili.domain_api.base import DomainNamespace
+from kili.domain_api.common.arguments import one_or_several
+from kili.domain_api.graphql.api import GraphQLApi
+from kili.domain_api.namespace_utils import get_available_methods
+from kili.utils.logcontext import LogContext
 
 
-class MockDomainNamespace(DomainNamespace):
-    """Test implementation of DomainNamespace for testing purposes."""
+class _Things(DomainNamespace):
+    def list(self):
+        return "things"
 
-    __slots__ = ("_test_operation_count",)
-
-    def __init__(self, client, gateway, domain_name=None):
-        super().__init__(client, gateway, domain_name)
-        self._test_operation_count = 0
-
-    def test_operation(self):
-        """Test operation that increments a counter."""
-        self._test_operation_count += 1
-        return self._test_operation_count
-
-    @lru_cache(maxsize=128)
-    def cached_operation(self, value):
-        """Test cached operation for testing cache clearing."""
-        return f"cached_{value}_{self._test_operation_count}"
+    def _helper(self):
+        return "private"
 
 
-class TestDomainNamespaceBasic:
-    """Basic functionality tests for DomainNamespace."""
-
-    @pytest.fixture()
-    def mock_client(self):
-        """Create a mock Kili client."""
-        client = Mock()
-        client.__class__.__name__ = "Kili"
-        return client
-
-    @pytest.fixture()
-    def mock_gateway(self):
-        """Create a mock KiliAPIGateway."""
-        return Mock(spec=KiliAPIGateway)
-
-    @pytest.fixture()
-    def domain_namespace(self, mock_client, mock_gateway):
-        """Create a test DomainNamespace instance."""
-        return MockDomainNamespace(mock_client, mock_gateway, "test_domain")
-
-    def test_initialization(self, domain_namespace, mock_client, mock_gateway):
-        """Test that DomainNamespace initializes correctly."""
-        assert domain_namespace._client is mock_client
-        assert domain_namespace._gateway is mock_gateway
-        assert domain_namespace._domain_name == "test_domain"
-
-    def test_domain_name_property(self, domain_namespace):
-        """Test the domain_name property."""
-        assert domain_namespace._domain_name == "test_domain"
-
-    def test_gateway_property(self, domain_namespace, mock_gateway):
-        """Test the gateway property."""
-        assert domain_namespace._gateway is mock_gateway
-
-    def test_repr(self, domain_namespace):
-        """Test the string representation."""
-        repr_str = repr(domain_namespace)
-        assert "MockDomainNamespace" in repr_str
-        assert "client=Kili" in repr_str
-        assert "domain='test_domain'" in repr_str
-
-    def test_repr_with_garbage_collected_client(self, mock_gateway):
-        """Test repr when client is garbage collected."""
-        client = Mock()
-        client.__class__.__name__ = "Kili"
-        namespace = MockDomainNamespace(client, mock_gateway)
-
-        # Delete client and force garbage collection
-        del client
-        gc.collect()
-
-        repr_str = repr(namespace)
-        assert "garbage collected" in repr_str
+class _MoreThings(_Things):
+    def count(self):
+        return 2
 
 
-class TestDomainNamespaceCaching:
-    """Tests for caching functionality."""
+def test_a_namespace_reaches_the_api_of_its_client(kili):
+    namespace = _Things(kili, "things")
 
-    @pytest.fixture()
-    def mock_client(self):
-        """Create a mock Kili client."""
-        client = Mock()
-        client.__class__.__name__ = "Kili"
-        return client
-
-    @pytest.fixture()
-    def mock_gateway(self):
-        """Create a mock KiliAPIGateway."""
-        return Mock(spec=KiliAPIGateway)
-
-    @pytest.fixture()
-    def domain_namespace(self, mock_client, mock_gateway):
-        """Create a test DomainNamespace instance."""
-        return MockDomainNamespace(mock_client, mock_gateway, "test_domain")
-
-    def test_lru_cache_functionality(self, domain_namespace):
-        """Test that LRU cache works correctly."""
-        # Call cached operation multiple times with same value
-        result1 = domain_namespace.cached_operation("test")
-        result2 = domain_namespace.cached_operation("test")
-
-        # Should return the same cached result
-        assert result1 == result2
-
-        # Different value should give different result
-        result3 = domain_namespace.cached_operation("different")
-        assert result3 != result1
+    assert namespace._client is kili  # pylint: disable=protected-access
+    assert isinstance(namespace._api, GraphQLApi)  # pylint: disable=protected-access
+    assert repr(namespace) == "_Things(client=Kili, domain='things')"
 
 
-class TestDomainNamespaceMemoryManagement:
-    """Tests for memory management and performance."""
+def test_a_namespace_keeps_its_client(monkeypatch):
+    """`Kili(...).assets.count(...)`: the client is held by its namespace alone."""
+    monkeypatch.setenv("KILI_SDK_SKIP_CHECKS", "true")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        namespace = Kili(
+            api_key="fake-key", api_endpoint="http://kili.test/api/label/v2/graphql"
+        ).assets
 
-    def test_slots_memory_efficiency(self):
-        """Test that __slots__ prevents dynamic attribute creation."""
-        client = Mock()
-        client.__class__.__name__ = "Kili"
-        gateway = Mock(spec=KiliAPIGateway)
+    gc.collect()
 
-        namespace = DomainNamespace(client, gateway)
+    assert isinstance(namespace._api, GraphQLApi)  # pylint: disable=protected-access
+    assert repr(namespace) == "AssetsNamespace(client=Kili, domain='assets')"
 
-        # Should not be able to add arbitrary attributes
-        with pytest.raises(AttributeError):
-            namespace.arbitrary_attribute = "test"  # pyright: ignore[reportGeneralTypeIssues]
 
-    def test_weak_reference_prevents_circular_refs(self):
-        """Test that weak references prevent circular reference issues."""
-        client = Mock()
-        client.__class__.__name__ = "Kili"
-        gateway = Mock(spec=KiliAPIGateway)
+def test_the_progress_bar_setting_of_a_call_wins_over_the_client_s(kili):
+    namespace = _Things(kili, "things")  # the fixture's client hides the bars
 
-        # Create namespace
-        namespace = DomainNamespace(client, gateway)
+    # pylint: disable=protected-access
+    assert namespace._disable_tqdm(None) is True
+    assert namespace._disable_tqdm(False) is False
 
-        # Create a circular reference scenario
-        client.namespace = namespace
 
-        # Get initial reference count
-        client_refs = len(gc.get_referrers(client))
+def test_a_public_method_names_its_call_in_the_request_headers(kili):
+    namespace = _MoreThings(kili, "things")
 
-        # Delete namespace reference
-        del namespace
-        gc.collect()
+    assert namespace.count() == 2
+    context = LogContext()
+    assert context["kili-client-method-name"] == "things.count"
+    first_call = context["kili-client-call-uuid"]
 
-        # Client should still be accessible and reference count should be reasonable
-        assert client is not None
-        new_client_refs = len(gc.get_referrers(client))
+    assert namespace.list() == "things"
+    assert context["kili-client-method-name"] == "things.list"
+    assert context["kili-client-call-uuid"] != first_call
+    assert context["kili-client-call-time"].endswith("Z")
 
-        # Reference count should not have increased significantly
-        assert new_client_refs <= client_refs + 1
+
+def test_a_private_method_leaves_the_headers_alone(kili):
+    namespace = _Things(kili, "things")
+    namespace.list()
+
+    namespace._helper()  # pylint: disable=protected-access
+
+    assert LogContext()["kili-client-method-name"] == "things.list"
+
+
+def test_the_methods_of_a_namespace_include_those_of_the_classes_it_is_made_of(kili):
+    assert get_available_methods(_MoreThings(kili, "things")) == ["count", "list"]
+
+
+def test_calling_a_namespace_says_which_methods_it_has(kili):
+    with pytest.warns(DeprecationWarning), pytest.raises(TypeError) as raised:
+        _MoreThings(kili, "things")()
+
+    assert "'things' is a namespace, not a callable method" in str(raised.value)
+    assert "kili.things.count(), kili.things.list()" in str(raised.value)
+
+
+def test_one_or_several_gives_the_items_of_the_argument_given():
+    assert one_or_several("a", None, "id", "ids") == ["a"]
+    assert one_or_several(None, ["a", "b"], "id", "ids") == ["a", "b"]
+    assert one_or_several(None, None, "id", "ids") is None
+    # an empty value is a value: only None says "not given"
+    assert one_or_several(0, None, "priority", "priorities") == [0]
+
+
+def test_one_or_several_refuses_both_arguments():
+    with pytest.raises(ValueError, match="Give `id` or `ids`: not both."):
+        one_or_several("a", ["b"], "id", "ids")

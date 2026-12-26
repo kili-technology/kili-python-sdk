@@ -1,0 +1,48 @@
+# The tags of the user's organization, to find a tag by its label.
+query OrganizationTags {
+  listTagsByOrg {
+    id
+    label
+  }
+}
+
+query ProjectTags($projectId: ID!) {
+  listTagsByProject(projectId: $projectId) {
+    id
+    label
+  }
+}
+
+mutation AssignTag($data: CheckedTagData!) {
+  checkTag(data: $data) {
+    id
+  }
+}
+
+mutation UnassignTag($projectId: ID!, $tagId: ID!) {
+  uncheckTag(projectId: $projectId, tagId: $tagId) {
+    id
+  }
+}
+
+mutation CreateTag($data: TagData!) {
+  createTag(data: $data) {
+    id
+    label
+    color
+  }
+}
+
+mutation UpdateTag($tagId: ID!, $data: UpdateTagData!) {
+  updateTag(tagId: $tagId, data: $data) {
+    updatedTag {
+      id
+      label
+      color
+    }
+  }
+}
+
+mutation DeleteTag($tagId: ID!) {
+  deleteTag(tagId: $tagId)
+}

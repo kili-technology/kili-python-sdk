@@ -1,0 +1,45 @@
+name: Generated GraphQL layer
+# The domain API's GraphQL layer is generated from the catalog in codegen/ and from the schema of
+# the Kili API, which is not in the repository. This checks that the committed code is still what
+# the API gives: on a change of the catalog, and every day, since the API moves on its own.
+on:
+  pull_request:
+    paths:
+      - "codegen/**"
+      - "src/kili/domain_api/graphql/**"
+      - "pyproject.toml"
+      - ".github/workflows/codegen.yml"
+  schedule:
+    - cron: "0 5 * * 1-5"
+  workflow_dispatch:
+
+jobs:
+  generated-code-is-current:
+    name: Generated code is current
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # a pull request from a fork has no access to the API key
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.10"
+          cache: "pip"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Generate from the API
+        run: python -m codegen
+        env:
+          KILI_CODEGEN_ENDPOINT: https://staging.cloud.kili-technology.com/api/label/v2/graphql
+          # a key allowed to introspect the API; the staging user's key while introspection is open
+          KILI_CODEGEN_API_KEY: ${{ secrets.KILI_CODEGEN_API_KEY || secrets.KILI_USER_API_KEY_STAGING }}
+      - name: Compare with the committed code
+        run: |
+          git add --intent-to-add src/kili/domain_api/graphql/generated
+          git diff --exit-code -- src/kili/domain_api/graphql/generated || {
+            echo "::error::The generated code is not current: run 'python -m codegen' and commit the result."
+            exit 1
+          }

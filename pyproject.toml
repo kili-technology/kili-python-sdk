@@ -44,7 +44,8 @@ dependencies = [
   "pip-system-certs >= 4.0.0, < 5.0.0; platform_system=='Windows'",
   "pyrate-limiter >= 3, < 4",
   "kili-formats == 1.13.1",
-  "kili-events >= 26.2.5, < 27"
+  "kili-events >= 26.2.5, < 27",
+  "pydantic >= 2.8.0, < 3.0.0"
 ]
 urls = { homepage = "https://github.com/kili-technology/kili-python-sdk" }
 
@@ -74,6 +75,8 @@ dev = [
   "pre-commit >= 3.3.0, < 4.0.0",
   "pylint ==4.1.3",
   "pyright ==1.1.414",
+  # generation of the domain API's GraphQL layer
+  "ariadne-codegen ==0.19.0",
   # notebooks tests
   "nbformat",
   "nbconvert",
@@ -133,6 +136,46 @@ yolo = [
   "pyyaml >= 6.0, < 7.0"
 ]
 
+[tool.ariadne-codegen]
+# Run it with `python -m codegen`, which reads the schema from a Kili backend: see codegen/README.md
+remote_schema_url = "http://localhost:4001/api/label/v2/graphql"
+queries_path = "codegen/catalog"
+target_package_path = "src/kili/domain_api/graphql"
+target_package_name = "generated"
+client_name = "Operations"
+client_file_name = "operations"
+base_client_name = "BaseClient"
+base_client_file_path = "codegen/base_client.py"
+async_client = false
+convert_to_snake_case = true
+enable_custom_operations = true
+# the schema given to ariadne is already cut down to the catalog: all of it is generated,
+# the inputs and enums that only a caller's selection reaches included
+include_all_inputs = true
+include_all_enums = true
+include_comments = "none"
+include_typename = false
+multipart_uploads = false
+plugins = ["codegen.plugin.CatalogPlugin"]
+
+[tool.ariadne-codegen.scalars.DateTime]
+type = "datetime.datetime"
+
+[tool.ariadne-codegen.scalars.PageSize]
+type = "int"
+
+[tool.ariadne-codegen.scalars.EventPageSize]
+type = "int"
+
+[tool.ariadne-codegen.scalars.Email]
+type = "str"
+
+[tool.ariadne-codegen.scalars.JSON]
+type = "typing.Any"
+
+[tool.ariadne-codegen.scalars.AnnotationScalar]
+type = "typing.Any"
+
 [tool.pyright]
 exclude = ["**/__pycache__", ".github/scripts/upload_test_stats_datadog.py"]
 pythonVersion = "3.10"
@@ -144,6 +187,7 @@ src = ["src"]
 line-length = 100
 target-version = "py310"
 extend-include = ["*.ipynb"]
+extend-exclude = ["src/kili/domain_api/graphql/generated"]
 ignore = [
   "ANN101",  # missing type for `self`
   "COM812",  # missing trailing comma

@@ -1,3 +1,6 @@
+# written by `python -m codegen`, and checked against it in CI
+exclude: ^src/kili/domain_api/graphql/generated/
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0

@@ -1,0 +1,16 @@
+query CountIssues($where: IssueWhere!) {
+  countIssues(where: $where)
+}
+
+mutation CreateIssues($issues: [IssueToCreate!]!, $where: AssetWhere!) {
+  createIssues(issues: $issues, where: $where) {
+    id
+  }
+}
+
+mutation UpdateIssue($data: IssueData!, $where: IssueWhere!) {
+  updatePropertiesInIssue(data: $data, where: $where) {
+    id
+    status
+  }
+}

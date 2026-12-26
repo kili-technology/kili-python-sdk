@@ -1,0 +1,10 @@
+fragment Plugin on Plugin {
+  id
+  name
+  projectIds
+  handlerTypes
+  eventMatcher
+  organizationId
+  createdAt
+  updatedAt
+}

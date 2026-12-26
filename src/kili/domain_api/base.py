@@ -1,81 +1,89 @@
-"""Base class for all domain namespaces in the Kili Python SDK.
+"""Base class of the namespaces of the domain API."""
 
-This module provides the foundational DomainNamespace class that implements
-memory optimization, weak references, and caching for all
-domain-specific namespaces.
-"""
+import functools
+import types
+import uuid
+from collections.abc import Callable
+from datetime import datetime, timezone
+from typing import TYPE_CHECKING, Any, NoReturn, Optional
 
-import weakref
-from typing import TYPE_CHECKING, Optional, TypeVar
+from typing_extensions import deprecated
 
-from kili.adapters.kili_api_gateway.kili_api_gateway import KiliAPIGateway
+from kili.domain_api.graphql.api import GraphQLApi
+from kili.domain_api.namespace_utils import get_available_methods
+from kili.utils.logcontext import LogContext
 
 if TYPE_CHECKING:
-    from kili.client import Kili as KiliLegacy
+    from kili.client_domain import Kili
 
-T = TypeVar("T", bound="DomainNamespace")
+
+def _named_in_requests(method: Callable[..., Any]) -> Callable[..., Any]:
+    """Make the requests of a call carry its name, `assets.list`, its time and an id of its own."""
+
+    @functools.wraps(method)
+    def wrapper(self: "DomainNamespace", *args: Any, **kwargs: Any) -> Any:
+        context = LogContext()
+        # pylint: disable-next=protected-access
+        context["kili-client-method-name"] = f"{self._domain_name}.{method.__name__}"
+        context["kili-client-call-time"] = (
+            datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        )
+        context["kili-client-call-uuid"] = str(uuid.uuid4())
+        return method(self, *args, **kwargs)
+
+    return wrapper
 
 
 class DomainNamespace:
-    """Base class for all domain namespaces with performance optimizations.
+    """A group of methods of the client on one kind of object: `kili.assets`, `kili.labels`...
 
-    This class provides the foundational architecture for domain-based API namespaces
-    in the Kili Python SDK, featuring:
-
-    - Memory efficiency through __slots__
-    - Weak references to prevent circular references
-
-    All domain namespaces (assets, labels, projects, etc.) should inherit from this class.
+    It keeps its client: `Kili(...).assets.count(project_id)` works on a client nothing else
+    holds.
     """
 
-    __slots__ = (
-        "_client_ref",
-        "_gateway",
-        "_domain_name",
-        "__weakref__",
-    )
+    __slots__ = ("_client", "_domain_name")
 
-    def __init__(
-        self,
-        client: "KiliLegacy",
-        gateway: KiliAPIGateway,
-        domain_name: Optional[str] = None,
-    ) -> None:
-        """Initialize the domain namespace.
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Name every public method of a namespace in the requests it sends."""
+        super().__init_subclass__(**kwargs)
+        for name, member in list(vars(cls).items()):
+            if isinstance(member, types.FunctionType) and not name.startswith("_"):
+                setattr(cls, name, _named_in_requests(member))
+
+    def __init__(self, client: "Kili", domain_name: Optional[str] = None) -> None:
+        """Initialize the namespace.
 
         Args:
-            client: The Kili client instance
-            gateway: The KiliAPIGateway instance for API operations
-            domain_name: Optional domain name for debugging/logging purposes
+            client: the client the namespace belongs to.
+            domain_name: name of the namespace, for messages.
         """
-        # Use weak reference to prevent circular references between client and namespaces
-        self._client_ref: "weakref.ReferenceType[KiliLegacy]" = weakref.ref(client)
-        self._gateway = gateway
+        self._client: "Kili" = client
         self._domain_name = domain_name or self.__class__.__name__.lower()
 
     @property
-    def _client(self) -> "KiliLegacy":
-        """Get the Kili client instance.
+    def _api(self) -> GraphQLApi:
+        """The typed access to the Kili API."""
+        return self._client.graphql
 
-        Returns:
-            The Kili client instance
+    def _disable_tqdm(self, disable_tqdm: Optional[bool]) -> Optional[bool]:
+        """Whether to hide a progress bar: the call's choice, else the client's."""
+        return self._client.disable_tqdm if disable_tqdm is None else disable_tqdm
 
-        Raises:
-            ReferenceError: If the client instance has been garbage collected
-        """
-        client = self._client_ref()
-        if client is None:
-            raise ReferenceError(
-                f"The Kili client instance for {self._domain_name} namespace "
-                "has been garbage collected"
-            )
-        return client
+    @deprecated("A namespace is not a callable method: use one of its methods instead.")
+    def __call__(self, *args: Any, **kwargs: Any) -> NoReturn:
+        """Tell a caller of `kili.assets(...)`, the legacy way, which methods the namespace has."""
+        methods = ", ".join(
+            f"kili.{self._domain_name}.{method}()" for method in get_available_methods(self)
+        )
+        raise TypeError(
+            f"'{self._domain_name}' is a namespace, not a callable method. "
+            f"The legacy API 'kili.{self._domain_name}(...)' has been replaced with the domain API.\n"
+            f"Available methods: {methods}"
+        )
 
     def __repr__(self) -> str:
         """Return a string representation of the namespace."""
-        try:
-            client_info = f"client={self._client.__class__.__name__}"
-        except ReferenceError:
-            client_info = "client=<garbage collected>"
-
-        return f"{self.__class__.__name__}({client_info}, domain='{self._domain_name}')"
+        return (
+            f"{self.__class__.__name__}(client={self._client.__class__.__name__},"
+            f" domain='{self._domain_name}')"
+        )
