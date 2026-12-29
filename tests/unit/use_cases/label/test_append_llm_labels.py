@@ -216,6 +216,18 @@ def test_a_sub_job_that_two_picked_answers_open_gets_its_answer_under_each():
     ]
 
 
+def test_an_answer_picked_twice_is_stored_once_with_its_sub_jobs():
+    issues = {"categories": ["WRONG", "LATE", "WRONG"], "children": {"CAUSE": TOOL}}
+
+    annotations = to_llm_annotations({"conversation": {"ISSUES": issues}}, CHAT_ITEMS, JOBS)
+
+    assert opened_by(annotations) == [
+        ([], "ISSUES", None, ["WRONG", "LATE"]),
+        (["ISSUES.LATE"], "CAUSE", None, ["TOOL"]),
+        (["ISSUES.WRONG"], "CAUSE", None, ["TOOL"]),
+    ]
+
+
 def test_a_sub_job_two_categories_open_keeps_its_answer_under_each():
     other = {"categories": ["OTHER"]}
     issues = {

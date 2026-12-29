@@ -68,7 +68,7 @@ def to_llm_annotations(label: dict, chat_items: list[dict], jobs: dict) -> list[
                 )
         if content.get("input") not in MULTIPLE_CHOICE_INPUTS and len(value["categories"]) > 1:
             raise ValueError(f"Job '{job_name}' takes one category, got {value['categories']!r}.")
-        return {"categories": value["categories"]}
+        return {"categories": list(dict.fromkeys(value["categories"]))}
 
     def sub_answers_of(job_name: str, value: dict) -> list[tuple[str, str, dict]]:
         """The answers nested in one: the category that opens each, its sub-job and its value."""
@@ -101,7 +101,7 @@ def to_llm_annotations(label: dict, chat_items: list[dict], jobs: dict) -> list[
                 raise ValueError(f"The project has no job '{sub_job}'.")
             opening = [
                 pick
-                for pick in value.get("categories", [])
+                for pick in dict.fromkeys(value.get("categories", []))
                 if category in (None, pick) and sub_job in (categories[pick].get("children") or [])
             ]
             if not opening:
