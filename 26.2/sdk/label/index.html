@@ -3340,7 +3340,10 @@
 <span class="sd">                `{"completion": {job: {chat item externalId: answer}}, "round": {job: {round</span>
 <span class="sd">                index: answer}}, "conversation": {job: answer}}`, each answer a classification's</span>
 <span class="sd">                `{"categories": [...]}` or a transcription's `{"text": "..."}`; a comparison</span>
-<span class="sd">                answer is not taken. A label in any other shape creates an empty label there.</span>
+<span class="sd">                answer is not taken. The answers to the sub-jobs a classification opens go in it,</span>
+<span class="sd">                under `"children": {sub-job: answer}`, or under `"childrenByCategory": {category:</span>
+<span class="sd">                {sub-job: answer}}` when several picked categories open the same sub-job, to give</span>
+<span class="sd">                it an answer under each. A label in any other shape creates an empty label there.</span>
 <span class="sd">            author_id_array: list of the author id of the labels.</span>
 <span class="sd">            seconds_to_label_array: list of times taken to produce the label, in seconds.</span>
 <span class="sd">            model_name: Name of the model that generated the labels.</span>
@@ -4183,7 +4186,10 @@ On an LLM static project, a label takes the shape <code>kili.llm.export</code> r
 <code>{"completion": {job: {chat item externalId: answer}}, "round": {job: {round
 index: answer}}, "conversation": {job: answer}}</code>, each answer a classification's
 <code>{"categories": [...]}</code> or a transcription's <code>{"text": "..."}</code>; a comparison
-answer is not taken. A label in any other shape creates an empty label there.</p></td>
+answer is not taken. The answers to the sub-jobs a classification opens go in it,
+under <code>"children": {sub-job: answer}</code>, or under <code>"childrenByCategory": {category:
+{sub-job: answer}}</code> when several picked categories open the same sub-job, to give
+it an answer under each. A label in any other shape creates an empty label there.</p></td>
         <td><code>()</code></td>
       </tr>
       <tr>
@@ -4323,7 +4329,10 @@ Required when several groups have a step with the same name.</p></td>
 <span class="sd">            `{"completion": {job: {chat item externalId: answer}}, "round": {job: {round</span>
 <span class="sd">            index: answer}}, "conversation": {job: answer}}`, each answer a classification's</span>
 <span class="sd">            `{"categories": [...]}` or a transcription's `{"text": "..."}`; a comparison</span>
-<span class="sd">            answer is not taken. A label in any other shape creates an empty label there.</span>
+<span class="sd">            answer is not taken. The answers to the sub-jobs a classification opens go in it,</span>
+<span class="sd">            under `"children": {sub-job: answer}`, or under `"childrenByCategory": {category:</span>
+<span class="sd">            {sub-job: answer}}` when several picked categories open the same sub-job, to give</span>
+<span class="sd">            it an answer under each. A label in any other shape creates an empty label there.</span>
 <span class="sd">        author_id_array: list of the author id of the labels.</span>
 <span class="sd">        seconds_to_label_array: list of times taken to produce the label, in seconds.</span>
 <span class="sd">        model_name: Name of the model that generated the labels.</span>
