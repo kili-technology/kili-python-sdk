@@ -6,7 +6,8 @@ from uuid import uuid4
 LLM_LABEL_LEVELS = {"completion", "round", "conversation"}
 # The key of a job's answer, and the type of its value
 ANSWER_KEYS = {"CLASSIFICATION": ("categories", list), "TRANSCRIPTION": ("text", str)}
-SINGLE_CHOICE_INPUTS = {"radio", "singleDropdown"}
+# The labeling interface shows a job with any other input, or none, as a single choice
+MULTIPLE_CHOICE_INPUTS = {"checkbox", "multipleDropdown"}
 # The chat items the labeling interface shows a completion job's answer on
 COMPLETION_ROLES = {"ASSISTANT", "TOOL"}
 
@@ -65,7 +66,7 @@ def to_llm_annotations(label: dict, chat_items: list[dict], jobs: dict) -> list[
                     f"Job '{job_name}' has no category {category!r}: its categories are"
                     f" {sorted(known)}."
                 )
-        if content.get("input") in SINGLE_CHOICE_INPUTS and len(value["categories"]) > 1:
+        if content.get("input") not in MULTIPLE_CHOICE_INPUTS and len(value["categories"]) > 1:
             raise ValueError(f"Job '{job_name}' takes one category, got {value['categories']!r}.")
         return {"categories": value["categories"]}
 

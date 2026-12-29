@@ -1193,7 +1193,7 @@ def test_export_static(mocker):
 
 
 def test_export_static_gives_the_newest_label(mocker):
-    """The API lists the labels of an asset from the newest to the oldest."""
+    """The API lists the labels of an asset in no fixed order: the newest is exported."""
     asset = mock_fetch_assets[0]
     (label,) = asset["labels"]
     review = {

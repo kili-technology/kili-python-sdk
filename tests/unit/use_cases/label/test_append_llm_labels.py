@@ -31,6 +31,7 @@ JOBS = {
     ),
     "CAUSE": classification(None, ["TOOL", "OTHER"], "checkbox", OTHER=["DETAIL"]),
     "DETAIL": {"mlTask": "TRANSCRIPTION"},
+    "NO_INPUT": classification("conversation", ["P", "R"], None),
     "NO_LEVEL": {"mlTask": "CLASSIFICATION", "content": {"categories": {"X": {}}}},
 }
 CHAT_ITEMS = [
@@ -112,6 +113,7 @@ def test_each_answer_lands_on_its_chat_item():
         ({"conversation": {"VERDICT": {"categories": ["bad"]}}}, "no category 'bad'"),
         ({"conversation": {"VERDICT": {"categories": "BAD"}}}, "expected an answer"),
         ({"conversation": {"VERDICT": {"categories": ["GOOD", "BAD"]}}}, "takes one category"),
+        ({"conversation": {"NO_INPUT": {"categories": ["P", "R"]}}}, "takes one category"),
         (
             {"conversation": {"ISSUES": {"categories": ["RUDE"], "children": {"CAUSE": TOOL}}}},
             "answer to job 'ISSUES' does not open job 'CAUSE'",
@@ -175,9 +177,10 @@ def opened_by(annotations):
     )
 
 
+@pytest.mark.parametrize("input_type", ["checkbox", "multipleDropdown"])
 @pytest.mark.parametrize("level", ["conversation", "round", "completion"])
-def test_a_job_of_any_level_takes_several_categories(level):
-    jobs = {"TAGS": classification(level, ["P", "R"], "checkbox")}
+def test_a_job_of_any_level_takes_several_categories(level, input_type):
+    jobs = {"TAGS": classification(level, ["P", "R"], input_type)}
     place = {"conversation": None, "round": "0", "completion": "a1"}[level]
     answer = {"categories": ["P", "R"]}
 
@@ -198,6 +201,18 @@ def test_the_sub_job_answers_go_under_the_answers_that_open_them():
         ([], "ISSUES", None, ["LATE", "RUDE"]),
         (["ISSUES.LATE"], "CAUSE", None, ["OTHER"]),
         (["ISSUES.LATE", "CAUSE.OTHER"], "DETAIL", None, "Old price"),
+    ]
+
+
+def test_a_sub_job_that_two_picked_answers_open_gets_its_answer_under_each():
+    issues = {"categories": ["LATE", "WRONG"], "children": {"CAUSE": TOOL}}
+
+    annotations = to_llm_annotations({"conversation": {"ISSUES": issues}}, CHAT_ITEMS, JOBS)
+
+    assert opened_by(annotations) == [
+        ([], "ISSUES", None, ["LATE", "WRONG"]),
+        (["ISSUES.LATE"], "CAUSE", None, ["TOOL"]),
+        (["ISSUES.WRONG"], "CAUSE", None, ["TOOL"]),
     ]
 
 
