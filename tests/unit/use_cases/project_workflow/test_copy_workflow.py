@@ -245,6 +245,30 @@ class TestCopyWorkflowFromProject:
                 destination_project_id=dest_id,
             )
 
+    def test_leaves_out_consensus_on_a_review_step_with_a_warning(self, use_cases, mock_gateway):
+        """A review step's consensus would be refused: the copy goes on without it, and says so."""
+        source_steps = _make_source_steps()
+        source_steps[1]["consensusCoverage"] = 50
+        source_steps[1]["numberOfExpectedLabelsForConsensus"] = 5  # more than the 3 labelers
+        mock_gateway.get_steps.side_effect = [
+            source_steps,
+            [{"id": "dest-step-old", "name": "Old Step"}],
+        ]
+        _setup_happy_path(mock_gateway)
+
+        with pytest.warns(UserWarning, match=r'consensus values of step\(s\) "Review" of project'):
+            use_cases.copy_workflow_from_project(
+                source_project_id=ProjectId("source-project"),
+                destination_project_id=ProjectId("dest-project"),
+            )
+
+        data = mock_gateway.update_project_workflow.call_args[0][1]
+        assert data.update_steps[0]["consensus_coverage"] == 50
+        assert data.create_steps is not None and len(data.create_steps) == 1
+        assert data.create_steps[0]["name"] == "Review"
+        assert "consensus_coverage" not in data.create_steps[0]
+        assert "number_of_expected_labels_for_consensus" not in data.create_steps[0]
+
     def test_skips_consensus_check_when_not_set(self, use_cases, mock_gateway):
         """Test consensus labeler check is skipped when numberOfExpectedLabelsForConsensus is None."""
         source_id = ProjectId("source-project")
