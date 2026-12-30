@@ -8,11 +8,11 @@ You can refer to our [tutorial](https://python-sdk-docs.kili-technology.com/late
 
 If you want to see some end-to-end example of our plugins, you can refer to the notebooks [plugins_example.ipynb](../plugins_example.ipynb) (example of a plugin checking the number of annotation) and [plugins_example_document.ipynb](../plugins_example_document.ipynb) (example of a plugin checking some document processing rules).
 
-For further information concerning the Kili plugins, refer to our [Documentation](https://python-sdk-docs.kili-technology.com/latest/sdk/plugins/)
+To learn how plugins work, read [How plugins work](https://python-sdk-docs.kili-technology.com/latest/sdk/tutorials/plugins_guide/). For further information concerning the Kili plugins, refer to our [Documentation](https://python-sdk-docs.kili-technology.com/latest/sdk/plugins/)
 
 ## Library of pre-built plugins
 
-In this folder you can find multiple examples of plugins that are ready to use in your projects. They can be split in various use-cases:
+In this folder you can find multiple examples of plugins that are ready to use in your projects. Each of them receives `LabelWorkflowCreatedDefaultEvent`, the event of every default label created in the project, as when a labeler clicks *Submit*. They can be split in various use-cases:
 
 ### 1. Programmatic QA
 One application of plugins is to automate your quality checks: you can directly write your business rules in a Python script and upload them to Kili to have each new label automatically checked.

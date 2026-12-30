@@ -478,9 +478,9 @@ class PluginsNamespace(DomainNamespace):
                 - a folder containing a main.py (mandatory) and a requirements.txt (optional)
                 - a .py file
             plugin_name: Name of your plugin, if not provided, it will be the name from your file
-            event_pattern: A single `event_matcher`.
-            event_matcher: Events for which a plugin overriding `on_event` is called. A plugin
-                using `@on_kili_event` leaves it out: its events come from the annotations.
+            event_pattern: Deprecated: leave it out, like `event_matcher`.
+            event_matcher: Deprecated: leave it out. The events a plugin receives are read from
+                the annotations of its methods decorated with `@on_kili_event`.
             verbose: If false, minimal logs are displayed
 
         Returns:
@@ -493,11 +493,10 @@ class PluginsNamespace(DomainNamespace):
             >>> # Upload a plugin from a single file
             >>> result = kili.plugins.create(plugin_path="./path/to/my/file.py")
 
-            >>> # Upload with custom name, a plugin overriding on_event
+            >>> # Upload with a custom name
             >>> result = kili.plugins.create(
             ...     plugin_path="./my_plugin/",
-            ...     plugin_name="custom_plugin_name",
-            ...     event_matcher=["asset.skipped", "label.workflow.*"]
+            ...     plugin_name="custom_plugin_name"
             ... )
         """
         # Convert singular to plural
@@ -522,9 +521,9 @@ class PluginsNamespace(DomainNamespace):
                 - a folder containing a main.py (mandatory) and a requirements.txt (optional)
                 - a .py file
             plugin_name: Name of the plugin to update
-            event_pattern: A single `event_matcher`.
-            event_matcher: Events for which a plugin overriding `on_event` is called. A plugin
-                using `@on_kili_event` leaves it out: its events come from the annotations.
+            event_pattern: Deprecated: leave it out, like `event_matcher`.
+            event_matcher: Deprecated: leave it out. The events a plugin receives are read from
+                the annotations of its methods decorated with `@on_kili_event`.
             verbose: If false, minimal logs are displayed
 
         Returns:
@@ -537,18 +536,10 @@ class PluginsNamespace(DomainNamespace):
             ...     plugin_name="my_plugin_name"
             ... )
 
-            >>> # Update plugin with single event pattern
+            >>> # Update a plugin defined in a single file
             >>> result = kili.plugins.update(
             ...     plugin_path="./updated_plugin.py",
-            ...     plugin_name="my_plugin_name",
-            ...     event_pattern="project.*"
-            ... )
-
-            >>> # Update plugin with multiple event matchers
-            >>> result = kili.plugins.update(
-            ...     plugin_path="./updated_plugin.py",
-            ...     plugin_name="my_plugin_name",
-            ...     event_matcher=["project.*", "asset.*"]
+            ...     plugin_name="my_plugin_name"
             ... )
         """
         # Convert singular to plural

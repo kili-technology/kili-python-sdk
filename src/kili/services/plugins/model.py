@@ -12,24 +12,31 @@ from kili.services.plugins.helpers import get_logger
 
 
 class PluginCore:
-    """Kili Plugin core class.
+    """Base class of the `PluginHandler` class of a plugin.
+
+    Kili calls each method of `PluginHandler` decorated with `@on_kili_event` with the events
+    its parameter's annotation names, parsed into their `kili_events` models: see
+    `on_kili_event` below. The name of the method is free.
+
+    Instead of `@on_kili_event`, a plugin can implement `on_custom_interface_click`, the handler
+    of a click on a custom interface, which is not received as an event. A plugin that uses
+    `@on_kili_event` implements no handler.
+
+    The handlers `on_submit`, `on_review` and `on_send_back_to_queue` are deprecated. Instead of
+    `on_submit` and `on_review`, annotate an `@on_kili_event` method with
+    `LabelWorkflowCreatedDefaultEvent` or `LabelWorkflowCreatedReviewEvent`.
+
+    In its methods, the plugin uses `self.kili`, a Kili client, `self.project_id`, the ID of the
+    project the event comes from, and `self.logger`, whose messages appear in the logs of the
+    plugin.
 
     Args:
-        kili: kili instance that plugins can make use of
-        project_id: the project on which plugin is ran
-
-    Implements:
-
-        on_submit(self, label: Dict, asset_id: str)
-        on_review(self, label: Dict, asset_id: str)
-        on_custom_interface_click(self, label: Dict, asset_id: str)
-        on_send_back_to_queue(self, asset_id: str)
-
-    or methods decorated with `@on_kili_event`, which receive the Kili events their
-    parameter's annotation names, as kili_events models.
+        kili: Kili client of the plugin.
+        project_id: ID of the project the plugin runs on.
+        logger: Logger of the plugin. Defaults to the `kili.services.plugins` logger.
 
     !!! warning
-        if using a custom init, be sure to call super().__init__()
+        If `PluginHandler` defines `__init__`, it must call `super().__init__()`.
     """
 
     logger: logging.Logger
@@ -52,6 +59,11 @@ class PluginCore:
         asset_id: str,
     ) -> None:
         """Handler for the submit action, triggered when a default label is submitted into Kili.
+
+        !!! warning "Deprecated"
+            Annotate an `@on_kili_event` method with `LabelWorkflowCreatedDefaultEvent` instead.
+            The event carries the IDs of the label and its asset, `event.payload.label_id` and
+            `event.payload.asset_id`: read the label with `self.kili.labels`.
 
         Args:
             label: Label submitted to Kili: a dictionary containing the following fields:
@@ -81,6 +93,11 @@ class PluginCore:
         asset_id: str,
     ) -> None:
         """Handler for the review action, triggered when a default label is reviewed on Kili.
+
+        !!! warning "Deprecated"
+            Annotate an `@on_kili_event` method with `LabelWorkflowCreatedReviewEvent` instead.
+            The event carries the IDs of the review label and its asset, `event.payload.label_id`
+            and `event.payload.asset_id`: read the label with `self.kili.labels`.
 
         Args:
             label: Label submitted to Kili: a dictionary containing the following fields:
@@ -123,10 +140,10 @@ class PluginCore:
         !!! example
             ```python
             def on_custom_interface_click(self, label: Dict, asset_id: str):
-                json_response = label.get('jsonResponse')`
+                json_response = label.get('jsonResponse')
                 label_id = label.get('id')
                 issue = label_is_respecting_business_rule(json_response)
-                if !issue:
+                if not issue:
                     return
                 else:
                     self.kili.create_issues(
@@ -147,9 +164,8 @@ class PluginCore:
 
         Triggered when an asset is sent back to queue
 
-        !!! warning
-            This handler is in beta and is still in active development,
-            it should be used with caution.
+        !!! warning "Deprecated"
+            `on_send_back_to_queue` is deprecated.
 
         Args:
             asset_id: Id of the asset on which was sent back to queue

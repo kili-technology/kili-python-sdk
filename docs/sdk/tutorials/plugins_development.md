@@ -5,49 +5,19 @@
 
 ## Preliminary
 
-This notebook will teach you how to build your first plugin.
+This notebook shows how to write your first plugin, test it on your machine, then upload it to Kili and follow its runs.
 
-A plugin is an uploaded Python script triggered by an event that you define.
+A plugin is a `PluginHandler` class, which inherits from `PluginCore`. Kili calls its methods decorated with `@on_kili_event` with the events their parameter's annotation names: a label submitted, an asset skipped, a workflow step changed… The name of each method is free: Kili only reads the annotation.
 
-For instance, you can trigger a plugin when a labeler clicks on **Submit** with the `on_submit` handler.
+In its methods, the plugin can use:
 
-The plugin should have different methods for the different types of events:
+- `self.kili`: a Kili client, to read and change the project
+- `self.project_id`: the ID of the project the event comes from
+- `self.logger`: a logger, whose messages appear in the logs of the plugin
 
-- `on_submit`
-- `on_review`
+To learn more about plugins, read [How plugins work](https://python-sdk-docs.kili-technology.com/latest/sdk/tutorials/plugins_guide/).
 
-These methods have a predefined set of parameters:
-
-- the `label` submitted
-- the `asset_id` of the asset labeled
-
-Some attributes are available in the class:
-
-- `self.kili`
-- `self.project_id`
-
-Therefore, the skeleton of the plugin should look like this:
-
-```python
-from kili.plugins import PluginCore
-from typing import Dict
-import numpy as np
-
-class PluginHandler(PluginCore):
-    """Custom plugin"""
-
-    def on_review(self, label: Dict, asset_id: str) -> None:
-        """Dedicated handler for Review action"""
-        # Do something...
-
-    def on_submit(self, label: Dict, asset_id: str) -> None:
-        """Dedicated handler for Submit action"""
-        # Do something...
-```
-
-Do not hesitate to reach out to us if you need more.
-
-**NB: The plugin capabilities of Kili are under active development, and compatible with version 2.125.2 and later of Kili. Don't hesitate to reach out via Github or Kili support to provide feedback.**
+**NB: This notebook needs version 26.2.3 or later of `kili`. Don't hesitate to reach out via Github or Kili support to provide feedback.**
 
 ## Instantiate Kili
 
@@ -72,7 +42,7 @@ kili = Kili(
 
 ## Develop your plugin
 
-The first step is to define the functions that will be called when the event is triggered. You will be able to iterate on these functions locally (more on that in the next section).
+The first step is to write the methods that Kili calls with the events. You will be able to iterate on them locally (more on that in the next section).
 
 The plugin can be defined in two ways: a single `.py` file with everything inside or a module (folder containing multiple `.py` files). In the case of the module type, a file named `main.py` needs to be at the root of the folder and will serve as the entrypoint.
 
@@ -86,44 +56,44 @@ We recommend using a modern IDE like VScode to get type hints and autocompletion
 
 
 ```python
-import numpy as np
+from kili_events import LabelWorkflowCreatedDefaultEvent
 
-from kili.plugins import PluginCore
+from kili.plugins import PluginCore, on_kili_event
+
+MIN_SECONDS_TO_LABEL = 5
 
 
-def custom_function(label: dict):
-    label_id = label.get("id")
-    print(f"My custom function for review of label with id {label_id}")
+def is_too_fast(label: dict) -> bool:
+    return (label["secondsToLabel"] or 0) < MIN_SECONDS_TO_LABEL
 
 
 class PluginHandler(PluginCore):
-    """Custom plugin instance"""
+    """Plugin creating an issue on the labels made too fast"""
 
-    def custom_method(self, project_id, label_id):
-        print(f"custom_method called for label {label_id}")
-        random_seed = np.random.random(1)[0]
-        if random_seed > 0.5:
-            self.logger.warning("Generating issue")
-            # Use kili for actions with self.kili
+    def get_label(self, label_id: str) -> dict:
+        return self.kili.labels(
+            project_id=self.project_id, label_id=label_id, fields=["id", "secondsToLabel"]
+        )[0]
+
+    @on_kili_event
+    def check_label(self, event: LabelWorkflowCreatedDefaultEvent) -> None:
+        """Called with every default label created in the project"""
+        label = self.get_label(event.payload.label_id)
+
+        if is_too_fast(label):
+            self.logger.warning(f"Label {label['id']} made in {label['secondsToLabel']}s")
             self.kili.create_issues(
-                project_id=project_id,
-                label_id_array=[label_id],
-                text_array=["Random issue generated for this label"],
+                project_id=self.project_id,
+                label_id_array=[label["id"]],
+                text_array=[
+                    f"Labeled in less than {MIN_SECONDS_TO_LABEL} seconds: please check it"
+                ],
             )
-
-    def on_review(self, label: dict, asset_id: str) -> None:
-        """Dedicated handler for Review action"""
-        custom_function(label)
-
-    def on_submit(self, label: dict, asset_id: str) -> None:
-        """Dedicated handler for Submit action"""
-        print("On submit called")
-
-        project_id = self.project_id
-        label_id = label.get("id")
-
-        self.custom_method(project_id, label_id)
 ```
+
+`check_label` receives `LabelWorkflowCreatedDefaultEvent`: the event of every default label created in the project, as when a labeler clicks **Submit**. The event carries the IDs of the label and its asset, so the plugin reads the label with `self.kili`.
+
+To receive other events, annotate a method with another event model (`AssetSkippedEvent`), a family of events (`LabelWorkflowEvent`: every `label.workflow.…` event) or a union of them (`AssetSkippedEvent | LabelWorkflowEvent`). The [Kili events documentation](https://events-docs.kili-technology.com/latest/) lists every event, with its model and its fields.
 
 ### 2. Second option - Plugin defined in a folder
 
@@ -140,7 +110,7 @@ plugin_folder
 
 You can notice that you can also include a `requirements.txt` file in the folder and the necessary packages will be installed with your plugin. Don't forget to add them, since the plugin could work on your machine if you have them installed, but it won't be possible to create the plugin if there are missing dependencies.
 
-**Note:** The `requirements.txt` file can only be included for the SaaS version of the Kili platform, for on-premise deployments there is a pre-defined list of packages that can be used. For more details, see the [documentation of plugins](https://python-sdk-docs.kili-technology.com/latest/sdk/plugins/)
+**Note:** The `requirements.txt` file can only be included for the SaaS version of the Kili platform, for on-premise deployments there is a pre-defined list of packages that can be used. For more details, see [How plugins work](https://python-sdk-docs.kili-technology.com/latest/sdk/tutorials/plugins_guide/#on-premise-deployments).
 
 **Important: The main.py file need to have the same skeleton as the plugin defined in a single file (presence of the class `PluginHandler`), the difference being that it can import and call functions defined in other files**
 
@@ -190,24 +160,11 @@ Instantiate the plugin:
 
 ```python
 my_plugin_instance = PluginHandler(kili, project_id)
-
-
-def get_label(label_id, project_id):
-    """Function to get the object Label with the same keys as it will be in the plugin"""
-    label = list(
-        kili.labels(
-            project_id=project_id,
-            label_id=label_id,
-            fields=["id", "jsonResponse", "author.id", "labelType", "createdAt", "secondsToLabel"],
-        )
-    )[0]
-
-    label["authorId"] = label["author"]["id"]
-    del label["author"]
-    return label
 ```
 
 ### Test the plugin run
+
+Kili calls `check_label` with the event of a label. To test it, build this event with `parse_event`, from the dictionary that Kili sends, and call the method with it.
 
 If you already have a test project with labels added, you can directly use the IDs of these labels (see the following cell). Otherwise, you can follow the *plugins_example.ipynb* notebook to create a new project and then upload an asset with an associated label.
 
@@ -219,14 +176,24 @@ label_id = "<YOUR_LABEL_ID>"
 
 
 ```python
-label = get_label(label_id=label_id, project_id=project_id)
+from kili_events import parse_event
 
-my_plugin_instance.on_submit(label=label, asset_id=asset_id)
+event = parse_event(
+    {
+        "event": "label.workflow.created.default",
+        "organizationId": "<YOUR_ORGANIZATION_ID>",
+        "projectId": project_id,
+        "userId": "<YOUR_USER_ID>",
+        "payload": {"assetId": asset_id, "labelId": label_id, "externalId": ""},
+    }
+)
+
+my_plugin_instance.check_label(event)
 ```
 
 ### Test the plugin run on Kili
 
-When you finish debugging the code, you may want to upload it directly into Kili.
+When you finish debugging the code, you may want to upload it directly into Kili. The events the plugin receives are read from the annotations of its decorated methods: the upload needs no other parameter.
 
 Note that you might get an error if the plugin name already exists in your Kili organization.
 
@@ -274,64 +241,6 @@ dt = date.today()  # You can change this date if needed
 start_date = datetime.combine(dt, datetime.min.time())
 
 kili.get_plugin_logs(project_id=project_id, plugin_name=plugin_name, start_date=start_date)
-```
-
-## Receiving Kili events
-
-Beyond `on_submit` and `on_review`, a plugin can receive any Kili event: decorate a method with `on_kili_event` and annotate its event parameter with the events to receive. It is called with each of them, parsed into its [`kili_events`](https://pypi.org/project/kili-events/) model. The [Kili events documentation](https://events-docs.kili-technology.com/latest/) lists every event, with its model and its fields.
-
-The annotation is an event model (`AssetSkippedEvent`), a family of events (`LabelWorkflowEvent`: every `label.workflow.…` event), or a union of them (`AssetSkippedEvent | LabelWorkflowEvent`).
-
-This cell should be the contents of the `.py` file of the plugin:
-
-
-```python
-from kili_events import AssetSkippedEvent, LabelWorkflowEvent
-
-from kili.plugins import PluginCore, on_kili_event
-
-
-class PluginHandler(PluginCore):
-    """Plugin receiving Kili events"""
-
-    @on_kili_event
-    def on_skip(self, event: AssetSkippedEvent) -> None:
-        """Called with every asset skipped in the project"""
-        self.logger.info(f"Asset {event.payload.asset_id} skipped by user {event.user_id}")
-
-    @on_kili_event
-    def on_label_workflow(self, event: LabelWorkflowEvent) -> None:
-        """Called with every label.workflow.… event"""
-        self.logger.info(f"{event.event} on asset {event.payload.asset_id}")
-```
-
-### Testing an event handler locally
-
-Kili calls `on_event` with the event, and `on_event` calls the methods whose annotation the event matches. To test the plugin, call it with an event as Kili sends it:
-
-
-```python
-my_event_plugin = PluginHandler(kili, project_id)
-
-my_event_plugin.on_event(
-    payload={
-        "event": "asset.skipped",
-        "organizationId": "<YOUR_ORGANIZATION_ID>",
-        "projectId": project_id,
-        "userId": "<YOUR_USER_ID>",
-        "payload": {"assetId": asset_id, "externalId": None, "skipped": True, "status": "TODO"},
-    }
-)
-```
-
-### Uploading it
-
-The events the plugin receives are read from the annotations of its decorated methods, so it is uploaded without `event_matcher`:
-
-
-```python
-kili.upload_plugin("path/to/my/event_plugin.py", "My event plugin")
-kili.activate_plugin_on_project("My event plugin", project_id=project_id)
 ```
 
 ## Managing your plugin

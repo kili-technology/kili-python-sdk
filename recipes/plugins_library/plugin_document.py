@@ -1,4 +1,6 @@
-from kili.plugins import PluginCore
+from kili_events import LabelWorkflowCreatedDefaultEvent
+
+from kili.plugins import PluginCore, on_kili_event
 
 
 class PluginHandler(PluginCore):
@@ -29,10 +31,16 @@ class PluginHandler(PluginCore):
 
         return text_issues_array, mid_issues_array
 
-    def on_submit(self, label: dict, asset_id: str) -> None:
-        """Dedicated handler for Submit action."""
-        self.logger.info("On submit called")
+    @on_kili_event
+    def check_label(self, event: LabelWorkflowCreatedDefaultEvent) -> None:
+        """Called with every default label created in the project, as when a labeler submits."""
+        self.logger.info("Label submitted")
 
+        label = self.kili.labels(
+            project_id=self.project_id,
+            label_id=event.payload.label_id,
+            fields=["id", "jsonResponse"],
+        )[0]
         text_issues_array, mid_issues_array = self.check_rules_on_label(label)
 
         project_id = self.project_id
@@ -47,6 +55,7 @@ class PluginHandler(PluginCore):
                 text_array=text_issues_array,
             )
 
+        asset_id = event.payload.asset_id
         self.kili.add_to_review(asset_ids=[asset_id])
 
         n_annotations = len(label["jsonResponse"]["JOB_0"]["annotations"])

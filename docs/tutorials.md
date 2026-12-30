@@ -64,7 +64,7 @@ In [this tutorial](https://python-sdk-docs.kili-technology.com/latest/sdk/tutori
 
 ## Plugins
 
-A plugin is a custom Python script uploaded to Kili and triggered by an event that you define. For instance, you can trigger a specific action when a labeler clicks on Submit.
+A plugin is Python code uploaded to Kili that runs on the events of your projects: a label submitted, an asset skipped, a workflow step changed… [How plugins work](sdk/tutorials/plugins_guide.md) explains what a plugin is made of.
 
 In [this tutorial](https://python-sdk-docs.kili-technology.com/latest/sdk/tutorials/plugins_development/) you will learn how to create your own custom plugins.
 

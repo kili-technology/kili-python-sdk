@@ -7,7 +7,7 @@
 
 This notebook is an end-to-end example that you can follow to: create a project, upload a first plugin and activate it on this project, and finally start monitoring it.
 
-**NB: The plugin capabilities of Kili are under active development, and compatible with version 2.125.2 and later of Kili. Don't hesitate to reach out via Github or the Kili support to provide feedback.**
+**NB: This notebook needs version 26.2.3 or later of `kili`. Don't hesitate to reach out via Github or the Kili support to provide feedback.**
 
 
 ## Step 1: Instantiate Kili
@@ -102,16 +102,24 @@ To iterate on the plugin code, you can refer to the plugins_development.ipynb no
 
 ## Step 3: Write the plugin
 
-```python
-from kili.plugins import PluginCore
-from typing import Dict, List, Optional
+The plugin receives `LabelWorkflowCreatedDefaultEvent`, the event of every default label created in the project, as when a labeler clicks **Submit**. The event carries the IDs of the label and its asset: the plugin reads the label with `self.kili`, checks it, and when it breaks the rule, creates an issue and sends the asset back to the queue.
 
-def check_rules_on_label(label: Dict) -> List[Optional[str]]:
-    #custom methods
-    print('Custom method - checking number of bboxes')
+```python
+"""My custom plugin for bills."""
+
+from typing import Optional
+
+from kili_events import LabelWorkflowCreatedDefaultEvent
+
+from kili.plugins import PluginCore, on_kili_event
+
+
+def check_rules_on_label(label: dict) -> list[Optional[str]]:
+    # custom methods
+    print("Custom method - checking number of bboxes")
 
     counter = 0
-    for annotation in label['jsonResponse']["JOB_0"]["annotations"]:
+    for annotation in label["jsonResponse"]["JOB_0"]["annotations"]:
         if annotation["categories"][0]["name"] == "OBJECT_A":
             counter += 1
 
@@ -121,16 +129,18 @@ def check_rules_on_label(label: Dict) -> List[Optional[str]]:
 
 
 class PluginHandler(PluginCore):
-    """
-    Custom plugin instance
-    """
+    """Custom plugin instance."""
 
-    def on_submit(self, label: Dict, asset_id: str) -> None:
-        """
-        Dedicated handler for Submit action
-        """
-        self.logger.info("On submit called")
+    @on_kili_event
+    def check_label(self, event: LabelWorkflowCreatedDefaultEvent) -> None:
+        """Called with every default label created in the project, as when a labeler submits."""
+        self.logger.info("Label submitted")
 
+        label = self.kili.labels(
+            project_id=self.project_id,
+            label_id=event.payload.label_id,
+            fields=["id", "jsonResponse"],
+        )[0]
         issues_array = check_rules_on_label(label)
 
         project_id = self.project_id
@@ -140,14 +150,13 @@ class PluginHandler(PluginCore):
 
             self.kili.create_issues(
                 project_id=project_id,
-                label_id_array=[label['id']] * len(issues_array),
+                label_id_array=[label["id"]] * len(issues_array),
                 text_array=issues_array,
             )
 
             print("Issue created!")
 
-            self.kili.send_back_to_queue(asset_ids=[asset_id])
-
+            self.kili.send_back_to_queue(asset_ids=[event.payload.asset_id])
 ```
 
 
@@ -171,7 +180,7 @@ With the plugin defined in a separate `Python` file, you can create a folder con
 - A `main.py` file which is the entrypoint of the plugin and must have a `PluginHandler` class which implements a `PluginCore` class
 - (optionally) a `requirements.txt` (if you need specific PyPi packages in your plugin)
 
-**Note:** The `requirements.txt` file can only be included for the SaaS version of the Kili platform, for on-premise deployments there is a pre-defined list of packages that can be used. For more details, see the [documentation of plugins](https://python-sdk-docs.kili-technology.com/latest/sdk/plugins/)
+**Note:** The `requirements.txt` file can only be included for the SaaS version of the Kili platform, for on-premise deployments there is a pre-defined list of packages that can be used. For more details, see [How plugins work](https://python-sdk-docs.kili-technology.com/latest/sdk/tutorials/plugins_guide/#on-premise-deployments).
 
 ```
 folder/

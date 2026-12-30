@@ -29,6 +29,7 @@ from nbconvert.preprocessors.tagremove import TagRemovePreprocessor
 from PIL import Image
 
 IGNORED_TUTORIALS = [
+    "plugins_guide",
     "plugins_library",
 ]
 DEFAULT_REMOVE_CELL_TAGS = ("remove", "remove_cell", "test", "test_cell", "skip", "skip_cell")

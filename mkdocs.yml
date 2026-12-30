@@ -67,6 +67,7 @@ nav:
       - Audio Projects: sdk/tutorials/audio_projects.md
       - LLM Dynamic Projects: sdk/tutorials/llm_dynamic.md
       - Setting Up Plugins:
+          - How Plugins Work: sdk/tutorials/plugins_guide.md
           - Developing Plugins: sdk/tutorials/plugins_development.md
           - Plugin Example - Programmatic QA: sdk/tutorials/plugins_example.md
           - Plugins Library: sdk/tutorials/plugins_library.md
