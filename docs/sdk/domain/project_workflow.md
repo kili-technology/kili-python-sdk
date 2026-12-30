@@ -80,6 +80,12 @@ kili.projects.workflow.update(
 )
 ```
 
+A review sends its rejected assets back to a step of its group from which the transitions lead to
+it, or to the labeling step of another group from which they lead to its group: give it in
+`send_back_to_step` of `steps.create()` or `steps.update()`, as
+`{"name": "Labeling", "group_name": "Team"}` for instance.
+The server refuses a target no path leads from.
+
 ## Transitions
 
 A transition says where an asset goes when a step completes, or when it reaches the end of a group:
