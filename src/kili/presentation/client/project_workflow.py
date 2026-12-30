@@ -3,6 +3,7 @@
 from typing import Any, Optional, TypeVar
 
 from typeguard import typechecked
+from typing_extensions import LiteralString, deprecated
 
 from kili.domain.project import (
     ProjectId,
@@ -11,11 +12,61 @@ from kili.domain.project import (
     WorkflowStepUpdate,
 )
 from kili.use_cases.project_workflow import ProjectWorkflowUseCases
+from kili.utils.logcontext import for_all_methods, log_call
 
 from ...domain.types import ListOrTuple
 from .base import BaseClientMethods
 
 T = TypeVar("T")
+
+
+# The workflow methods the domain client replaces, and the message each warns with.
+WORKFLOW_DEPRECATIONS: dict[str, LiteralString] = {
+    "update_project_workflow": (
+        "update_project_workflow is deprecated and will be removed: use"
+        " kili.projects.workflow.update() of kili.client_domain.Kili instead, which takes the same"
+        " changes, with steps and groups given by id or name."
+    ),
+    "add_reviewers_to_step": (
+        "add_reviewers_to_step is deprecated and will be removed: use"
+        " kili.projects.workflow.steps.add_reviewers() of kili.client_domain.Kili instead."
+    ),
+    "remove_reviewers_from_step": (
+        "remove_reviewers_from_step is deprecated and will be removed: use"
+        " kili.projects.workflow.steps.remove_reviewers() of kili.client_domain.Kili instead."
+    ),
+    "add_labelers_to_step": (
+        "add_labelers_to_step is deprecated and will be removed: use"
+        " kili.projects.workflow.steps.add_labelers() of kili.client_domain.Kili instead."
+    ),
+    "remove_labelers_from_step": (
+        "remove_labelers_from_step is deprecated and will be removed: use"
+        " kili.projects.workflow.steps.remove_labelers() of kili.client_domain.Kili instead."
+    ),
+    "copy_workflow_from_project": (
+        "copy_workflow_from_project is deprecated and will be removed: use"
+        " kili.projects.workflow.copy_from_project() of kili.client_domain.Kili instead."
+    ),
+    "add_review_step": (
+        "add_review_step is deprecated and will be removed: use"
+        " kili.projects.workflow.steps.create() of kili.client_domain.Kili instead, which takes the"
+        " percentage as sample_percentage and the group as group."
+    ),
+    "update_labeling_step_properties": (
+        "update_labeling_step_properties is deprecated and will be removed: use"
+        " kili.projects.workflow.steps.update() of kili.client_domain.Kili instead."
+    ),
+    "rename_step": (
+        "rename_step is deprecated and will be removed: use"
+        " kili.projects.workflow.steps.update(name=...) of kili.client_domain.Kili instead."
+    ),
+}
+
+DELETE_LAST_STEP_DEPRECATION = (
+    "delete_last_step is deprecated and will be removed: use"
+    " kili.projects.workflow.steps.delete() of kili.client_domain.Kili instead, which deletes any"
+    " step, given by its id or its name."
+)
 
 
 def _required(value: Optional[T], name: str) -> T:
@@ -25,9 +76,11 @@ def _required(value: Optional[T], name: str) -> T:
     return value
 
 
+@for_all_methods(log_call, exclude=["__init__"])
 class ProjectWorkflowClientMethods(BaseClientMethods):
     """Client presentation methods for project workflow."""
 
+    @deprecated(WORKFLOW_DEPRECATIONS["update_project_workflow"])
     @typechecked
     def update_project_workflow(
         self,
@@ -38,6 +91,9 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
         delete_steps: Optional[list[str | WorkflowStepDesignation]] = None,
     ) -> dict[str, Any]:
         """Update properties of a project workflow.
+
+        Deprecated: use `kili.projects.workflow.update()` of `kili.client_domain.Kili`, which takes the
+        same changes, with steps and groups given by id or name.
 
         Args:
             project_id: Id of the project.
@@ -50,7 +106,8 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
             update_steps: List of steps to update in the project workflow, each given by its `id`,
                 or by its `name` with `group_name` when several groups use that name.
                 A field set to `None` is left unchanged, and a `consensus_coverage` of 0 keeps
-                consensus on: to turn it off, use `update_labeling_step_properties`.
+                consensus on: to turn it off, use `disable_consensus` of
+                `kili.projects.workflow.steps.update()` in `kili.client_domain.Kili`.
             delete_steps: List of steps to delete from the project workflow, each given by its ID,
                 by its name, or as `{"name": ..., "group_name": ...}` when several groups use
                 that name.
@@ -94,6 +151,7 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
             project_id=ProjectId(project_id), fields=fields
         )
 
+    @deprecated(WORKFLOW_DEPRECATIONS["add_reviewers_to_step"])
     @typechecked
     def add_reviewers_to_step(
         self,
@@ -104,6 +162,8 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
         step_id: Optional[str] = None,
     ) -> list[str]:
         """Add reviewers to a specific step.
+
+        Deprecated: use `kili.projects.workflow.steps.add_reviewers()` of `kili.client_domain.Kili`.
 
         Args:
             project_id: Id of the project.
@@ -125,6 +185,7 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
             step_id=step_id,
         )
 
+    @deprecated(WORKFLOW_DEPRECATIONS["remove_reviewers_from_step"])
     @typechecked
     def remove_reviewers_from_step(
         self,
@@ -135,6 +196,9 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
         step_id: Optional[str] = None,
     ) -> list[str]:
         """Remove reviewers from a specific step.
+
+        Deprecated: use `kili.projects.workflow.steps.remove_reviewers()`
+        of `kili.client_domain.Kili`.
 
         Args:
             project_id: Id of the project.
@@ -156,6 +220,7 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
             step_id=step_id,
         )
 
+    @deprecated(WORKFLOW_DEPRECATIONS["add_labelers_to_step"])
     @typechecked
     def add_labelers_to_step(
         self,
@@ -166,6 +231,8 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
         step_id: Optional[str] = None,
     ) -> list[str]:
         """Add labelers to a specific labeling step.
+
+        Deprecated: use `kili.projects.workflow.steps.add_labelers()` of `kili.client_domain.Kili`.
 
         Only the multi-group workflow supports assigning labelers to a step, and the target step
         must be a labeling step.
@@ -190,6 +257,7 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
             step_id=step_id,
         )
 
+    @deprecated(WORKFLOW_DEPRECATIONS["remove_labelers_from_step"])
     @typechecked
     def remove_labelers_from_step(
         self,
@@ -200,6 +268,8 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
         step_id: Optional[str] = None,
     ) -> list[str]:
         """Remove labelers from a specific labeling step.
+
+        Deprecated: use `kili.projects.workflow.steps.remove_labelers()` of `kili.client_domain.Kili`.
 
         Only the multi-group workflow supports removing labelers from a step, and the target step
         must be a labeling step. Removing a labeler also clears their asset-step assignments and
@@ -225,6 +295,7 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
             step_id=step_id,
         )
 
+    @deprecated(WORKFLOW_DEPRECATIONS["copy_workflow_from_project"])
     @typechecked
     def copy_workflow_from_project(
         self,
@@ -232,6 +303,8 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
         source_project_id: str,
     ) -> dict[str, Any]:
         """Copy the workflow from a source project to a destination project.
+
+        Deprecated: use `kili.projects.workflow.copy_from_project()` of `kili.client_domain.Kili`.
 
         Copies all workflow steps with their configurations (consensus, coverage,
         sendBackStepId) from the source project. Assignees are not copied.
@@ -262,6 +335,7 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
             destination_project_id=ProjectId(destination_project_id),
         )
 
+    @deprecated(WORKFLOW_DEPRECATIONS["add_review_step"])
     @typechecked
     def add_review_step(
         self,
@@ -274,6 +348,9 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
         group_name: str | None = None,
     ) -> dict[str, Any]:
         """Add a review step to a project workflow, at the end of its group.
+
+        Deprecated: use `kili.projects.workflow.steps.create()` of `kili.client_domain.Kili`, which takes
+        the percentage as `sample_percentage` and the group as `group`.
 
         Args:
             project_id: Id of the project.
@@ -298,6 +375,7 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
             group_name=group_name,
         )
 
+    @deprecated(WORKFLOW_DEPRECATIONS["update_labeling_step_properties"])
     @typechecked
     def update_labeling_step_properties(
         self,
@@ -311,6 +389,8 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
         disable_consensus: bool | None = None,
     ) -> dict[str, Any]:
         """Update properties of a labeling step.
+
+        Deprecated: use `kili.projects.workflow.steps.update()` of `kili.client_domain.Kili`.
 
         Args:
             project_id: Id of the project.
@@ -387,12 +467,16 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
             step_id=step_id,
         )
 
+    @deprecated(DELETE_LAST_STEP_DEPRECATION)
     @typechecked
     def delete_last_step(
         self,
         project_id: str,
     ) -> dict[str, Any]:
         """Delete the last review step from a project workflow.
+
+        Deprecated: use `kili.projects.workflow.steps.delete()` of `kili.client_domain.Kili`,
+        which deletes any step, given by its id or its name.
 
         Args:
             project_id: Id of the project.
@@ -404,6 +488,7 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
             project_id=project_id,
         )
 
+    @deprecated(WORKFLOW_DEPRECATIONS["rename_step"])
     @typechecked
     def rename_step(
         self,
@@ -414,6 +499,8 @@ class ProjectWorkflowClientMethods(BaseClientMethods):
         step_id: str | None = None,
     ) -> dict[str, Any]:
         """Rename a step in a project workflow.
+
+        Deprecated: use `kili.projects.workflow.steps.update(name=...)` of `kili.client_domain.Kili`.
 
         Args:
             project_id: Id of the project.
