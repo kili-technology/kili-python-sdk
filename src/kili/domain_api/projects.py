@@ -649,8 +649,10 @@ class ProjectsNamespace(DomainNamespace):
         """Create a project.
 
         Args:
-            input_type: Currently, one of `IMAGE`, `PDF`, `TEXT` or `VIDEO`.
+            input_type: Currently, one of `IMAGE`, `LLM_STATIC`, `PDF`, `TEXT` or `VIDEO`.
             json_interface: The json parameters of the project, see Edit your interface.
+                Required, except for an `LLM_STATIC` project: without one, it starts with a verdict
+                on the conversation and one on each turn, whose fail answer asks what went wrong.
             title: Title of the project.
             description: Description of the project.
             project_id: Identifier of the project to copy.
@@ -673,6 +675,8 @@ class ProjectsNamespace(DomainNamespace):
 
         Examples:
             >>> projects.create(input_type='IMAGE', json_interface=json_interface, title='Example')
+
+            >>> projects.create(input_type='LLM_STATIC', title='Agent evaluation')
         """
         return self._client.create_project(
             title=title,

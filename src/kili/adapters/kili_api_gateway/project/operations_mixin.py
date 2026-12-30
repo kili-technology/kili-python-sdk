@@ -55,7 +55,7 @@ class ProjectOperationMixin(BaseOperationMixin):
                 "description": description,
                 "fromDemoProject": from_demo_project,
                 "inputType": input_type,
-                "jsonInterface": json.dumps(json_interface),
+                "jsonInterface": json.dumps(json_interface) if json_interface is not None else None,
                 "title": title,
             }
         }
