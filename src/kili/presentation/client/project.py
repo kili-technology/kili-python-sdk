@@ -49,8 +49,11 @@ class ProjectClientMethods(BaseClientMethods):
         """Create a project.
 
         Args:
-            input_type: Currently, one of `IMAGE`, `PDF`, `TEXT` or `VIDEO`.
+            input_type: Currently, one of `IMAGE`, `LLM_STATIC`, `PDF`, `TEXT` or `VIDEO`.
             json_interface: The json parameters of the project, see Edit your interface.
+                Needed with `input_type`, except for an `LLM_STATIC` project: without one, it starts
+                with a verdict on the conversation and one on each turn, whose fail answer asks what
+                went wrong. Not used with `project_id` or `from_demo_project`.
             title: Title of the project.
             description: Description of the project.
             project_id: Identifier of the project to copy.
@@ -97,6 +100,8 @@ class ProjectClientMethods(BaseClientMethods):
 
         Examples:
             >>> kili.create_project(input_type='IMAGE', json_interface=json_interface, title='Example')
+
+            >>> kili.create_project(input_type='LLM_STATIC', title='Agent evaluation')
 
         !!! example "Recipe"
             For more detailed examples on how to create projects,

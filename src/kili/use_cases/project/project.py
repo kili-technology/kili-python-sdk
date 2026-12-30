@@ -85,10 +85,13 @@ class ProjectUseCases(BaseUseCases):
                 compliance_tags=compliance_tags,
                 from_demo_project=from_demo_project,
             )
-        elif from_demo_project is None and (input_type is None or json_interface is None):
+        elif from_demo_project is None and (
+            input_type is None or (json_interface is None and input_type != "LLM_STATIC")
+        ):
             raise ValueError(
                 "Arguments `input_type` and `json_interface` must be set if neither "
-                "`from_demo_project` nor `project_id` is provided."
+                "`from_demo_project` nor `project_id` is provided. Only an `LLM_STATIC` project "
+                "can be created without `json_interface`: it gets a default one."
             )
         else:
             new_project_id = self._kili_api_gateway.create_project(
@@ -132,7 +135,9 @@ class ProjectUseCases(BaseUseCases):
         )
         new_project_id = self._kili_api_gateway.create_project(
             input_type=project_copied["inputType"],
-            json_interface=project_copied["jsonInterface"],
+            # A source without an interface is copied as it is: without one, the copy of a
+            # conversation project would get the default one.
+            json_interface=project_copied["jsonInterface"] or {},
             title=title,
             description=description,
             compliance_tags=compliance_tags,
